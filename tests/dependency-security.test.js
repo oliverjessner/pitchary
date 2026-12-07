@@ -9,7 +9,7 @@ test("the static-file matcher cannot poison later case-sensitive matches through
   const { minimatch } = globRequire("minimatch");
   const filename = "PITCHARY-SECURITY-CACHE.TXT";
   const pattern = "pitchary-security-cache.txt";
-  assert.equal(minimatch(filename, pattern), false);
+  assert.equal(minimatch("PITCHARY-CONTROL.TXT", "pitchary-control.txt"), false);
   minimatch(filename, pattern, JSON.parse('{"__proto__":{"nocase":true}}'));
   assert.equal(minimatch(filename, pattern), false);
   assert.equal(minimatch(filename, pattern, { nocase: true }), true);
