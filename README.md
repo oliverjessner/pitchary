@@ -48,6 +48,10 @@ Choose your theme in **Settings → General → Appearance**, or follow your sys
 
 ![Light appearance with the shared theme toggle in app settings](src-tauri/screenshots/appearance-light.png)
 
+Open **About Pitchary** in Settings or from the native app menu to view the app version, license and project links in the shared OJ dialog.
+
+![Shared About dialog in the light theme](src-tauri/screenshots/about.png)
+
 ## Customers and contacts
 
 Keep company details, contact people and notes together, and group companies with colored tags. Search contacts by name, company, role or email, then open their contact details, offers and activity history.

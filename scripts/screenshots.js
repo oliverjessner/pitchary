@@ -156,6 +156,13 @@ export async function generateScreenshots() {
     app.appSettings.saveAppearance({ theme: "light" });
     await page.goto(origin + "/?appearance=light#/finance-settings");
     await capture("appearance-light");
+    await page
+      .getByRole("button", { name: "Über Pitchary", exact: true })
+      .click();
+    await expect(
+      page.getByRole("dialog", { name: "Über Pitchary", exact: true }),
+    ).toBeVisible();
+    await capture("about");
     console.log(
       `${files.length} PNGs mit 1920 Pixeln Breite: ${screenshotDirectory}`,
     );
