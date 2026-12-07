@@ -14,6 +14,8 @@ Kundenangaben werden ausschließlich über die Kunden- und Rechnungsprofil-Endpu
 
 ## App-Einstellungen
 
+`GET /api/app-info` liefert die öffentlichen App-Informationen für den About-Dialog: `appName`, `version`, `description`, `author`, `license`, `website` und `sourceCode`. Im Desktop-Fenster stammen Name und Version stattdessen aus Tauris nativen `package_info`-Metadaten (derselben Quelle wie `getName`/`getVersion`); ein beim Dokumentstart gesetztes Objekt übergibt sie ohne zusätzliche IPC-Berechtigungen. Das native About-Menü und der Settings-Button öffnen denselben OJ-Dialog. Website und Repository werden an den vorhandenen Tauri-Popup-/Link-Handler übergeben.
+
 `GET/PATCH /api/settings` verwaltet die Sprache (`de` oder `en`). `GET/PATCH /api/settings/appearance` verwaltet unabhängig davon `theme`: `light`, `dark` oder `null` für die Systempräferenz. Änderungen bleiben in SQLite erhalten. Vor den Stylesheets liefert `/js/theme-init.js` die gespeicherte Auswahl an die gemeinsame OJ-Initialisierung; der Endpunkt wird nicht gecacht und benötigt auch im Desktop-Modus dieselbe authentifizierte Sitzung. So bleibt die Auswahl bei wechselnden Tauri-Ports erhalten.
 
 ## Endpunkte

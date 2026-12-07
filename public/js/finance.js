@@ -2,6 +2,7 @@ import { api } from "./api.js";
 import { t, getLocale } from "./i18n.js";
 import { languagePreferences } from "./app-settings.js";
 import { appearancePreferences } from "./appearance.js";
+import { showAbout } from "./about.js";
 import { showForm } from "./dialogs.js";
 import { toast, confirmDialog } from "../vendor/oj-designsystem/index.js";
 import {
@@ -2417,10 +2418,18 @@ export async function financeSettings(actions, params = new URLSearchParams()) {
     ),
     tabs,
     el(
-      "p",
-      { class: "finance-app-version oj-small oj-muted" },
-      t("Version "),
-      row.app_version || "–",
+      "footer",
+      { class: "finance-app-version oj-cluster" },
+      el(
+        "span",
+        { class: "oj-small oj-muted" },
+        t("Version "),
+        window.pitcharyDesktop?.version ?? row.app_version ?? "–",
+      ),
+      button(t("Über Pitchary"), showAbout, {
+        compact: true,
+        iconName: "circle-info",
+      }),
     ),
   ];
   result.dispose = creationSettings.dispose;

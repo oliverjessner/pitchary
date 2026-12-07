@@ -35,6 +35,35 @@ pub(crate) fn window_builder<'a>(
     features: Option<NewWindowFeatures>,
 ) -> WebviewWindowBuilder<'a, tauri::Wry, tauri::AppHandle> {
     let origin = url.origin();
+    // The same native package info backs Tauri's public getName/getVersion APIs.
+    // Pass only read-only app information, without exposing an IPC capability.
+    let app_info = serde_json::json!({
+        "appName": app.package_info().name,
+        "version": app.package_info().version.to_string(),
+    });
+    let desktop_script = format!(
+        r#"
+        if (window.location.origin === {}) {{
+            let pending = false;
+            Object.defineProperty(window, 'pitcharyDesktop', {{
+                value: Object.freeze({{
+                    ...{},
+                    requestAbout() {{
+                        pending = true;
+                        window.dispatchEvent(new Event('pitchary:about'));
+                    }},
+                    takeAboutRequest() {{
+                        const requested = pending;
+                        pending = false;
+                        return requested;
+                    }}
+                }})
+            }});
+        }}
+    "#,
+        serde_json::to_string(&origin.ascii_serialization()).expect("Origin is serializable"),
+        app_info
+    );
     let navigation_app = app.clone();
     let popup_app = app.clone();
     let popup_origin = origin.clone();
@@ -51,6 +80,7 @@ pub(crate) fn window_builder<'a>(
         builder = builder.window_features(features);
     }
     builder
+        .initialization_script(desktop_script)
         .title("Pitchary")
         .inner_size(1400.0, 950.0)
         .min_inner_size(360.0, 560.0)

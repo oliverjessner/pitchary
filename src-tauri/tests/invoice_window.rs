@@ -46,7 +46,9 @@ fn main() {
     }
 
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
-    let mut backend = Command::new(root.join("src-tauri/runtime/bin/node"))
+    let node = std::env::var_os("PITCHARY_TEST_NODE")
+        .unwrap_or_else(|| root.join("src-tauri/runtime/bin/node").into_os_string());
+    let mut backend = Command::new(node)
         .arg(root.join("tests/fixtures/native-invoice-server.js"))
         .current_dir(root)
         .stdin(Stdio::piped())

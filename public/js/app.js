@@ -6,7 +6,9 @@ import * as views from "./views.js";
 import * as financeViews from "./finance.js";
 import { invoiceEditor } from "./invoice-editor.js";
 import { initAppearance } from "./appearance.js";
+import { initAbout } from "./about.js";
 initAppearance();
+initAbout();
 for (const node of document.querySelectorAll("[data-i18n]"))
   node.textContent = t(node.dataset.i18n);
 for (const node of document.querySelectorAll("[data-i18n-aria-label]"))
