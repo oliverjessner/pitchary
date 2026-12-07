@@ -1,5 +1,7 @@
 # 1.1.0
 
+- Fix the Cookie nonce-reuse and Minimatch matcher-cache security issues.
+
 # 1.0.1
 
 - info window update
