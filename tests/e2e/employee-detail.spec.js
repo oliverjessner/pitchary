@@ -263,6 +263,10 @@ test("employee links open personal services and history, including archives, wit
   await contacts
     .getByRole("link", { name: employee.name, exact: true })
     .click();
+  await expect(page).toHaveURL(new RegExp("#/employees/" + employee.id + "$"));
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+    employee.name,
+  );
   await page
     .getByRole("button", { name: "Wiederherstellen", exact: true })
     .click();

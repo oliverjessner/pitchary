@@ -23,6 +23,7 @@ async function fixture(t) {
   await mkdir(destination, { recursive: true });
   await writeFile(path.join(source, "package.json"), '{"version":"0.3.0"}');
   await writeFile(path.join(source, "dist/styles.css"), "new styles");
+  await writeFile(path.join(source, "dist/theme-init.js"), "theme bootstrap");
   await writeFile(path.join(source, "dist/assets/fonts/local.woff2"), "font");
   await writeFile(path.join(source, "LICENSE"), "MIT");
   await writeFile(path.join(source, "THIRD-PARTY-NOTICES.md"), "notices");
@@ -43,6 +44,10 @@ test("design system updates replace old assets and preserve local fonts and noti
     "new styles",
   );
   assert.equal(
+    await readFile(path.join(f.destination, "theme-init.js"), "utf8"),
+    "theme bootstrap",
+  );
+  assert.equal(
     await readFile(
       path.join(f.destination, "assets/fonts/local.woff2"),
       "utf8",
@@ -57,6 +62,49 @@ test("design system updates replace old assets and preserve local fonts and noti
   assert.deepEqual(await readdir(path.dirname(f.destination)), [
     "oj-designsystem",
   ]);
+});
+
+test("the shipped browser assets match the installed design system and expose its public APIs", async () => {
+  const root = new URL("../", import.meta.url);
+  const metadata = JSON.parse(
+    await readFile(
+      new URL("node_modules/oj-designsystem/package.json", root),
+      "utf8",
+    ),
+  );
+  assert.equal(
+    (
+      await readFile(
+        new URL("public/vendor/oj-designsystem/VERSION", root),
+        "utf8",
+      )
+    ).trim(),
+    metadata.version,
+  );
+  for (const name of [
+    "index.js",
+    "styles.css",
+    "tokens.css",
+    "theme-init.js",
+  ]) {
+    assert.deepEqual(
+      await readFile(new URL("public/vendor/oj-designsystem/" + name, root)),
+      await readFile(
+        new URL("node_modules/oj-designsystem/dist/" + name, root),
+      ),
+      name,
+    );
+  }
+  const api = await import("../public/vendor/oj-designsystem/index.js");
+  for (const name of [
+    "initOJ",
+    "initTheme",
+    "applyTheme",
+    "createAboutPanel",
+    "openDialog",
+    "closeDialog",
+  ])
+    assert.equal(typeof api[name], "function", name);
 });
 
 test("incomplete design system packages leave the working assets intact", async (t) => {
