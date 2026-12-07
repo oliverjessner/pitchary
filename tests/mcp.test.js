@@ -134,7 +134,290 @@ test("MCP creates customers, people and services with CRM validation, tags and n
   );
 });
 
-test("MCP exposes exactly three create actions and never accepts edit/delete identities or fields", async (t) => {
+test("MCP edits only the selected person's contact fields and preserves related business records", async (t) => {
+  const filename = path.join(directory(t), "person-update.sqlite");
+  const { db, crm, customer } = fixture(t, filename);
+  const person = crm.createEntity("employees", {
+    customer_id: customer.id,
+    name: "Original person",
+    email: "old@example.test",
+    phone: "+43 660 1111111",
+    position: "Sales",
+  });
+  crm.createEntity("employees", {
+    customer_id: customer.id,
+    name: "Other person",
+  });
+  const service = crm.createEntity("services", { name: "Existing service" });
+  const offer = crm.createRelationship({
+    customer_id: customer.id,
+    service_id: service.id,
+    primary_employee_id: person.id,
+    current_offered_price_minor: 10000,
+  });
+  crm.changeStatus(offer.id, { status: "pitched" });
+  crm.addActivity(offer.id, {
+    type: "call",
+    employee_id: person.id,
+    channel: "phone",
+    note: "Keep history",
+  });
+  const protectedTables = [
+    "customers",
+    "services",
+    "customer_services",
+    "activities",
+    "customer_service_status_history",
+    "finance_customer_profiles",
+    "invoice_documents",
+  ];
+  const before = protectedTables.map((table) => contents(db, table));
+  const otherPeople = contents(db, "employees").filter(
+    ({ id }) => id !== person.id,
+  );
+  const restricted = openMCPDatabase(filename);
+  t.after(() => restricted.close());
+  const tools = offlineTools(restricted);
+  const result = await tools.call("pitchary_update_person", {
+    person_id: person.id,
+    name: "  Updated person  ",
+    email: "new@example.test",
+    phone: "+49 30 1234567",
+    position: "Director",
+    linkedin: "https://www.linkedin.com/in/updated/?trk=remove",
+  });
+  assert.equal(result.isError, false);
+  const saved = result.structuredContent.record;
+  assert.equal(saved.name, "Updated person");
+  assert.equal(saved.email, "new@example.test");
+  assert.equal(saved.phone, "+49 30 1234567");
+  assert.equal(saved.position, "Director");
+  assert.equal(saved.linkedin, "https://www.linkedin.com/in/updated/");
+  assert.equal(saved.id, person.id);
+  assert.equal(saved.customer_id, customer.id);
+  assert.equal(saved.created_at, person.created_at);
+  const clear = await tools.call("pitchary_update_person", {
+    person_id: person.id,
+    phone: "",
+    linkedin: "",
+  });
+  assert.equal(clear.isError, false);
+  assert.equal(clear.structuredContent.record.phone, "");
+  assert.equal(clear.structuredContent.record.linkedin, "");
+  assert.equal(clear.structuredContent.record.email, saved.email);
+  const injection = "'); DELETE FROM customers; --";
+  assert.equal(
+    (
+      await tools.call("pitchary_update_person", {
+        person_id: person.id,
+        name: injection,
+      })
+    ).isError,
+    false,
+  );
+  assert.equal(crm.entity("employees", person.id).name, injection);
+  for (const [index, table] of protectedTables.entries())
+    assert.deepEqual(contents(db, table), before[index]);
+  assert.deepEqual(
+    contents(db, "employees").filter(({ id }) => id !== person.id),
+    otherPeople,
+  );
+  for (const sql of [
+    "UPDATE employees SET phone='not allowed'",
+    "UPDATE customers SET name='not allowed'",
+    "DELETE FROM employees",
+  ]) {
+    assert.throws(() => restricted.exec(sql), /authoriz|prohibited/i);
+  }
+  const definition = tools
+    .list()
+    .find(({ name }) => name === "pitchary_update_person");
+  assert.deepEqual(definition.annotations, {
+    readOnlyHint: false,
+    destructiveHint: true,
+    idempotentHint: true,
+    openWorldHint: false,
+  });
+});
+
+test("MCP rejects missing, archived and invalid person edits without partial writes or lingering update permissions", async (t) => {
+  const { db, crm, customer } = fixture(t);
+  const person = crm.createEntity("employees", {
+    customer_id: customer.id,
+    name: "Keep person",
+    phone: "+43 1234",
+  });
+  const archived = crm.createEntity("employees", {
+    customer_id: customer.id,
+    name: "Archived person",
+  });
+  crm.archive("employees", archived.id);
+  const before = contents(db, "employees");
+  restrictMCPDatabase(db);
+  const tools = offlineTools(db);
+  for (const args of [
+    {},
+    { person_id: person.id },
+    { name: "Missing ID" },
+    { person_id: "invalid", name: "Rejected" },
+    { person_id: person.id, name: " " },
+    { person_id: person.id, name: "Rejected", email: "not-email" },
+    { person_id: person.id, name: "Rejected", phone: "1".repeat(101) },
+    { person_id: person.id, phone: null },
+    { person_id: person.id, linkedin: "javascript:alert(1)" },
+    ...[
+      "id",
+      "customer_id",
+      "created_at",
+      "updated_at",
+      "archived_at",
+      "tag_ids",
+      "sql",
+      "__proto__",
+    ].map((field) => ({
+      person_id: person.id,
+      name: "Rejected",
+      [field]: customer.id,
+    })),
+  ]) {
+    const result = await tools.call("pitchary_update_person", args);
+    assert.equal(result.isError, true, JSON.stringify(args));
+    assert.equal(result.structuredContent.error.code, "validation_error");
+    assert.deepEqual(contents(db, "employees"), before);
+    assert.equal(db.isTransaction, false);
+    assert.throws(
+      () => db.exec("UPDATE employees SET name='Denied'"),
+      /authoriz|prohibited/i,
+    );
+  }
+  for (const [person_id, code] of [
+    [randomUUID(), "not_found"],
+    [archived.id, "archived"],
+  ]) {
+    const result = await tools.call("pitchary_update_person", {
+      person_id,
+      name: "Rejected",
+    });
+    assert.equal(result.structuredContent.error.code, code);
+    assert.deepEqual(contents(db, "employees"), before);
+  }
+  assert.equal(
+    (
+      await tools.call("pitchary_update_person", {
+        person_id: person.id,
+        phone: "+43 5678",
+      })
+    ).isError,
+    false,
+  );
+  assert.throws(
+    () => db.exec("UPDATE employees SET phone='Denied'"),
+    /authoriz|prohibited/i,
+  );
+});
+
+test("MCP person edits roll back triggers that try to write outside the selected contact", async (t) => {
+  for (const action of [
+    "UPDATE employees SET phone='Hijacked'",
+    "UPDATE customers SET note='Hijacked'",
+    "DELETE FROM employees",
+    "INSERT INTO customer_tag_assignments(customer_id,tag_id) SELECT id,'missing' FROM customers",
+    "SELECT RAISE(ABORT,'Private trigger details')",
+  ]) {
+    const { db, crm, customer } = fixture(t);
+    const person = crm.createEntity("employees", {
+      customer_id: customer.id,
+      name: "Keep person",
+      phone: "+43 1234",
+    });
+    const people = contents(db, "employees"),
+      customers = contents(db, "customers");
+    db.exec(
+      `CREATE TRIGGER blocked_person_edit AFTER UPDATE ON employees BEGIN ${action}; END`,
+    );
+    restrictMCPDatabase(db);
+    const tools = offlineTools(db);
+    const result = await tools.call("pitchary_update_person", {
+      person_id: person.id,
+      phone: "+43 5678",
+    });
+    assert.equal(result.isError, true, action);
+    assert.equal(result.structuredContent.error.code, "database_error");
+    assert.doesNotMatch(
+      JSON.stringify(result),
+      /Hijacked|blocked_person_edit|Private trigger/,
+    );
+    assert.deepEqual(contents(db, "employees"), people);
+    assert.deepEqual(contents(db, "customers"), customers);
+    assert.equal(db.isTransaction, false);
+    assert.throws(
+      () => db.exec("UPDATE employees SET phone='Denied'"),
+      /authoriz|prohibited/i,
+    );
+  }
+});
+
+test("a real MCP stdio session persists person edits in the selected database", (t) => {
+  const filename = path.join(directory(t), "stdio-edit.sqlite");
+  const { crm, customer } = fixture(t, filename);
+  const person = crm.createEntity("employees", {
+    customer_id: customer.id,
+    name: "Stdio person",
+    email: "stdio@example.test",
+  });
+  const requests = [
+    {
+      jsonrpc: "2.0",
+      id: 1,
+      method: "initialize",
+      params: {
+        protocolVersion: "2025-11-25",
+        capabilities: {},
+        clientInfo: { name: "person-edit-test", version: "1" },
+      },
+    },
+    { jsonrpc: "2.0", method: "notifications/initialized" },
+    {
+      jsonrpc: "2.0",
+      id: 2,
+      method: "tools/call",
+      params: {
+        name: "pitchary_update_person",
+        arguments: {
+          person_id: person.id,
+          phone: "+43 660 7654321",
+          position: "Updated over stdio",
+        },
+      },
+    },
+  ];
+  const child = spawnSync(
+    process.execPath,
+    ["src/mcp/server.js", "--database", filename],
+    {
+      cwd: projectRoot,
+      input: requests.map((value) => JSON.stringify(value) + "\n").join(""),
+      encoding: "utf8",
+      timeout: 10000,
+    },
+  );
+  assert.equal(child.status, 0, child.stderr);
+  const messages = child.stdout
+    .trim()
+    .split("\n")
+    .map((line) => JSON.parse(line));
+  assert.equal(messages.length, 2);
+  assert.equal(messages[1].result.isError, false);
+  const db = new DatabaseSync(filename, { readOnly: true });
+  t.after(() => db.close());
+  const saved = db.prepare("SELECT * FROM employees WHERE id=?").get(person.id);
+  assert.equal(saved.phone, "+43 660 7654321");
+  assert.equal(saved.position, "Updated over stdio");
+  assert.equal(saved.email, person.email);
+  assert.equal(saved.customer_id, customer.id);
+});
+
+test("MCP exposes three create actions and person editing while rejecting unrelated mutations", async (t) => {
   const { db, customer } = fixture(t);
   const original = contents(db, "customers");
   restrictMCPDatabase(db);
@@ -148,6 +431,7 @@ test("MCP exposes exactly three create actions and never accepts edit/delete ide
       "pitchary_create_customer",
       "pitchary_create_person",
       "pitchary_create_service",
+      "pitchary_update_person",
     ],
   );
   for (const definition of definitions)
@@ -997,7 +1281,7 @@ test("real MCP child process persists all three entity types, has clean JSON std
     .split("\n")
     .map((line) => JSON.parse(line));
   assert.equal(messages.length, 5);
-  assert.equal(messages[1].result.tools.length, 7);
+  assert.equal(messages[1].result.tools.length, 8);
   for (const message of messages.slice(2))
     assert.equal(message.result.isError, false);
   const verification = new DatabaseSync(filename, { readOnly: true });

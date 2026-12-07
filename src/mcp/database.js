@@ -33,6 +33,15 @@ const insertableTables = new Set([
 const functions = new Set(["length", "trim", "coalesce", "count", "like"]);
 const initializingProfile = new WeakSet();
 const insertingEntity = new WeakSet();
+const updatingPerson = new WeakSet();
+const personUpdateColumns = new Set([
+  "name",
+  "email",
+  "phone",
+  "position",
+  "linkedin",
+  "updated_at",
+]);
 const numberingTriggers = new Set([
   "customer_number_on_create",
   "customer_number_profile_insert",
@@ -74,12 +83,52 @@ export function createMCPProfileInitialization(db) {
   };
 }
 
+// Only this fixed statement runs while person updates are authorized. The
+// capability never accepts SQL or callbacks and is revoked before returning.
+export function createMCPPersonUpdate(db) {
+  return (id, values) => {
+    if (!db.isTransaction)
+      throw new Error("Person updates require their own transaction.");
+    if (Object.keys(values).some((key) => !personUpdateColumns.has(key)))
+      throw new Error("Only person contact fields may be updated.");
+    updatingPerson.add(db);
+    try {
+      const result = db
+        .prepare(
+          "UPDATE employees SET name=coalesce(?,name),email=coalesce(?,email),phone=coalesce(?,phone),position=coalesce(?,position),linkedin=coalesce(?,linkedin),updated_at=? WHERE id=? AND archived_at IS NULL",
+        )
+        .run(
+          values.name ?? null,
+          values.email ?? null,
+          values.phone ?? null,
+          values.position ?? null,
+          values.linkedin ?? null,
+          values.updated_at,
+          id,
+        );
+      if (result.changes !== 1) throw new Error("Person was not updated.");
+    } finally {
+      updatingPerson.delete(db);
+    }
+  };
+}
+
 export function restrictMCPDatabase(db) {
   if (typeof db.setAuthorizer !== "function")
     throw new Error(
       "Pitchary MCP requires Node.js 26 with SQLite authorization support.",
     );
   db.setAuthorizer((action, table, value, database, trigger) => {
+    if (
+      updatingPerson.has(db) &&
+      trigger &&
+      [
+        constants.SQLITE_INSERT,
+        constants.SQLITE_UPDATE,
+        constants.SQLITE_DELETE,
+      ].includes(action)
+    )
+      return constants.SQLITE_DENY;
     // Unknown triggers must never gain write access through a permitted insert.
     if (
       trigger &&
@@ -130,7 +179,11 @@ export function restrictMCPDatabase(db) {
         (table === "finance_customer_profiles" &&
           !trigger &&
           initializingProfile.has(db) &&
-          ["general_email", "updated_at"].includes(value))
+          ["general_email", "updated_at"].includes(value)) ||
+        (table === "employees" &&
+          !trigger &&
+          updatingPerson.has(db) &&
+          personUpdateColumns.has(value))
         ? constants.SQLITE_OK
         : constants.SQLITE_DENY;
     if (
