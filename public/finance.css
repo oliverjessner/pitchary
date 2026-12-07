@@ -315,7 +315,7 @@
   color: var(--oj-text-muted);
 }
 .finance-tag-button[aria-pressed="true"] {
-  color: var(--oj-accent);
+  color: var(--oj-accent-text);
   border-color: var(--oj-accent);
 }
 .finance-customer-identity {
@@ -409,7 +409,7 @@
 .invoice-totals {
   inline-size: 100%;
   padding: var(--oj-space-4);
-  background: var(--oj-surface-raised);
+  background: var(--oj-bg-elevated);
   border: 1px solid var(--oj-border);
   border-radius: var(--oj-radius-md);
 }

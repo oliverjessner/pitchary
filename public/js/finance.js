@@ -1,6 +1,7 @@
 import { api } from "./api.js";
 import { t, getLocale } from "./i18n.js";
 import { languagePreferences } from "./app-settings.js";
+import { appearancePreferences } from "./appearance.js";
 import { showForm } from "./dialogs.js";
 import { toast, confirmDialog } from "../vendor/oj-designsystem/index.js";
 import {
@@ -2316,7 +2317,11 @@ export async function financeSettings(actions, params = new URLSearchParams()) {
   const [folderFields, recognitionFields] =
     form.querySelectorAll(":scope > .oj-panel");
   const sections = [
-    { id: "general", label: t("Allgemein"), content: [languagePreferences()] },
+    {
+      id: "general",
+      label: t("Allgemein"),
+      content: [languagePreferences(), appearancePreferences()],
+    },
     {
       id: "company",
       label: t("Firma"),

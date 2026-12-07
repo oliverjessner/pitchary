@@ -17,6 +17,7 @@ import { createAppSettings } from "../business/app-settings.js";
 import { translateMessage } from "../../public/js/translate.js";
 import { createInvoiceCreation } from "../business/invoice-creation.js";
 import { registerInvoiceCreationAPI } from "../api/invoice-creation-routes.js";
+import { themeBootstrap } from "./theme-bootstrap.js";
 export async function buildApp({
   databasePath,
   db,
@@ -147,6 +148,16 @@ export async function buildApp({
   await registerAPI(app, app.crm);
   app.get("/api/settings", () => app.appSettings.get());
   app.patch("/api/settings", (request) => app.appSettings.save(request.body));
+  app.get("/api/settings/appearance", () => app.appSettings.appearance());
+  app.patch("/api/settings/appearance", (request) =>
+    app.appSettings.saveAppearance(request.body),
+  );
+  app.get("/js/theme-init.js", (_request, reply) =>
+    reply
+      .type("application/javascript")
+      .header("Cache-Control", "no-store")
+      .send(themeBootstrap(app.appSettings.appearance().theme)),
+  );
   await registerFinanceAPI(app, finance);
   registerInvoiceCreationAPI(app, invoiceCreation);
   await registerFinanceProcessingAPI(app, finance, settings, processor);

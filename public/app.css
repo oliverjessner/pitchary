@@ -1,6 +1,12 @@
 :root {
   --oj-accent: #4d8dff;
 }
+.appearance-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--oj-space-3);
+}
 .app-shell {
   display: grid;
   grid-template-columns: 220px minmax(0, 1fr);

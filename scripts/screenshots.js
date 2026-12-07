@@ -42,6 +42,7 @@ export async function generateScreenshots() {
     const context = await browser.newContext({
       viewport: { width: 1920, height: 1080 },
       deviceScaleFactor: 1,
+      colorScheme: "dark",
       locale: "de-AT",
       timezoneId: "Europe/Vienna",
       serviceWorkers: "block",
@@ -152,6 +153,9 @@ export async function generateScreenshots() {
         await capture("invoices-payable");
       }
     }
+    app.appSettings.saveAppearance({ theme: "light" });
+    await page.goto(origin + "/?appearance=light#/finance-settings");
+    await capture("appearance-light");
     console.log(
       `${files.length} PNGs mit 1920 Pixeln Breite: ${screenshotDirectory}`,
     );
