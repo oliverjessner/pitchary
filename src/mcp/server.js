@@ -27,7 +27,7 @@ export async function main(args = process.argv.slice(2)) {
   const { databasePath, help } = parseMCPArguments(args);
   if (help) {
     process.stdout.write(
-      "Pitchary MCP (stdio)\n\nnode src/mcp/server.js --database /absolute/path/pitchary.sqlite\n\nDATABASE_PATH may also specify the existing database. Node.js 26 is required.\nOnly new customers, people and services can be created; edit and delete actions stay in the app.\n",
+      "Pitchary MCP (stdio)\n\nnode src/mcp/server.js --database /absolute/path/pitchary.sqlite\n\nDATABASE_PATH may also specify the existing database. Node.js 26 is required.\nCreate customers, people and services, and edit active people's contact fields; other edits and deletion stay in the app.\n",
     );
     return;
   }
