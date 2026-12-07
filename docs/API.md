@@ -12,6 +12,10 @@ OpenAI darf ausschließlich Ausgabenrechnungen (`category = payable`) automatisc
 
 Kundenangaben werden ausschließlich über die Kunden- und Rechnungsprofil-Endpunkte gepflegt. Der bisherige Endpunkt `POST /finance/customers/:id/enrich` liefert für vorhandene Kunden **422** mit `code = customer_enrichment_disabled` und der Meldung `Kundendaten werden ausschließlich im Kundenprofil gepflegt.`; dabei wird weder ein Schlüssel entschlüsselt noch ein KI-Aufruf ausgeführt oder das Profil verändert. Die ausdrückliche Schlüsselprüfung in den Einstellungen bleibt verfügbar und überträgt keine Rechnungsdaten.
 
+## App-Einstellungen
+
+`GET/PATCH /api/settings` verwaltet die Sprache (`de` oder `en`). `GET/PATCH /api/settings/appearance` verwaltet unabhängig davon `theme`: `light`, `dark` oder `null` für die Systempräferenz. Änderungen bleiben in SQLite erhalten. Vor den Stylesheets liefert `/js/theme-init.js` die gespeicherte Auswahl an die gemeinsame OJ-Initialisierung; der Endpunkt wird nicht gecacht und benötigt auch im Desktop-Modus dieselbe authentifizierte Sitzung. So bleibt die Auswahl bei wechselnden Tauri-Ports erhalten.
+
 ## Endpunkte
 
 Basis: `http://127.0.0.1:3031/api`. JSON-Body mit `Content-Type: application/json`. GET liefert ein Objekt oder ein Array; POST-Erstellung liefert **201**, Änderungen/Archivierung **200**. DELETE auf den Ressourcen-Endpunkten archiviert. Der explizite Endpunkt `/customer-services/:id/permanent` löscht ein Angebot endgültig. Es gibt keine regulären Änderungs-/Löschendpunkte für einzelne Historien- oder Aktivitätseinträge.

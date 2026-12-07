@@ -1,6 +1,7 @@
 # 1.1.0
 
 - Update the bundled OJ design system to version 1.0.0.
+- Add persistent light and dark themes with the shared Appearance toggle, system preference and prepaint restoration across app restarts.
 - Fix the Cookie nonce-reuse and Minimatch matcher-cache security issues.
 - Add phone numbers to people, including editable forms, call links, search and MCP creation.
 - Allow editing active people's names, email addresses, phone numbers, positions and LinkedIn links through MCP.

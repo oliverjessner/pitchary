@@ -76,13 +76,15 @@ test("schema 16 people migrate losslessly and phone numbers survive archives and
     position: "Sales",
     linkedin: "https://www.linkedin.com/in/contact/",
   });
-  db.exec("ALTER TABLE employees DROP COLUMN phone; PRAGMA user_version=16;");
+  db.exec(
+    "ALTER TABLE employees DROP COLUMN phone; ALTER TABLE app_settings DROP COLUMN theme; PRAGMA user_version=16;",
+  );
   const before = db.prepare("SELECT * FROM employees").get();
   const customers = db.prepare("SELECT * FROM customers").all();
   db.close();
   db = openDatabase(filename);
   crm = createCRM(db);
-  assert.equal(db.prepare("PRAGMA user_version").get().user_version, 17);
+  assert.equal(db.prepare("PRAGMA user_version").get().user_version, 18);
   const { phone, ...migrated } = db.prepare("SELECT * FROM employees").get();
   assert.equal(phone, "");
   assert.deepEqual(migrated, { ...before });

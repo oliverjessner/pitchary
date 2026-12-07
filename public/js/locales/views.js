@@ -1,4 +1,12 @@
 export default {
+  Appearance: "Appearance",
+  "Dunkles Design": "Dark theme",
+  "Systemdesign verwenden": "Use system theme",
+  "Erneut speichern": "Save again",
+  "Design wird gespeichert …": "Saving theme …",
+  "Design konnte nicht gespeichert werden.": "Could not save the theme.",
+  "Verwendet das Systemdesign.": "Following the system theme.",
+  "Deine Design-Auswahl ist gespeichert.": "Your theme preference is saved.",
   Angebote: "Offers",
   "Dienstleistung / Kunde": "Service / customer",
   Status: "Status",

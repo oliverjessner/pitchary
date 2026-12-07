@@ -42,6 +42,12 @@ Download the DMG from the [latest release](https://github.com/oliverjessner/pitc
 
 The app is currently not notarized. If macOS blocks the first launch, allow it under **System Settings → Privacy & Security → Open Anyway**.
 
+## Light and dark appearance
+
+Choose your theme in **Settings → General → Appearance**, or follow your system preference. Your selection stays in place after restarting the app.
+
+![Light appearance with the shared theme toggle in app settings](src-tauri/screenshots/appearance-light.png)
+
 ## Customers and contacts
 
 Keep company details, contact people and notes together, and group companies with colored tags. Search contacts by name, company, role or email, then open their contact details, offers and activity history.
