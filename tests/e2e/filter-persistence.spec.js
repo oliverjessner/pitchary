@@ -107,28 +107,28 @@ for (const [route, title, query, values] of [
   });
 }
 
-test("Analytics restores applied filters and the filtered results", async ({
+test("Activities restore applied filters and the filtered results", async ({
   page,
   request,
 }, testInfo) => {
   const response = await request.post("/api/customers", {
-    data: { name: "Analytics Filter " + testInfo.project.name },
+    data: { name: "Activities Filter " + testInfo.project.name },
   });
   expect(response.status()).toBe(201);
   const customer = await response.json();
-  await page.goto("/#/analytics");
+  await page.goto("/#/activities");
   await page.getByLabel("Kunde", { exact: true }).selectOption(customer.id);
   const applied = page.waitForResponse((response) =>
-    response.url().includes("/api/analytics?customer_id=" + customer.id),
+    response.url().includes("/api/activities?customer_id=" + customer.id),
   );
   await page.getByRole("button", { name: "Filtern", exact: true }).click();
   await applied;
   await page.getByRole("link", { name: "Kunden", exact: true }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Kunden");
   const restored = page.waitForResponse((response) =>
-    response.url().includes("/api/analytics?customer_id=" + customer.id),
+    response.url().includes("/api/activities?customer_id=" + customer.id),
   );
-  await page.getByRole("link", { name: "Analytics", exact: true }).click();
+  await page.goto("/#/activities");
   expect((await restored).ok()).toBe(true);
   await expect(page.getByLabel("Kunde", { exact: true })).toHaveValue(
     customer.id,

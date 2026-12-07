@@ -84,6 +84,10 @@ async function render(focus = true) {
   );
   const [section, id] = route.split("/").filter(Boolean);
   const params = new URLSearchParams(query);
+  if (section === "analytics") {
+    location.replace("#/dashboard");
+    return;
+  }
   if (section === "finance") {
     location.replace("#/dashboard" + (query ? "?" + query : ""));
     return;
@@ -128,7 +132,6 @@ async function render(focus = true) {
       content = await views.relationshipDetail(id, guarded);
     else if (section === "activities")
       content = await views.activities(guarded);
-    else if (section === "analytics") content = await views.analytics();
     else if (section === "invoice-editor")
       content = await invoiceEditor(id, params);
     else if (section === "invoices")
