@@ -768,7 +768,7 @@ test("finance settings preserve company data and mask keys without a migration c
     ).toBeVisible();
     await expect(page.locator(".finance-tabs")).toHaveCount(0);
     await expect(page.locator("body")).not.toContainText(/legacy/i);
-    await expect(page.locator(".finance-app-version")).toHaveText(
+    await expect(page.locator(".finance-app-version > span")).toHaveText(
       "Version " + version,
     );
     const address = page.getByLabel("Firmenadresse", { exact: true });
