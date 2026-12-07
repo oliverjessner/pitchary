@@ -21,6 +21,8 @@ test("person menu searches all contact fields, opens profiles and companies, and
     customer_id: customer.id,
     name: "Alex Suchkontakt " + testInfo.project.name,
     email: `personensuche-${testInfo.project.name}@example.test`,
+    phone:
+      "+43 660 5551234" + (testInfo.project.name === "chromium" ? "1" : "2"),
     position: "Vertriebsleitung " + testInfo.project.name,
     linkedin: `https://www.linkedin.com/in/personensuche-${testInfo.project.name}/`,
   });
@@ -48,6 +50,7 @@ test("person menu searches all contact fields, opens profiles and companies, and
     "Tags",
     "Position",
     "E-Mail",
+    "Telefon",
     "Angelegt",
   ]);
   await expect(
@@ -58,6 +61,7 @@ test("person menu searches all contact fields, opens profiles and companies, and
     customer.name,
     employee.position.toUpperCase(),
     employee.email,
+    employee.phone,
     employee.linkedin,
   ]) {
     await search.fill(" " + term + " ");

@@ -1,6 +1,7 @@
 // Only used when rebuilding historical test databases from a current schema.
 // The fixtures contain no authored invoices; production never downgrades data.
 export function removeInvoiceCreationSchema(db) {
+  db.exec("ALTER TABLE employees DROP COLUMN phone");
   db.exec(`
     DROP TRIGGER IF EXISTS customer_number_on_create;
     DROP TRIGGER IF EXISTS customer_number_profile_insert;

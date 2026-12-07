@@ -111,6 +111,7 @@ export function createRepository(db) {
           ...(name === "employees"
             ? [
                 "email",
+                "phone",
                 "position",
                 "linkedin",
                 "(SELECT name FROM customers WHERE id=employees.customer_id)",

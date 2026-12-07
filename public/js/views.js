@@ -607,7 +607,14 @@ export async function customerDetail(id, actions) {
   const employees = [...row.employees, ...row.archived_employees];
   const contactsTable = table(
     t("Mitarbeiter"),
-    [t("Name"), t("E-Mail"), t("LinkedIn"), t("Position"), t("Aktionen")],
+    [
+      t("Name"),
+      t("E-Mail"),
+      t("LinkedIn"),
+      t("Position"),
+      t("Telefon"),
+      t("Aktionen"),
+    ],
     employees.map((e) => [
       el(
         "div",
@@ -632,6 +639,7 @@ export async function customerDetail(id, actions) {
           )
         : "–",
       e.position || "–",
+      e.phone ? link(e.phone, "tel:" + e.phone) : "–",
       el(
         "div",
         { class: "section-actions" },
@@ -757,7 +765,7 @@ export async function employeeList() {
   const search = field(t("Personen suchen"), "search", {
     type: "search",
     value: typeof saved.search === "string" ? saved.search : "",
-    placeholder: t("Name, Unternehmen, Position, E-Mail oder Tag"),
+    placeholder: t("Name, Unternehmen, Position, E-Mail, Telefon oder Tag"),
   });
   const archived = selectField(t("Ansicht"), "archived", {
     value: saved.archived === "true" ? "true" : "false",
@@ -809,6 +817,7 @@ export async function employeeList() {
           row.customer_name,
           row.position,
           row.email,
+          row.phone,
           row.linkedin,
           ...(row.customer_tags ?? []).map((tag) => tag.name),
         ]
@@ -835,6 +844,7 @@ export async function employeeList() {
             },
             { label: t("Position"), key: "position" },
             { label: t("E-Mail"), key: "email" },
+            { label: t("Telefon"), key: "phone" },
             {
               label: t("Angelegt"),
               key: "created_at",
@@ -859,6 +869,7 @@ export async function employeeList() {
             tagList(row.customer_tags) ?? "–",
             row.position || "–",
             row.email ? link(row.email, "mailto:" + row.email) : "–",
+            row.phone ? link(row.phone, "tel:" + row.phone) : "–",
             datetime(row.created_at),
           ],
           sorting,
@@ -1028,6 +1039,7 @@ export async function employeeDetail(id, actions) {
         [t("Unternehmenstags"), tagList(row.customer.tags) ?? "–"],
         [t("Position"), row.position || "–"],
         [t("E-Mail"), row.email ? link(row.email, "mailto:" + row.email) : "–"],
+        [t("Telefon"), row.phone ? link(row.phone, "tel:" + row.phone) : "–"],
         [
           t("LinkedIn"),
           row.linkedin

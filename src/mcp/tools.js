@@ -60,6 +60,7 @@ const createDefinitions = [
         customer_id: id,
         name: { ...string(200), minLength: 1 },
         email: string(500),
+        phone: string(100, "Phone number, or empty text."),
         position: string(500),
         linkedin: string(500, "HTTPS URL on linkedin.com, or empty text."),
       },

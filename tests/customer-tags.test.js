@@ -268,7 +268,7 @@ test("schema 12 preserves existing service tags and customer assignments persist
   db.close();
   db = openDatabase(filename);
   crm = createCRM(db);
-  assert.equal(db.prepare("PRAGMA user_version").get().user_version, 16);
+  assert.equal(db.prepare("PRAGMA user_version").get().user_version, 17);
   assert.deepEqual(ids(crm.entity("services", service.id).tags), [tag.id]);
   crm.updateEntity("customers", customer.id, { tag_ids: [tag.id] });
   db.close();

@@ -17,6 +17,7 @@ test("person directory includes current company names and combines search, compa
     email: "anna@example.test",
     position: "Projektleitung",
     linkedin: "https://www.linkedin.com/in/anna-unique/",
+    phone: "+43 660 5551234",
   });
   app.crm.createEntity("employees", {
     customer_id: other.id,
@@ -48,6 +49,7 @@ test("person directory includes current company names and combines search, compa
     "PROJEKTLEITUNG",
     "anna@example",
     "anna-unique",
+    "5551234",
   ])
     assert.deepEqual(
       (await list({ search })).map((row) => row.id),

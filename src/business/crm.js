@@ -87,7 +87,7 @@ export function createCRM(
   function entityData(table, data, creating = false) {
     const keys =
       table === "employees"
-        ? ["name", "email", "position", "linkedin"]
+        ? ["name", "email", "phone", "position", "linkedin"]
         : [
             "name",
             "note",
@@ -112,9 +112,11 @@ export function createCRM(
               ? 10000
               : key === "name"
                 ? 200
-                : key === "website" || key === "url"
-                  ? 2048
-                  : 500,
+                : key === "phone"
+                  ? 100
+                  : key === "website" || key === "url"
+                    ? 2048
+                    : 500,
         });
     if (table === "customers") {
       Object.assign(out, customerBillingPatch(data, { creating }));

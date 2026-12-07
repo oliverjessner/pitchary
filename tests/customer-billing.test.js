@@ -255,6 +255,7 @@ test("migration 016 backfills customer numbers and converts old drafts while pre
   db.exec(
     `DROP TRIGGER customer_number_on_create; DROP TRIGGER customer_number_profile_insert; DROP TRIGGER customer_number_profile_update; DROP INDEX finance_customer_number_unique; DROP TABLE customer_number_sequence; PRAGMA user_version=15;`,
   );
+  db.exec("ALTER TABLE employees DROP COLUMN phone");
   const crm = createCRM(db, { clock: () => at });
   const retained = crm.createEntity("customers", {
     name: "Historischer fiktiver Kunde Alpha",

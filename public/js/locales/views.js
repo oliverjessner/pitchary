@@ -78,8 +78,8 @@ export default {
   "Bisheriger Beziehungsverlauf": "Relationship history",
   "Angebot öffnen": "Open offer",
   "Personen suchen": "Search people",
-  "Name, Unternehmen, Position, E-Mail oder Tag":
-    "Name, company, position, email or tag",
+  "Name, Unternehmen, Position, E-Mail, Telefon oder Tag":
+    "Name, company, position, email, phone or tag",
   "Zeigt Personen, deren Unternehmen mindestens einen ausgewählten Tag hat.":
     "Shows people whose company has at least one selected tag.",
   Person: "Person",

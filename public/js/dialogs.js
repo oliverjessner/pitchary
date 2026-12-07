@@ -288,6 +288,11 @@ export function createActions(refresh, navigate) {
               value: row?.position ?? "",
               maxlength: 500,
             }),
+            field(t("Telefon"), "phone", {
+              value: row?.phone ?? "",
+              type: "tel",
+              maxlength: 100,
+            }),
             field(t("LinkedIn"), "linkedin", {
               value: row?.linkedin ?? "",
               type: "url",
