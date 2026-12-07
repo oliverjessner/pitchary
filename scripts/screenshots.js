@@ -160,7 +160,7 @@ export async function generateScreenshots() {
       .getByRole("button", { name: "Über Pitchary", exact: true })
       .click();
     await expect(
-      page.getByRole("dialog", { name: "Über Pitchary", exact: true }),
+      page.getByRole("dialog", { name: "Pitchary", exact: true }),
     ).toBeVisible();
     await capture("about");
     console.log(
