@@ -1,6 +1,6 @@
 {
     "name": "pitchary",
-    "version": "1.0.1",
+    "version": "1.1.0",
     "description": "Local single-user CRM for customers, services and sales",
     "license": "MIT",
     "homepage": "https://github.com/oliverjessner/pitchary#readme",
@@ -43,21 +43,21 @@
         "publish": "node scripts/publish.js"
     },
     "dependencies": {
-        "@fastify/static": "10.1.11",
+        "@fastify/static": "11.0.0",
         "@oliverj/tinyico": "0.1.0",
         "fast-xml-parser": "5.12.1",
         "fastify": "5.12.8",
-        "fetchary": "2.2.0",
+        "fetchary": "3.2.0",
         "linkary": "0.2.0",
-        "oj-designsystem": "*",
-        "pdfkit": "0.20.2",
-        "sharp": "0.35.5"
+        "oj-designsystem": "0.3.0",
+        "pdfkit": "0.21.0",
+        "sharp": "0.35.6"
     },
     "devDependencies": {
-        "@axe-core/playwright": "4.14.0",
-        "@playwright/test": "1.65.1",
-        "@tauri-apps/cli": "2.12.6",
-        "prettier": "3.10.1"
+        "@axe-core/playwright": "4.14.1",
+        "@playwright/test": "1.65.2",
+        "@tauri-apps/cli": "2.13.0",
+        "prettier": "3.10.2"
     },
     "engines": {
         "node": ">=26 <27"
