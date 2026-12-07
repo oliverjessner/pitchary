@@ -124,13 +124,13 @@ test("desktop navigation and header stay visible while content scrolls", async (
   page,
 }, testInfo) => {
   await page.setViewportSize({ width: 1440, height: 800 });
-  await page.goto("http://127.0.0.1:3218/#/analytics");
+  await page.goto("http://127.0.0.1:3218/#/activities");
   await expect(page.locator("#main")).toHaveAttribute("aria-busy", "false");
   await page.evaluate(() => document.fonts.ready);
   const sidebar = page.locator(".app-sidebar");
   const header = page.locator(".app-topbar");
   const navigation = page.getByRole("navigation", { name: "Hauptnavigation" });
-  await expect(navigation.getByRole("link")).toHaveCount(9);
+  await expect(navigation.getByRole("link")).toHaveCount(8);
   await expect(
     navigation.getByRole("link", { name: "Umsatz", exact: true }),
   ).toHaveAttribute("href", "#/finance-customers");
@@ -196,9 +196,9 @@ test("desktop navigation and header stay visible while content scrolls", async (
     ),
   ).toBe(true);
   expect((await sidebar.boundingBox()).height).toBeLessThan(400);
-  await page.getByRole("link", { name: "Analytics", exact: true }).click();
+  await page.getByRole("link", { name: "Dashboard", exact: true }).click();
   await expect(
-    page.getByRole("heading", { name: "Analytics", exact: true }),
+    page.getByRole("heading", { name: "Dashboard", exact: true }),
   ).toBeVisible();
   await expect(page.locator("#main")).toHaveAttribute("aria-busy", "false");
   await page.evaluate(() =>
@@ -337,7 +337,7 @@ test("pipeline heading, filters and toolbar stay fixed while the board scrolls",
       path: `artifacts/screenshots/${testInfo.project.name}-${width}x${height}-pipeline-fixed-controls.png`,
     });
   }
-  await page.getByRole("link", { name: "Analytics", exact: true }).click();
+  await page.getByRole("link", { name: "Dashboard", exact: true }).click();
   await expect(page.locator("#main")).not.toHaveClass(/view-pipeline/);
   await page.evaluate(() =>
     window.scrollTo(0, document.documentElement.scrollHeight),

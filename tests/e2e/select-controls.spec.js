@@ -29,7 +29,6 @@ test("OJ selects use full control height in all filters, settings and contact di
     "services",
     "pipeline",
     "activities",
-    "analytics",
     "invoices",
     "finance-customers",
     "finance-settings?tab=recognition",

@@ -230,12 +230,12 @@ test("batch assignments, repeated offers, search and accessible dialogs", async 
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(opener).toBeFocused();
-  await page.getByRole("link", { name: "Analytics", exact: true }).click();
+  await page.goto("/#/activities");
   await page.getByLabel("Pitch-Kanal", { exact: true }).selectOption("phone");
   await page.getByRole("button", { name: "Filtern", exact: true }).click();
   await expect(
     page.getByRole("heading", {
-      name: "Performance je ursprünglichem Pitch-Kanal",
+      name: "Aktivitäten",
     }),
   ).toBeVisible();
 });
@@ -261,7 +261,6 @@ test("seeded views: desktop/mobile screenshots, a11y, no runtime or asset errors
     "services",
     "pipeline",
     "activities",
-    "analytics",
     "customers/" + relation.customer_id,
     "services/" + relation.service_id,
     "relationships/" + relation.id,
@@ -285,19 +284,6 @@ test("seeded views: desktop/mobile screenshots, a11y, no runtime or asset errors
       await page.goto("http://127.0.0.1:3218/#/" + route);
       await expect(page.locator("#main")).toHaveAttribute("aria-busy", "false");
       await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-      if (route === "analytics") {
-        await expect(
-          page.getByText("Pitch → Entscheidung", { exact: true }),
-        ).toHaveCount(0);
-        await expect(
-          page.getByText("Mittelwert · erste Entscheidung", { exact: true }),
-        ).toHaveCount(0);
-        await expect(
-          page
-            .locator(".oj-metric-label")
-            .filter({ hasText: /^Pitch → Zusage$/ }),
-        ).toBeVisible();
-      }
       await page.evaluate(() => document.fonts.ready);
       expect(
         await page.evaluate(

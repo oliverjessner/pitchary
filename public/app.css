@@ -777,13 +777,6 @@ th[aria-sort] .table-sort i {
 .employee-offers-table td:nth-child(4) {
   white-space: nowrap;
 }
-.performance-panel .oj-table {
-  min-inline-size: 960px;
-}
-.performance-panel th:first-child,
-.performance-panel td:first-child {
-  min-inline-size: 180px;
-}
 .empty-panel {
   padding-block: var(--oj-space-8);
 }

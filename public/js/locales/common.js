@@ -47,7 +47,6 @@ export default {
   Personen: "People",
   Dienstleistungen: "Services",
   Pipeline: "Pipeline",
-  Analytics: "Analytics",
   Rechnungen: "Invoices",
   Umsatz: "Revenue",
   Einstellungen: "Settings",

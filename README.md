@@ -80,12 +80,6 @@ See which customers account for your invoice revenue and which suppliers account
 
 ![Revenue overview with top customers, largest expenses and customer invoice totals](src-tauri/screenshots/finance-customers.png)
 
-## Sales results and win rates
-
-Compare results by customer, service and pitch channel, including win rates and the time from pitch to acceptance. Review offered and agreed values, rejection reasons and offers still awaiting a decision.
-
-![Sales analytics with win rates, order values and performance by service, customer and pitch channel](src-tauri/screenshots/analytics.png)
-
 ## Who it is for
 
 - Freelancers managing their own clients, offers and invoices.

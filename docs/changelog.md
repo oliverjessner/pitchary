@@ -3,6 +3,7 @@
 - Fix the Cookie nonce-reuse and Minimatch matcher-cache security issues.
 - Add phone numbers to people, including editable forms, call links, search and MCP creation.
 - Allow editing active people's names, email addresses, phone numbers, positions and LinkedIn links through MCP.
+- Remove the Analytics menu and screen, and redirect old Analytics links to the dashboard.
 
 # 1.0.1
 

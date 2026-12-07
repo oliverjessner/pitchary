@@ -14,7 +14,6 @@ const ENTRIES: &[(&str, &str, &str)] = &[
     ("dock-employees", "Personen", "/employees"),
     ("dock-services", "Dienstleistungen", "/services"),
     ("dock-pipeline", "Pipeline", "/pipeline"),
-    ("dock-analytics", "Analytics", "/analytics"),
     ("dock-invoices", "Rechnungen", "/invoices"),
     ("dock-revenue", "Umsatz", "/finance-customers"),
     ("dock-settings", "Einstellungen", "/finance-settings"),
@@ -117,6 +116,7 @@ mod tests {
                 assert_eq!(target.query(), None);
                 assert_eq!(target.fragment(), Some(route));
             }
+            assert!(destination(current.clone(), "dock-analytics").is_none());
             assert!(destination(current, "unrelated-menu-item").is_none());
         }
     }

@@ -113,7 +113,7 @@ test("dashboard offer metrics span a four-card row without recent contacts", asy
   }
 });
 
-test("internal software is available for offers, activities and analytics filters", async ({
+test("internal software is available for offers, activities and activity filters", async ({
   page,
   request,
 }, testInfo) => {
@@ -182,7 +182,7 @@ test("internal software is available for offers, activities and analytics filter
   ).json();
   expect(saved.pitch_channel).toBe("internal_software");
   expect(saved.activities[0].channel).toBe("internal_software");
-  await page.goto("/#/analytics");
+  await page.goto("/#/activities");
   await page.getByLabel("Kunde", { exact: true }).selectOption(customer.id);
   await page
     .getByLabel("Pitch-Kanal", { exact: true })
