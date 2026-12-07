@@ -116,27 +116,27 @@ fn main() {
                     }
                     about_menu(&handle)?;
                     wait_until(|| clicks.load(Ordering::SeqCst) == 1)?;
-                    wait_for(&main, "!document.querySelector('#pitchary-about')")?;
+                    wait_for(&main, "!document.querySelector('.oj-about-modal')?.open")?;
                     main.eval("fetch('/__native/release', {method:'POST'})").map_err(|e| e.to_string())?;
-                    wait_for(&main, "document.querySelector('#pitchary-about')?.open === true")?;
+                    wait_for(&main, "document.querySelector('.oj-about-modal')?.open === true")?;
                     let expected_title = expected["appName"].as_str().unwrap();
                     if evaluate(&main, "document.querySelector('.oj-about-panel-title').textContent")? != serde_json::json!(expected_title) {
                         return Err("About did not display the native application name".into());
                     }
-                    wait_for(&main, "document.querySelector('#pitchary-about [autofocus]') === document.activeElement")?;
+                    wait_for(&main, "document.querySelector('.oj-about-modal [autofocus]') === document.activeElement")?;
                     for _ in 0..5 { about_menu(&handle)?; }
                     wait_until(|| clicks.load(Ordering::SeqCst) == 6)?;
-                    wait_for(&main, "document.querySelectorAll('#pitchary-about').length === 1 && document.documentElement.dataset.ojTheme === 'light'")?;
-                    main.eval("document.querySelector('#pitchary-about [autofocus]').click(); location.hash = '#/finance-settings'").map_err(|e| e.to_string())?;
+                    wait_for(&main, "document.querySelectorAll('.oj-about-modal').length === 1 && document.documentElement.dataset.ojTheme === 'light'")?;
+                    main.eval("document.querySelector('.oj-about-modal [autofocus]').click(); location.hash = '#/finance-settings'").map_err(|e| e.to_string())?;
                     wait_for(&main, "document.querySelector('.finance-app-version button') !== null")?;
                     main.eval("document.querySelector('.finance-app-version button').click()").map_err(|e| e.to_string())?;
-                    wait_for(&main, "document.querySelector('#pitchary-about')?.open === true")?;
-                    main.eval("document.querySelector('#pitchary-about [autofocus]').click()").map_err(|e| e.to_string())?;
-                    wait_for(&main, "!document.querySelector('#pitchary-about') && document.activeElement === document.querySelector('.finance-app-version button')")?;
+                    wait_for(&main, "document.querySelector('.oj-about-modal')?.open === true")?;
+                    main.eval("document.querySelector('.oj-about-modal [autofocus]').click()").map_err(|e| e.to_string())?;
+                    wait_for(&main, "!document.querySelector('.oj-about-modal')?.open && document.activeElement === document.querySelector('.finance-app-version button')")?;
                     main.minimize().map_err(|e| e.to_string())?;
                     wait_until(|| main.is_minimized().ok() == Some(true))?;
                     about_menu(&handle)?;
-                    wait_for(&main, "document.querySelector('#pitchary-about')?.open === true")?;
+                    wait_for(&main, "document.querySelector('.oj-about-modal')?.open === true")?;
                     wait_until(|| main.is_minimized().ok() == Some(false) && main.is_visible().ok() == Some(true) && main.is_focused().ok() == Some(true))?;
                     if handle.webview_windows().len() != 1 { return Err("About created a duplicate window".into()); }
                     println!("Native About: real AppKit menu, queued startup request, Tauri metadata, singleton modal, Settings trigger, focus restoration and minimized-window reopening passed.");

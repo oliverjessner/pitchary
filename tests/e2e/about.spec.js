@@ -3,7 +3,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { mkdirSync } from "node:fs";
 import { buildApp } from "../../src/server/app.js";
 
-const modal = (page) => page.locator("#pitchary-about");
+const modal = (page) => page.locator(".oj-about-modal");
 const trigger = (page) =>
   page.getByRole("button", { name: "Über Pitchary", exact: true });
 async function fixture(page, { language = "de", theme = null } = {}) {
@@ -44,7 +44,7 @@ for (const scheme of ["light", "dark"]) {
       await page.keyboard.press("Enter");
       await expect(modal(page)).toBeVisible();
       await expect(
-        page.getByRole("dialog", { name: "Über Pitchary", exact: true }),
+        page.getByRole("dialog", { name: "Pitchary", exact: true }),
       ).toBeVisible();
       await expect(modal(page).locator(".oj-about-panel")).toHaveCount(1);
       await expect(
@@ -64,7 +64,7 @@ for (const scheme of ["light", "dark"]) {
           .evaluate((image) => image.complete && image.naturalWidth > 0),
       ).toBe(true);
       const close = modal(page).getByRole("button", {
-        name: "Schließen",
+        name: "Close",
         exact: true,
       });
       await expect(close).toBeFocused();
@@ -111,7 +111,7 @@ for (const scheme of ["light", "dark"]) {
         ),
       ).not.toBe(initialBackground);
       await page.keyboard.press("Escape");
-      await expect(modal(page)).toHaveCount(0);
+      await expect(modal(page)).not.toBeVisible();
       await expect(trigger(page)).toBeFocused();
       await trigger(page).click();
       // Repeated native requests use the same mounted modal and preserve focus.
@@ -121,14 +121,9 @@ for (const scheme of ["light", "dark"]) {
       });
       await expect(modal(page)).toHaveCount(1);
       await modal(page)
-        .getByRole("button", { name: "About schließen", exact: true })
+        .getByRole("button", { name: "Close", exact: true })
         .click();
-      await expect(modal(page)).toHaveCount(0);
-      await expect(trigger(page)).toBeFocused();
-      await trigger(page).click();
-      await expect(modal(page)).toBeVisible();
-      await page.mouse.click(1, 1);
-      await expect(modal(page)).toHaveCount(0);
+      await expect(modal(page)).not.toBeVisible();
       await expect(trigger(page)).toBeFocused();
       await page.setViewportSize({ width: 320, height: 740 });
       await trigger(page).click();
@@ -138,7 +133,7 @@ for (const scheme of ["light", "dark"]) {
         path: `artifacts/screenshots/${testInfo.project.name}-about-${scheme}-mobile.png`,
       });
       await modal(page)
-        .getByRole("button", { name: "Schließen", exact: true })
+        .getByRole("button", { name: "Close", exact: true })
         .click();
       await expect(trigger(page)).toBeFocused();
     } finally {
@@ -174,7 +169,7 @@ test("About uses native runtime metadata, coalesces early requests and sends lit
   const app = await fixture(page, { language: "en", theme: "dark" });
   try {
     await expect(modal(page)).toBeVisible();
-    await expect(modal(page)).toHaveAccessibleName("About Native <Pitchary>");
+    await expect(modal(page)).toHaveAccessibleName("Native <Pitchary>");
     await expect(modal(page).locator(".oj-about-panel-title")).toHaveText(
       "Native <Pitchary>",
     );
@@ -194,7 +189,7 @@ test("About uses native runtime metadata, coalesces early requests and sends lit
       .getByRole("button", { name: "Website", exact: true })
       .click();
     await modal(page)
-      .getByRole("button", { name: "Repository", exact: true })
+      .getByRole("button", { name: "Source code", exact: true })
       .click();
     expect(await page.evaluate(() => window.__opened)).toEqual([
       ["https://oliverjessner.at", "_blank", "noopener,noreferrer"],
@@ -215,11 +210,11 @@ test("About uses native runtime metadata, coalesces early requests and sends lit
     await modal(page)
       .getByRole("button", { name: "Website", exact: true })
       .click();
-    await expect(modal(page).getByRole("alert")).toHaveText(
+    await expect(page.getByRole("alert")).toHaveText(
       "Could not open the link.",
     );
     await page.keyboard.press("Escape");
-    await expect(modal(page)).toHaveCount(0);
+    await expect(modal(page)).not.toBeVisible();
   } finally {
     await app.close();
   }
@@ -244,8 +239,98 @@ test("a failed metadata request allows About to be retried without leaving a dia
     await trigger(page).click();
     await expect(modal(page)).toBeVisible();
     await modal(page)
-      .getByRole("button", { name: "Schließen", exact: true })
+      .getByRole("button", { name: "Close", exact: true })
       .click();
+    await expect(trigger(page)).toBeFocused();
+  } finally {
+    await app.close();
+  }
+});
+
+for (const size of [
+  { width: 320, height: 240 },
+  { width: 760, height: 260 },
+]) {
+  test(`shared About actions remain reachable at ${size.width}x${size.height}`, async ({
+    page,
+    browserName,
+  }) => {
+    await page.setViewportSize(size);
+    const app = await fixture(page);
+    try {
+      await trigger(page).click();
+      await expect(modal(page)).toBeVisible();
+      await expect(modal(page).getByRole("button")).toHaveText([
+        "Website",
+        "Source code",
+        "Close",
+      ]);
+      expect(
+        await modal(page).evaluate((node) => {
+          const box = node.getBoundingClientRect();
+          return (
+            box.top >= 0 &&
+            box.bottom <= innerHeight &&
+            node.scrollHeight > node.clientHeight
+          );
+        }),
+      ).toBe(true);
+      await modal(page)
+        .getByRole("button", { name: "Website", exact: true })
+        .focus();
+      // Safari on macOS uses Option-Tab to include native buttons.
+      await page.keyboard.press(
+        browserName === "webkit" && process.platform === "darwin"
+          ? "Alt+Tab"
+          : "Tab",
+      );
+      await expect(
+        modal(page).getByRole("button", { name: "Source code", exact: true }),
+      ).toBeFocused();
+      // Safari on macOS uses Option-Tab to include native buttons.
+      await page.keyboard.press(
+        browserName === "webkit" && process.platform === "darwin"
+          ? "Alt+Tab"
+          : "Tab",
+      );
+      await expect(
+        modal(page).getByRole("button", { name: "Close", exact: true }),
+      ).toBeFocused();
+      await page.keyboard.press("Enter");
+      await expect(modal(page)).not.toBeVisible();
+      await expect(trigger(page)).toBeFocused();
+      await trigger(page).click();
+      await page.keyboard.press("Escape");
+      await expect(modal(page)).not.toBeVisible();
+      await expect(trigger(page)).toBeFocused();
+    } finally {
+      await app.close();
+    }
+  });
+}
+
+test("About disposal removes the library node and native listener, restores focus and permits reinitialization", async ({
+  page,
+}) => {
+  const app = await fixture(page);
+  try {
+    await trigger(page).click();
+    await expect(modal(page)).toBeVisible();
+    await page.evaluate(async () =>
+      (await import("/js/about.js")).disposeAbout(),
+    );
+    await expect(modal(page)).toHaveCount(0);
+    await expect(trigger(page)).toBeFocused();
+    await page.evaluate(() =>
+      window.dispatchEvent(new Event("pitchary:about")),
+    );
+    await expect(modal(page)).toHaveCount(0);
+    await page.evaluate(async () => (await import("/js/about.js")).initAbout());
+    await page.evaluate(() =>
+      window.dispatchEvent(new Event("pitchary:about")),
+    );
+    await expect(modal(page)).toBeVisible();
+    await page.keyboard.press("Escape");
     await expect(trigger(page)).toBeFocused();
   } finally {
     await app.close();

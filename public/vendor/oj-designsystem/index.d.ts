@@ -57,6 +57,23 @@ export interface AboutPanelOpenErrorDetail {
   error: unknown;
 }
 export function createAboutPanel(config: AboutPanelConfig): AboutPanelHandle;
+/** Fixed labels, icons, layout and button order shared by all applications. */
+export interface AboutModalConfig extends Omit<
+  AboutPanelConfig,
+  'headingLevel' | 'labels'
+> {
+  /** Optional CSS color applied only to this dialog through --oj-accent. */
+  accent?: string | null;
+}
+export interface AboutModalHandle {
+  node: HTMLDialogElement;
+  /** Mount node first. Focus returns to trigger, or the active element by default. */
+  open(trigger?: HTMLElement | null): HTMLDialogElement;
+  close(): void;
+  /** Close, restore focus and release owned handlers. Leaves node for host removal. */
+  dispose(): void;
+}
+export function createAboutModal(config: AboutModalConfig): AboutModalHandle;
 export interface MultiselectOption {
   value: string;
   label: string;

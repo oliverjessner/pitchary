@@ -1,13 +1,7 @@
 export default {
   "Über Pitchary": "About Pitchary",
-  "Über {name}": "About {name}",
-  "About schließen": "Close About",
   "Kunden, Angebote und Finanzen lokal verwalten.":
     "Manage customers, offers and finances locally.",
-  Autor: "Author",
-  Version: "Version",
-  Lizenz: "License",
-  Repository: "Repository",
   "Link konnte nicht geöffnet werden.": "Could not open the link.",
   Appearance: "Appearance",
   "Dunkles Design": "Dark theme",
