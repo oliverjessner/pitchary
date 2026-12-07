@@ -504,6 +504,11 @@ export function createFinanceActions(refresh, navigate) {
             value: row?.position || "",
             maxlength: 500,
           }),
+          field(t("Telefon"), "phone", {
+            type: "tel",
+            value: row?.phone || "",
+            maxlength: 100,
+          }),
           field(t("LinkedIn"), "linkedin", {
             type: "url",
             value: row?.linkedin || "",

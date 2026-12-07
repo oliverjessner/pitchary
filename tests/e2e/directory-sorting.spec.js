@@ -44,6 +44,7 @@ const employees = [
     customer_tags: [{ id: "tag10", name: "Tag 10", color: "#4d8dff" }],
     position: "Vertrieb 10",
     email: "z@example.test",
+    phone: "+43120",
     linkedin: "https://www.linkedin.com/in/z/",
     created_at: "2026-01-02T10:00:00.000Z",
   },
@@ -65,6 +66,7 @@ const employees = [
     customer_tags: [{ id: "tag2", name: "Tag 2", color: "#4d8dff" }],
     position: "Vertrieb 2",
     email: "anna2@example.test",
+    phone: "+4312",
     linkedin: "https://www.linkedin.com/in/anna2/",
     created_at: "2026-11-01T10:00:00.000Z",
   },
@@ -78,6 +80,7 @@ const employees = [
     ],
     position: "Änderungsmanagement",
     email: "anna10@example.test",
+    phone: "+43110",
     linkedin: "https://www.linkedin.com/in/anna10/",
     created_at: "2026-02-01T10:00:00.000Z",
   },
@@ -259,6 +262,7 @@ test("people sort contact columns and creation dates while preserving links and 
     "Tags",
     "Position",
     "E-Mail",
+    "Telefon",
     "Angelegt",
   ]);
   await expect(
@@ -290,6 +294,11 @@ test("people sort contact columns and creation dates while preserving links and 
     ],
     [
       "E-Mail",
+      ["Zebra 2", "beta", "Zebra 10", "Änne"],
+      ["Zebra 10", "beta", "Zebra 2", "Änne"],
+    ],
+    [
+      "Telefon",
       ["Zebra 2", "beta", "Zebra 10", "Änne"],
       ["Zebra 10", "beta", "Zebra 2", "Änne"],
     ],

@@ -54,7 +54,7 @@ test("migration 011 preserves complete invoice data, PDFs, corrections, logs, CR
   for (let attempt = 0; attempt < 2; attempt++) {
     const db = openDatabase(filename);
     try {
-      assert.equal(db.prepare("PRAGMA user_version").get().user_version, 16);
+      assert.equal(db.prepare("PRAGMA user_version").get().user_version, 17);
       assert.equal(
         db.prepare("SELECT language FROM app_settings").get().language,
         "de",

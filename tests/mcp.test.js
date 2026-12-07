@@ -98,12 +98,14 @@ test("MCP creates customers, people and services with CRM validation, tags and n
     customer_id: record.id,
     name: "Anna",
     email: "anna@example.com",
+    phone: "+43 660 1234567",
     position: "CEO",
     linkedin: "https://www.linkedin.com/in/anna",
   });
   assert.equal(person.isError, false);
   assert.equal(person.structuredContent.record.customer_id, record.id);
   assert.equal(person.structuredContent.record.position, "CEO");
+  assert.equal(person.structuredContent.record.phone, "+43 660 1234567");
   const service = await tools.call("pitchary_create_service", {
     name: "Workshop",
     note: "On site",

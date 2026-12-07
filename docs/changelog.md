@@ -1,6 +1,7 @@
 # 1.1.0
 
 - Fix the Cookie nonce-reuse and Minimatch matcher-cache security issues.
+- Add phone numbers to people, including editable forms, call links, search and MCP creation.
 
 # 1.0.1
 

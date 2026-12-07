@@ -230,7 +230,7 @@ test("migration 013 backfills all existing offer dates without changing archived
   db.close();
   db = openDatabase(filename);
   t.after(() => db.close());
-  assert.equal(db.prepare("PRAGMA user_version").get().user_version, 16);
+  assert.equal(db.prepare("PRAGMA user_version").get().user_version, 17);
   for (const [table, rows] of before) {
     const actual = db
       .prepare(`SELECT rowid,* FROM ${table} ORDER BY rowid`)

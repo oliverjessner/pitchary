@@ -336,7 +336,7 @@ test("JSON channel additions work without schema changes across offers, activiti
     createAnalytics(crm.repo)({ pitch_channel: "referral" }).summary.pitched,
     1,
   );
-  assert.equal(db.prepare("PRAGMA user_version").get().user_version, 16);
+  assert.equal(db.prepare("PRAGMA user_version").get().user_version, 17);
   assert.throws(
     () =>
       db
@@ -424,17 +424,21 @@ test("migrations 006 and 007 preserve every schema 5 business row and database g
                 customer_type: "lead",
               }),
             )
-          : table === "services"
+          : table === "employees"
             ? before[index].map((row) =>
-                Object.assign(Object.create(null), row, { url: "" }),
+                Object.assign(Object.create(null), row, { phone: "" }),
               )
-            : table === "customer_services"
+            : table === "services"
               ? before[index].map((row) =>
-                  Object.assign(Object.create(null), row, {
-                    offer_date: row.created_at.slice(0, 10),
-                  }),
+                  Object.assign(Object.create(null), row, { url: "" }),
                 )
-              : before[index],
+              : table === "customer_services"
+                ? before[index].map((row) =>
+                    Object.assign(Object.create(null), row, {
+                      offer_date: row.created_at.slice(0, 10),
+                    }),
+                  )
+                : before[index],
       ),
     );
     assert.equal(

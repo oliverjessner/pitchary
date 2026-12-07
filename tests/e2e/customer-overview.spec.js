@@ -158,6 +158,7 @@ test("customer overview combines branding, contacts, offer history and editable 
         "E-Mail",
         "LinkedIn",
         "Position",
+        "Telefon",
         "Aktionen",
       ]);
       const contactRow = contactsTable

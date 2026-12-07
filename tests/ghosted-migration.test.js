@@ -57,7 +57,7 @@ test("migration 004 preserves schema 3 rows, logos, archives, history and databa
   db.close();
   db = openDatabase(filename);
   try {
-    assert.equal(db.prepare("PRAGMA user_version").get().user_version, 16);
+    assert.equal(db.prepare("PRAGMA user_version").get().user_version, 17);
     assert.equal(db.prepare("PRAGMA foreign_keys").get().foreign_keys, 1);
     assert.deepEqual(db.prepare("PRAGMA foreign_key_check").all(), []);
     assert.equal(
@@ -73,17 +73,21 @@ test("migration 004 preserves schema 3 rows, logos, archives, history and databa
                 customer_type: "lead",
               }),
             )
-          : table === "services"
+          : table === "employees"
             ? before[index].map((row) =>
-                Object.assign(Object.create(null), row, { url: "" }),
+                Object.assign(Object.create(null), row, { phone: "" }),
               )
-            : table === "customer_services"
+            : table === "services"
               ? before[index].map((row) =>
-                  Object.assign(Object.create(null), row, {
-                    offer_date: row.created_at.slice(0, 10),
-                  }),
+                  Object.assign(Object.create(null), row, { url: "" }),
                 )
-              : before[index],
+              : table === "customer_services"
+                ? before[index].map((row) =>
+                    Object.assign(Object.create(null), row, {
+                      offer_date: row.created_at.slice(0, 10),
+                    }),
+                  )
+                : before[index],
       ),
     );
     for (const table of ["customer_service_status_history", "activities"]) {
