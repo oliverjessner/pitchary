@@ -130,17 +130,6 @@ export async function invoiceProfileEditor(customerId, refresh) {
         type: name.endsWith("email") ? "email" : "text",
       }),
     );
-  grid.append(
-    field(t("Bisherige Freitextadresse"), "billing_address", {
-      type: "textarea",
-      value: data.billing_address || "",
-      wide: true,
-      maxlength: 4000,
-      helper: t(
-        "Die bisherige Adresse bleibt erhalten. Ergänze die strukturierten Felder für neue Rechnungen.",
-      ),
-    }),
-  );
   const save = el(
     "button",
     { type: "submit", class: "oj-button oj-button-primary" },
@@ -175,8 +164,6 @@ export async function invoiceCreationSettings({ onSaved } = {}) {
   const companyForm = el("form", {
     class: "oj-stack finance-company-settings",
   });
-  let companyAddress = settings.company_address || "";
-  const companyAddressValue = () => companyAddress.replace(/\r?\n/g, ", ");
   const issuerLogo = logoEditor(
     {
       id: "invoice-issuer",
@@ -223,16 +210,6 @@ export async function invoiceCreationSettings({ onSaved } = {}) {
     ["phone", t("Telefon")],
     ["website", t("Website"), { type: "url" }],
     ["vat_id", t("UID / USt-IdNr.")],
-    [
-      "company_address",
-      t("Firmenadresse"),
-      {
-        type: "text",
-        value: companyAddressValue(),
-        maxlength: 2000,
-        wide: true,
-      },
-    ],
   ]);
   const companySave = el(
     "button",
@@ -269,15 +246,12 @@ export async function invoiceCreationSettings({ onSaved } = {}) {
     try {
       const data = Object.fromEntries(new FormData(companyForm));
       delete data.logo;
-      if (data.company_address === companyAddressValue())
-        data.company_address = companyAddress;
       const logo = await issuerLogo.value();
       if (logo !== undefined) data.logo = logo;
       const result = await api(`${base}/settings`, {
         method: "PATCH",
         body: data,
       });
-      companyAddress = result.company_address || "";
       onSaved?.(result);
       tell(t("Finanz-Einstellungen gespeichert."));
     } catch (err) {

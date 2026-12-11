@@ -143,7 +143,10 @@ export function createInvoiceProcessor(
     try {
       const result = await extractText(data, { signal: controller.signal });
       finance.get(invoice.id);
-      const sanitized = redactProfile(result.text, settings.values());
+      const sanitized = redactProfile(
+        result.text,
+        settings.redactionProfile?.() ?? settings.values(),
+      );
       invoice = finance.record({
         id: invoice.id,
         ocr_text: sanitized,

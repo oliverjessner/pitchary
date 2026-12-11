@@ -5,6 +5,7 @@ import { homedir } from "node:os";
 import { AppError, allowedKeys, text, invalid, choice } from "./validation.js";
 import { extractionTools } from "./finance-extraction.js";
 import { createFinanceProcessingRepository } from "../database/finance-processing-repository.js";
+import { structuredBillingAddress } from "./customer-billing.js";
 import {
   defaultRecognitionModel,
   recognitionModels,
@@ -106,8 +107,8 @@ export function createFinanceSettings(
       invalid("Dieser Ordner ist nicht erreichbar.", field);
     }
   }
-  const values = () =>
-    Object.fromEntries(
+  const values = () => {
+    const config = Object.fromEntries(
       [
         "revenue_folder",
         "payable_folder",
@@ -116,8 +117,29 @@ export function createFinanceSettings(
         "company_address",
       ].map((key) => [key, read(key)]),
     );
+    const address = structuredBillingAddress(
+      Object.fromEntries(
+        ["street", "postal_code", "city", "country_code"].map((key) => [
+          key,
+          read(`invoice_${key}`),
+        ]),
+      ),
+    );
+    return { ...config, company_address: address || config.company_address };
+  };
   return {
     values,
+    redactionProfile() {
+      const profile = values();
+      return {
+        ...profile,
+        company_addresses: [
+          ...new Set(
+            [read("company_address"), profile.company_address].filter(Boolean),
+          ),
+        ],
+      };
+    },
     model,
     getKey,
     read,

@@ -143,11 +143,17 @@ export async function extractPDF(data, { signal } = {}) {
   }
 }
 export function redactProfile(text, settings) {
+  const addresses = [
+    settings.company_address,
+    ...(settings.company_addresses ?? []),
+  ].filter((value) => typeof value === "string");
+  const addressCandidates = addresses
+    .flatMap((address) => [address, ...address.split(/[\r\n,;]/)])
+    .filter((value) => !/^[a-z]{2}$/i.test(value.trim()));
   const candidates = [
     settings.company_name,
     settings.company_email,
-    settings.company_address,
-    ...(settings.company_address || "").split(/[\r\n,;]/),
+    ...addressCandidates,
   ]
     .filter((v) => v?.trim())
     .map((v) => v.trim())

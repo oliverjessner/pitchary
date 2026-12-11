@@ -36,6 +36,37 @@ function combineText(source, target, field, label) {
     );
   return target;
 }
+function combineBillingAddresses(source, target) {
+  // Matching current addresses resolve legacy conflicts without discarding
+  // either historical value. Partial current addresses remain ambiguous.
+  const sameCurrentAddress = [
+    "street",
+    "postal_code",
+    "city",
+    "country_code",
+  ].every(
+    (field) =>
+      source[field]?.trim() &&
+      target[field]?.trim() &&
+      normalized(source[field]) === normalized(target[field]),
+  );
+  if (!sameCurrentAddress)
+    return combineText(
+      source.billing_address,
+      target.billing_address,
+      "billing_address",
+      "Rechnungsadressen",
+    );
+  const combined = [
+    ...new Set([target.billing_address, source.billing_address].filter(Boolean)),
+  ].join("\n\n");
+  if (combined.length > 10000)
+    conflict(
+      "billing_address",
+      "Abweichende Rechnungsadressen müssen vor der Kunden-Zusammenführung geklärt werden.",
+    );
+  return combined;
+}
 function parseMapping(value, key) {
   if (!value) return new Map();
   let data;
@@ -103,12 +134,7 @@ export function createCustomerMerge(db) {
     if (!target) return { ...source };
     const result = {
       ...target,
-      billing_address: combineText(
-        source.billing_address,
-        target.billing_address,
-        "billing_address",
-        "Rechnungsadressen",
-      ),
+      billing_address: combineBillingAddresses(source, target),
       general_email: combineText(
         source.general_email,
         target.general_email,

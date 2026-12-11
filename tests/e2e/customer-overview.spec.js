@@ -239,25 +239,40 @@ test("customer overview combines branding, contacts, offer history and editable 
     await dialog
       .getByLabel("Haupt-E-Mail", { exact: true })
       .fill("billing@example.test");
-    await dialog
-      .getByLabel("Rechnungsadresse", { exact: true })
-      .fill("Neue Gasse 9\n1020 Wien");
+    await expect(dialog.locator('[name="billing_address"]')).toHaveCount(0);
+    for (const [label, value] of Object.entries({
+      "Straße und Hausnummer": "Neue Gasse 9",
+      Postleitzahl: "1020",
+      Ort: "Wien",
+      Ländercode: "AT",
+    }))
+      await dialog.getByLabel(label, { exact: true }).fill(value);
+    const profileSaveRequest = page.waitForRequest(
+      (request) =>
+        request.method() === "PATCH" &&
+        request.url().endsWith(`/api/finance/customers/${customer.id}`),
+    );
     await dialog
       .getByRole("button", { name: "Speichern", exact: true })
       .click();
+    expect((await profileSaveRequest).postDataJSON()).not.toHaveProperty(
+      "billing_address",
+    );
     await expect(section(page, "Rechnungsprofil")).toContainText(
       "billing@example.test",
     );
     await expect(section(page, "Rechnungsprofil")).toContainText(
       "Neue Gasse 9",
     );
-    expect(
-      (
-        await (
-          await request.get("/api/finance/customers/" + customer.id)
-        ).json()
-      ).general_email,
-    ).toBe("billing@example.test");
+    const savedProfile = await (
+      await request.get("/api/finance/customers/" + customer.id)
+    ).json();
+    expect(savedProfile.general_email).toBe("billing@example.test");
+    expect(savedProfile.street).toBe("Neue Gasse 9");
+    expect(savedProfile.postal_code).toBe("1020");
+    expect(savedProfile.city).toBe("Wien");
+    expect(savedProfile.country_code).toBe("AT");
+    expect(savedProfile.billing_address).toBe("Beispielgasse 7\n1010 Wien");
 
     await page
       .getByRole("button", { name: "Mitarbeiter anlegen", exact: true })

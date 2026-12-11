@@ -20,6 +20,22 @@ export const customerBillingFields = [
   ...invoiceProfileFields,
 ];
 
+export function structuredBillingAddress({
+  street,
+  postal_code,
+  city,
+  country_code,
+}) {
+  const clean = (value) => (typeof value === "string" ? value.trim() : "");
+  return [
+    clean(street),
+    [clean(postal_code), clean(city)].filter(Boolean).join(" "),
+    clean(country_code),
+  ]
+    .filter(Boolean)
+    .join("\n");
+}
+
 export function customerBillingPatch(input, { creating = false } = {}) {
   const patch = {};
   for (const field of customerBillingFields) {

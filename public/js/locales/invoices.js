@@ -19,9 +19,6 @@ export default {
   "Zusätzliche Namenszeile": "Additional name line",
   "E-Mail für Rechnungen": "Invoice email",
   "Käuferreferenz (BT-10)": "Buyer reference (BT-10)",
-  "Bisherige Freitextadresse": "Existing free-text address",
-  "Die bisherige Adresse bleibt erhalten. Ergänze die strukturierten Felder für neue Rechnungen.":
-    "The existing address is preserved. Complete the structured fields for new invoices.",
   "Rechnungsprofil speichern": "Save billing profile",
   "Rechnungsprofil gespeichert.": "Billing profile saved.",
   "Eigenes Rechnungslogo hochladen": "Upload your invoice logo",

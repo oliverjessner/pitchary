@@ -57,20 +57,34 @@ test("customer numbers and billing addresses are edited in the customer record a
     exact: true,
   });
   await create.getByLabel("Name", { exact: true }).fill(name);
+  await expect(create.locator('[name="billing_address"]')).toHaveCount(0);
   for (const [label, value] of Object.entries({
-    Rechnungsadresse: "Beispielstraße 3\n1010 Wien",
     "Straße und Hausnummer": "Beispielstraße 3",
     Postleitzahl: "1010",
     Ort: "Wien",
     Ländercode: "AT",
   }))
     await create.getByLabel(label, { exact: true }).fill(value);
+  const createRequest = page.waitForRequest(
+    (request) =>
+      request.method() === "POST" && request.url().endsWith("/api/customers"),
+  );
   await create.getByRole("button", { name: "Speichern", exact: true }).click();
+  expect((await createRequest).postDataJSON()).not.toHaveProperty(
+    "billing_address",
+  );
   await expect(page.getByRole("heading", { name, exact: true })).toBeVisible();
   const id = page.url().split("/customers/")[1];
   const initial = await (await request.get(`/api/customers/${id}`)).json();
   expect(initial.customer_number).toMatch(/^K-\d{5,}$/);
-  expect(initial.billing_address).toBe("Beispielstraße 3\n1010 Wien");
+  expect(initial.billing_address).toBe("");
+  expect(initial.street).toBe("Beispielstraße 3");
+  const legacyAddress = "Historische Freitextadresse 8\n9999 Altstadt";
+  const seededLegacy = await request.patch(`/api/customers/${id}`, {
+    data: { billing_address: legacyAddress },
+  });
+  expect(seededLegacy.ok(), await seededLegacy.text()).toBe(true);
+  await page.reload();
   await expect(page.locator("#main")).toContainText(initial.customer_number);
   await page.getByRole("button", { name: "Bearbeiten", exact: true }).click();
   const edit = page.getByRole("dialog", { name: "Bearbeiten", exact: true });
@@ -78,18 +92,26 @@ test("customer numbers and billing addresses are edited in the customer record a
     initial.customer_number,
   );
   await edit.getByLabel("Kundennummer", { exact: true }).fill(customerNumber);
-  await edit
-    .getByLabel("Rechnungsadresse", { exact: true })
-    .fill("Musterstraße 4\n1020 Wien");
+  await expect(edit.locator('[name="billing_address"]')).toHaveCount(0);
   await edit
     .getByLabel("Straße und Hausnummer", { exact: true })
     .fill("Musterstraße 4");
   await edit.getByLabel("Postleitzahl", { exact: true }).fill("1020");
+  const editRequest = page.waitForRequest(
+    (request) =>
+      request.method() === "PATCH" &&
+      request.url().endsWith(`/api/customers/${id}`),
+  );
   await edit.getByRole("button", { name: "Speichern", exact: true }).click();
+  expect((await editRequest).postDataJSON()).not.toHaveProperty(
+    "billing_address",
+  );
   await expect(edit).toHaveCount(0);
   const customer = await (await request.get(`/api/customers/${id}`)).json();
   expect(customer.customer_number).toBe(customerNumber);
-  expect(customer.billing_address).toBe("Musterstraße 4\n1020 Wien");
+  expect(customer.billing_address).toBe(legacyAddress);
+  expect(customer.street).toBe("Musterstraße 4");
+  expect(customer.postal_code).toBe("1020");
   await page
     .getByRole("link", { name: "Rechnung erstellen", exact: true })
     .click();
@@ -222,6 +244,10 @@ test("company invoice details have one form and preserve edits in other settings
     await request.patch("/api/finance/creation/settings", {
       data: {
         company_address: "Example street 1\n10115 Berlin",
+        street: "",
+        postal_code: "",
+        city: "",
+        country_code: "",
         ...hiddenIssuerValues,
       },
     });
@@ -269,6 +295,7 @@ test("company invoice details have one form and preserve edits in other settings
     ).toHaveCount(0);
     await expect(page.locator('[name="company_name"]')).toHaveCount(1);
     await expect(page.locator('[name="company_email"]')).toHaveCount(1);
+    await expect(page.locator('[name="company_address"]')).toHaveCount(0);
     for (const label of [
       "Weitere Steuerkennung",
       "Elektronische Adresse",
@@ -307,6 +334,7 @@ test("company invoice details have one form and preserve edits in other settings
       })
       .click();
     const companySaveBody = (await companySaveRequest).postDataJSON();
+    expect(companySaveBody).not.toHaveProperty("company_address");
     for (const key of Object.keys(hiddenIssuerValues))
       expect(companySaveBody).not.toHaveProperty(key);
     await expect(
@@ -413,6 +441,10 @@ test("company invoice details have one form and preserve edits in other settings
         company_name: initial.company_name,
         company_email: initial.company_email,
         company_address: initial.company_address,
+        street: initial.street,
+        postal_code: initial.postal_code,
+        city: initial.city,
+        country_code: initial.country_code,
         bank_name: initial.bank_name,
         owner_name: initial.owner_name,
         ...Object.fromEntries(
@@ -518,7 +550,11 @@ test("create a collective invoice from offers, preview, issue PDF/XML and record
   await expect(
     page.getByText("Rechnungseinstellungen gespeichert.", { exact: true }),
   ).toBeVisible();
-  const customer = await create("customers", { name: prefix });
+  const legacyAddress = "Abweichende alte Adresse 99\n99999 Altstadt";
+  const customer = await create("customers", {
+    name: prefix,
+    billing_address: legacyAddress,
+  });
   const offers = [];
   for (const [index, amount] of [10000, 5000].entries()) {
     const service = await create("services", {
@@ -543,6 +579,7 @@ test("create a collective invoice from offers, preview, issue PDF/XML and record
     .getByRole("button", { name: "Rechnungsprofil ergänzen", exact: true })
     .click();
   const profile = page.locator(".invoice-profile-editor");
+  await expect(profile.locator('[name="billing_address"]')).toHaveCount(0);
   for (const [label, value] of Object.entries({
     Kundennummer: "K-UI-" + testInfo.project.name,
     "Straße und Hausnummer": "Musterstraße 2",
@@ -554,13 +591,24 @@ test("create a collective invoice from offers, preview, issue PDF/XML and record
     "Elektronische Adresse": "buyer@example.test",
     Adressschema: "EM",
     "Käuferreferenz (BT-10)": "UI-ORDER-1",
-    "Bisherige Freitextadresse": "Abweichende alte Adresse 99\n99999 Altstadt",
   }))
     await profile.getByLabel(label, { exact: true }).fill(value);
+  const profileSaveRequest = page.waitForRequest(
+    (request) =>
+      request.method() === "PATCH" &&
+      request.url().endsWith(`/api/finance/creation/profiles/${customer.id}`),
+  );
   await profile
     .getByRole("button", { name: "Rechnungsprofil speichern", exact: true })
     .click();
+  expect((await profileSaveRequest).postDataJSON()).not.toHaveProperty(
+    "billing_address",
+  );
   await expect(profile).toHaveCount(0);
+  expect(
+    (await (await request.get(`/api/customers/${customer.id}`)).json())
+      .billing_address,
+  ).toBe(legacyAddress);
   await expect(page.locator("#main")).toContainText("Musterstraße 2");
   await expect(page.locator("#main")).not.toContainText(
     "Abweichende alte Adresse 99",

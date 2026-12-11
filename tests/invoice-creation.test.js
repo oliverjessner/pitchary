@@ -362,6 +362,59 @@ test("issued contact identity is a snapshot even when its live contact is change
   assert.deepEqual(finance.file(issued.id).data, bytes);
 });
 
+test("structured issuer edits drive both settings views without rewriting legacy addresses or issued invoices", async (t) => {
+  const { db, creation, finance, customer, draft, sample } = await fixture(t);
+  const settings = createFinanceSettings(db, {
+    clock: () => at,
+    tools: async () => ({}),
+  });
+  const legacy = "Legacy fictional address retained";
+  const initial = `${sample.seller.street}\n${sample.seller.postal_code} ${sample.seller.city}\n${sample.seller.country_code}`;
+  assert.equal(creation.settings().company_address, initial);
+  assert.equal(settings.values().company_address, initial);
+  const issued = await creation.finalize(draft().id);
+  const bytes = finance.file(issued.id).data;
+  await creation.saveSettings({
+    street: "Neuer Beispielweg 42",
+    postal_code: "1010",
+    city: "Wien",
+    country_code: "at",
+  });
+  const effective = "Neuer Beispielweg 42\n1010 Wien\nAT";
+  assert.equal(creation.settings().company_address, effective);
+  assert.equal(settings.values().company_address, effective);
+  assert.equal((await settings.public()).company_address, effective);
+  assert.equal(
+    Object.hasOwn(await settings.public(), "company_addresses"),
+    false,
+  );
+  assert.equal(
+    creation.options({ customer_id: customer.id }).defaults.seller
+      .billing_address,
+    effective,
+  );
+  assert.equal(
+    db
+      .prepare("SELECT value FROM finance_settings WHERE key='company_address'")
+      .get().value,
+    legacy,
+  );
+  assert.deepEqual(settings.redactionProfile().company_addresses, [
+    legacy,
+    effective,
+  ]);
+  assert.deepEqual(creation.get(issued.id).seller, issued.seller);
+  assert.deepEqual(finance.file(issued.id).data, bytes);
+  await creation.saveSettings({
+    street: "",
+    postal_code: "",
+    city: "",
+    country_code: "",
+  });
+  assert.equal(creation.settings().company_address, legacy);
+  assert.equal(settings.values().company_address, legacy);
+});
+
 test("exhausted invoice numbering leaves settings readable and can be reset without changing issued numbers", async (t) => {
   const { creation, finance, draft } = await fixture(t);
   await creation.saveSettings({ next_number: 999999999999 });

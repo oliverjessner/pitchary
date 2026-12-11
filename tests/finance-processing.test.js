@@ -126,6 +126,107 @@ test("payable PDF upload persists bytes, redacts own profile, deduplicates and p
     "revenue",
   );
 });
+
+test("structured issuer edits redact current and legacy own addresses before AI extraction without removing country substrings", async (t) => {
+  let documentText;
+  const extracted = [];
+  const app = await buildApp({
+    databasePath: ":memory:",
+    clock,
+    financeOptions: {
+      watchEnabled: false,
+      extractText: async () => ({
+        text: documentText,
+        document_language: "eng",
+        method: "text",
+      }),
+      extractor: {
+        invoice: async (_key, text) => {
+          extracted.push(text);
+          return { fields, raw: JSON.stringify(fields) };
+        },
+      },
+    },
+  });
+  t.after(() => app.close());
+  await app.financeSettings.save({
+    company_name: "Own Company",
+    company_address: "Legacy Road 1\n1000 Oldtown",
+    openai_api_key: "sk-fixture-not-real",
+  });
+  await app.invoiceCreation.saveSettings({
+    street: "Current Road 2",
+    postal_code: "1010",
+    city: "Vienna",
+    country_code: "AT",
+  });
+  documentText =
+    "Own Company\nLegacy Road 1\n1000 Oldtown\nCurrent Road 2\n1010 Vienna\nAT\nVAT 20%\nKatherine\nDate\nMaterial\nExample Studio";
+  const response = await app.inject({
+    method: "POST",
+    url: "/api/finance/import",
+    payload: {
+      file_name: "fictional-addresses.pdf",
+      category: "payable",
+      data: invoicePDF().toString("base64"),
+    },
+  });
+  assert.equal(response.statusCode, 200, response.body);
+  const invoice = response.json().invoice;
+  assert.equal(extracted.length, 1);
+  assert.equal(extracted[0], invoice.ocr_text);
+  for (const address of [
+    "Own Company",
+    "Legacy Road 1",
+    "1000 Oldtown",
+    "Current Road 2",
+    "1010 Vienna",
+  ])
+    assert.ok(!extracted[0].includes(address));
+  for (const ordinary of ["VAT 20%", "Katherine", "Date", "Material"])
+    assert.ok(extracted[0].includes(ordinary));
+  await app.invoiceCreation.saveSettings({
+    street: "Latest Road 3",
+    postal_code: "1020",
+    city: "Vienna",
+  });
+  documentText =
+    "Own Company\nLegacy Road 1\n1000 Oldtown\nLatest Road 3\n1020 Vienna\nAT\nVAT 20%\nKatherine\nExample Studio";
+  const reprocessed = await app.inject({
+    method: "POST",
+    url: `/api/finance/invoices/${invoice.id}/reprocess`,
+    payload: {},
+  });
+  assert.equal(reprocessed.statusCode, 200, reprocessed.body);
+  assert.equal(extracted.length, 2);
+  for (const address of [
+    "Legacy Road 1",
+    "1000 Oldtown",
+    "Latest Road 3",
+    "1020 Vienna",
+  ])
+    assert.ok(!extracted[1].includes(address));
+  assert.match(extracted[1], /VAT 20%/);
+  assert.match(extracted[1], /Katherine/);
+  assert.equal(
+    app.financeSettings.read("company_address"),
+    "Legacy Road 1\n1000 Oldtown",
+  );
+  await app.invoiceCreation.saveSettings({
+    street: "",
+    postal_code: "",
+    city: "",
+  });
+  assert.equal(app.financeSettings.values().company_address, "AT");
+  assert.equal(
+    redactProfile(
+      "Date\nMaterial\nVAT\nAT",
+      app.financeSettings.redactionProfile(),
+    ),
+    "Date\nMaterial\nVAT\nAT",
+  );
+});
+
 test("unconfigured/failed extraction remains recoverable and invalid uploads never create an invoice", async (t) => {
   const { app, upload } = await fixture(t, { key: false });
   const pending = (await upload()).json().invoice;

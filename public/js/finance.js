@@ -477,12 +477,18 @@ export function createFinanceActions(refresh, navigate) {
             value: row.general_email || "",
             maxlength: 500,
           }),
-          field(t("Rechnungsadresse"), "billing_address", {
-            type: "textarea",
-            value: row.billing_address || "",
-            maxlength: 2000,
-            wide: true,
-          }),
+          ...[
+            ["additional_name", t("Zusätzliche Namenszeile")],
+            ["street", t("Straße und Hausnummer")],
+            ["postal_code", t("Postleitzahl")],
+            ["city", t("Ort")],
+            ["country_code", t("Ländercode")],
+          ].map(([name, label]) =>
+            field(label, name, {
+              value: row[name] || "",
+              maxlength: name === "country_code" ? 2 : 500,
+            }),
+          ),
         ],
         (body) =>
           api(financePath + "/customers/" + row.id, { method: "PATCH", body }),

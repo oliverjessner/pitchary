@@ -437,6 +437,11 @@ test("dashboard combines CRM and finance, keeps EUR metrics and shows open invoi
   await expect(
     page.getByRole("link", { name: dollar.invoice_number, exact: true }),
   ).toBeVisible();
+  const legacyAddress = "Historische Kundenanschrift 9\n9999 Altstadt";
+  const legacyProfile = await request.patch(`/api/customers/${customer.id}`, {
+    data: { billing_address: legacyAddress },
+  });
+  expect(legacyProfile.ok(), await legacyProfile.text()).toBe(true);
   await page.goto("/#/finance-customers/" + customer.id);
   await expect(page).toHaveURL(new RegExp("#/customers/" + customer.id + "$"));
   await expect(
@@ -470,11 +475,36 @@ test("dashboard combines CRM and finance, keeps EUR metrics and shows open invoi
   await dialog
     .getByLabel("Haupt-E-Mail", { exact: true })
     .fill("office@example.test");
-  await dialog
-    .getByLabel("Rechnungsadresse", { exact: true })
-    .fill("Beispielgasse 1\n1010 Wien");
+  await expect(dialog.locator('[name="billing_address"]')).toHaveCount(0);
+  for (const [label, value] of Object.entries({
+    "Zusätzliche Namenszeile": "Rechnungsabteilung",
+    "Straße und Hausnummer": "Beispielgasse 1",
+    Postleitzahl: "1010",
+    Ort: "Wien",
+    Ländercode: "AT",
+  }))
+    await dialog.getByLabel(label, { exact: true }).fill(value);
+  const profileSaveRequest = page.waitForRequest(
+    (request) =>
+      request.method() === "PATCH" &&
+      request.url().endsWith(`/api/finance/customers/${customer.id}`),
+  );
   await dialog.getByRole("button", { name: "Speichern", exact: true }).click();
+  const profileSaveBody = (await profileSaveRequest).postDataJSON();
+  expect(profileSaveBody).not.toHaveProperty("billing_address");
+  expect(profileSaveBody.street).toBe("Beispielgasse 1");
   await expect(page.locator("#main")).toContainText("office@example.test");
+  await expect(page.locator("#main")).toContainText("Beispielgasse 1");
+  await expect(page.locator("#main")).not.toContainText(legacyAddress);
+  const savedProfile = await (
+    await request.get(`/api/customers/${customer.id}`)
+  ).json();
+  expect(savedProfile.billing_address).toBe(legacyAddress);
+  expect(savedProfile.additional_name).toBe("Rechnungsabteilung");
+  expect(savedProfile.street).toBe("Beispielgasse 1");
+  expect(savedProfile.postal_code).toBe("1010");
+  expect(savedProfile.city).toBe("Wien");
+  expect(savedProfile.country_code).toBe("AT");
   await page
     .getByRole("button", { name: "Mitarbeiter anlegen", exact: true })
     .click();
@@ -726,11 +756,23 @@ test("finance settings preserve company data and mask keys without a migration c
   request,
 }, testInfo) => {
   const initial = await (await request.get("/api/finance/settings")).json();
+  const initialCreation = await (
+    await request.get("/api/finance/creation/settings")
+  ).json();
   const version = JSON.parse(
     readFileSync(new URL("../../package.json", import.meta.url)),
   ).version;
   expect(initial.app_version).toBe(version);
   const originalAddress = "Originalgasse 7\n1010 Wien";
+  const legacyCompany = await request.patch("/api/finance/creation/settings", {
+    data: {
+      street: "",
+      postal_code: "",
+      city: "",
+      country_code: "",
+    },
+  });
+  expect(legacyCompany.ok(), await legacyCompany.text()).toBe(true);
   expect(
     (
       await request.patch("/api/finance/settings", {
@@ -771,10 +813,10 @@ test("finance settings preserve company data and mask keys without a migration c
     await expect(page.locator(".finance-app-version > span")).toHaveText(
       "Version " + version,
     );
-    const address = page.getByLabel("Firmenadresse", { exact: true });
-    await expect(address).toHaveJSProperty("tagName", "INPUT");
-    await expect(address).toHaveAttribute("type", "text");
-    await expect(address).toHaveValue("Originalgasse 7, 1010 Wien");
+    await expect(page.locator('[name="company_address"]')).toHaveCount(0);
+    await expect(
+      page.getByLabel("Firmenadresse", { exact: true }),
+    ).toHaveCount(0);
     const companyTab = page.getByRole("tab", { name: "Firma", exact: true });
     const generalTab = page.getByRole("tab", {
       name: "Allgemein",
@@ -806,6 +848,13 @@ test("finance settings preserve company data and mask keys without a migration c
     await expect(companyTab).toBeFocused();
     await expect(companyTab).toHaveAttribute("aria-selected", "true");
     await expect(page.locator(".finance-company-settings")).toBeVisible();
+    for (const label of [
+      "Straße und Hausnummer",
+      "Postleitzahl",
+      "Ort",
+      "Ländercode",
+    ])
+      await expect(page.getByLabel(label, { exact: true })).toHaveValue("");
     await expect(page.locator(".finance-settings-form")).toBeHidden();
     await companyTab.press("ArrowRight");
     await expect(recognitionTab).toBeFocused();
@@ -902,14 +951,29 @@ test("finance settings preserve company data and mask keys without a migration c
     await page
       .getByLabel("Firmen-E-Mail", { exact: true })
       .fill("me@example.test");
-    await page
-      .getByLabel("Firmenadresse", { exact: true })
-      .fill("Testgasse 42, 1010 Wien");
+    for (const [label, value] of Object.entries({
+      "Straße und Hausnummer": "Testgasse 42",
+      Postleitzahl: "1010",
+      Ort: "Wien",
+      Ländercode: "AT",
+    }))
+      await page.getByLabel(label, { exact: true }).fill(value);
     await check(page);
     await screenshot(page, testInfo, "settings-company", 320);
+    const companySaveRequest = page.waitForRequest(
+      (request) =>
+        request.method() === "PATCH" &&
+        request.url().endsWith("/api/finance/creation/settings"),
+    );
     await page
       .getByRole("button", { name: "Einstellungen speichern", exact: true })
       .click();
+    const companySaveBody = (await companySaveRequest).postDataJSON();
+    expect(companySaveBody).not.toHaveProperty("company_address");
+    expect(companySaveBody.street).toBe("Testgasse 42");
+    expect(companySaveBody.postal_code).toBe("1010");
+    expect(companySaveBody.city).toBe("Wien");
+    expect(companySaveBody.country_code).toBe("AT");
     const key = "sk-local-fixture-1234";
     await recognitionTab.click();
     await expect(page.getByLabel("Firmenname", { exact: true })).toHaveValue(
@@ -934,7 +998,7 @@ test("finance settings preserve company data and mask keys without a migration c
     ).toHaveValue("");
     const settings = await (await request.get("/api/finance/settings")).json();
     expect(settings.model).toBe("gpt-4.1-mini");
-    expect(settings.company_address).toBe("Testgasse 42, 1010 Wien");
+    expect(settings.company_address).toBe("Testgasse 42\n1010 Wien\nAT");
     await expect(model).toHaveValue("gpt-4.1-mini");
     await page.reload();
     await expect(recognitionTab).toHaveAttribute("aria-selected", "true");
@@ -965,6 +1029,14 @@ test("finance settings preserve company data and mask keys without a migration c
     await expect(page.locator("body")).not.toContainText(/legacy/i);
   } finally {
     await request.delete("/api/finance/settings/key");
+    await request.patch("/api/finance/creation/settings", {
+      data: {
+        street: initialCreation.street,
+        postal_code: initialCreation.postal_code,
+        city: initialCreation.city,
+        country_code: initialCreation.country_code,
+      },
+    });
     await request.patch("/api/finance/settings", {
       data: {
         company_name: initial.company_name,

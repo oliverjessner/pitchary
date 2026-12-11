@@ -244,15 +244,6 @@ export function createActions(refresh, navigate) {
               value: row?.additional_name ?? "",
               maxlength: 500,
             }),
-            field(t("Rechnungsadresse"), "billing_address", {
-              type: "textarea",
-              value: row?.billing_address ?? "",
-              maxlength: 10000,
-              wide: true,
-              helper: t(
-                "Die bisherige Adresse bleibt erhalten. Ergänze die strukturierten Felder für neue Rechnungen.",
-              ),
-            }),
             ...[
               ["street", t("Straße und Hausnummer")],
               ["postal_code", t("Postleitzahl")],

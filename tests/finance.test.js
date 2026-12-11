@@ -637,6 +637,87 @@ test("customer revenue projections and billing profiles reuse CRM contacts and p
   );
 });
 
+test("finance customer structured address edits retain aliases, legacy data and enrichment while failures roll back together", (t) => {
+  const { db, finance, crm } = fixture(t);
+  const customer = crm.createEntity("customers", {
+    name: "Historical source company",
+    billing_address: "Legacy billing address retained",
+    vat_id: "ATU12345678",
+  });
+  const linked = invoice(finance, { customer_id: customer.id });
+  finance.updateCustomer(customer.id, {
+    enrichment_status: "completed",
+    enriched_at: fixedTime,
+    enrichment_invoice_id: linked.id,
+  });
+  const saved = finance.updateCustomer(customer.id, {
+    name: "Current source company",
+    additional_name: "Accounting department",
+    street: "Structured Road 7",
+    postal_code: "1010",
+    city: "Vienna",
+    country_code: "at",
+  });
+  assert.equal(saved.name, "Current source company");
+  assert.equal(saved.additional_name, "Accounting department");
+  assert.equal(saved.street, "Structured Road 7");
+  assert.equal(saved.postal_code, "1010");
+  assert.equal(saved.city, "Vienna");
+  assert.equal(saved.country_code, "AT");
+  assert.equal(saved.billing_address, "Legacy billing address retained");
+  assert.equal(saved.vat_id, "ATU12345678");
+  assert.equal(saved.customer_number, customer.customer_number);
+  assert.equal(saved.enrichment_status, "completed");
+  assert.equal(saved.enriched_at, fixedTime);
+  assert.equal(saved.enrichment_invoice_id, linked.id);
+  assert.equal(
+    invoice(finance, {
+      counterparty_name: "Historical source company",
+      invoice_number: "STRUCTURED-ALIAS-1",
+    }).customer_id,
+    customer.id,
+  );
+  const before = finance.customer(customer.id);
+  const settingsBefore = db
+    .prepare("SELECT * FROM finance_settings ORDER BY key")
+    .all();
+  assert.throws(
+    () =>
+      finance.updateCustomer(customer.id, {
+        name: "Invalid update must roll back",
+        street: "Must not save",
+        country_code: "ZZ",
+      }),
+    (error) => error.code === "validation_error",
+  );
+  assert.deepEqual(finance.customer(customer.id), before);
+  db.exec(
+    "CREATE TRIGGER fail_structured_profile BEFORE UPDATE OF street ON finance_customer_profiles BEGIN SELECT RAISE(ABORT,'structured profile failure'); END",
+  );
+  assert.throws(
+    () =>
+      finance.updateCustomer(customer.id, {
+        name: "Rename must roll back",
+        street: "Must not save",
+      }),
+    /structured profile failure/,
+  );
+  assert.deepEqual(finance.customer(customer.id), before);
+  assert.deepEqual(
+    db.prepare("SELECT * FROM finance_settings ORDER BY key").all(),
+    settingsBefore,
+  );
+  db.exec("DROP TRIGGER fail_structured_profile");
+  const legacyEdit = finance.updateCustomer(customer.id, {
+    billing_address: "Explicit legacy API edit",
+    general_email: "accounting@example.test",
+  });
+  assert.equal(legacyEdit.billing_address, "Explicit legacy API edit");
+  assert.equal(legacyEdit.general_email, "accounting@example.test");
+  assert.equal(legacyEdit.street, "Structured Road 7");
+  assert.equal(legacyEdit.country_code, "AT");
+});
+
 test("invoice deletion cascades finance metadata, retains CRM customers, and ignores the same watched source", (t) => {
   const { finance, db } = fixture(t);
   const row = invoice(finance, { file_path: "/tmp/finance-source.pdf" });

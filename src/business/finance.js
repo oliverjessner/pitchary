@@ -6,6 +6,10 @@ import {
 import { customerRecord } from "./customer-branding.js";
 import { revenueOverview } from "./revenue-overview.js";
 import {
+  customerBillingPatch,
+  saveCustomerBilling,
+} from "./customer-billing.js";
+import {
   AppError,
   allowedKeys,
   choice,
@@ -1130,18 +1134,34 @@ export function createFinance(
     },
     updateCustomer(id, payload) {
       object(payload);
+      const structuredFields = [
+        "additional_name",
+        "street",
+        "postal_code",
+        "city",
+        "country_code",
+      ];
       allowedKeys(payload, [
         "name",
         "billing_address",
         "general_email",
+        ...structuredFields,
         "enrichment_status",
         "enriched_at",
         "enrichment_invoice_id",
       ]);
       return atomic(() => {
         const customer = requireCustomer(id);
+        const structured = customerBillingPatch(
+          Object.fromEntries(
+            Object.entries(payload).filter(([key]) =>
+              structuredFields.includes(key),
+            ),
+          ),
+        );
         const data = {};
         for (const [key, value] of Object.entries(payload)) {
+          if (structuredFields.includes(key)) continue;
           if (key === "name")
             data[key] = text(value, key, { required: true, max: 200 });
           else if (key === "billing_address")
@@ -1196,6 +1216,7 @@ export function createFinance(
           at,
           at,
         );
+        saveCustomerBilling(db, id, structured, at);
         return finance.customer(id);
       });
     },

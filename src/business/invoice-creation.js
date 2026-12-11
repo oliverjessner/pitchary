@@ -16,6 +16,7 @@ import { defaultInvoiceSubject } from "../../public/js/invoice-subject.js";
 import {
   invoiceProfileFields,
   saveCustomerBilling,
+  structuredBillingAddress,
 } from "./customer-billing.js";
 
 export { invoiceProfileFields } from "./customer-billing.js";
@@ -170,6 +171,8 @@ export function createInvoiceCreation(
         return [key, value];
       }),
     );
+    config.company_address =
+      structuredBillingAddress(config) || config.company_address;
     let nextInvoiceNumber = null,
       numberError = null;
     try {

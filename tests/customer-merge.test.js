@@ -345,6 +345,121 @@ test("conflicting customer websites, logos and billing profiles fail without dro
   }
 });
 
+test("matching complete structured addresses preserve both exact historical addresses when merging", (t) => {
+  const f = fixture(t),
+    targetAddress = "Alte Zielanschrift 4\r\n1040 Wien",
+    sourceAddress = "Ältere Quelladresse 9\n8020 Graz",
+    address = {
+      street: "Example Road 17",
+      postal_code: "1010",
+      city: "Wien",
+      country_code: "AT",
+    };
+  f.crm.updateEntity("customers", f.target.id, {
+    ...address,
+    billing_address: targetAddress,
+  });
+  f.crm.updateEntity("customers", f.source.id, {
+    ...address,
+    street: "example   ROAD 17",
+    city: "WIEN",
+    billing_address: sourceAddress,
+  });
+  const before = snapshot(f.db),
+    targetProfile = before.finance_customer_profiles.find(
+      (row) => row.customer_id === f.target.id,
+    );
+  assert.equal(f.merge.merge(f.source.id, f.target.id).merged, true);
+  const after = snapshot(f.db),
+    mergedProfile = after.finance_customer_profiles.find(
+      (row) => row.customer_id === f.target.id,
+    );
+  assert.deepEqual(mergedProfile, {
+    ...targetProfile,
+    billing_address: targetAddress + "\n\n" + sourceAddress,
+  });
+  assert.deepEqual(f.finance.file(f.sourceInvoice.id).data, f.pdf);
+  for (const table of [
+    "customer_service_status_history",
+    "activities",
+    "finance_processing_logs",
+  ])
+    assert.deepEqual(after[table], before[table]);
+  assert.equal(f.merge.merge(f.source.id, f.target.id).merged, false);
+  assert.deepEqual(snapshot(f.db), after);
+});
+
+test("incomplete or different current addresses keep historical conflicts and all rows intact", (t) => {
+  const address = {
+    street: "Example Road 17",
+    postal_code: "1010",
+    city: "Wien",
+    country_code: "AT",
+  };
+  const variants = [
+    [{}, {}],
+    [{ ...address, city: "Graz" }, address],
+    ...Object.keys(address).flatMap((field) => [
+      [{ ...address, [field]: "" }, address],
+      [address, { ...address, [field]: "" }],
+    ]),
+  ];
+  for (const [source, target] of variants) {
+    const f = fixture(t);
+    f.crm.updateEntity("customers", f.source.id, {
+      ...source,
+      billing_address: "Source historical address",
+    });
+    f.crm.updateEntity("customers", f.target.id, {
+      ...target,
+      billing_address: "Target historical address",
+    });
+    const before = snapshot(f.db);
+    assert.throws(
+      () => f.merge.merge(f.source.id, f.target.id),
+      (error) =>
+        error.code === "customer_merge_conflict" &&
+        Object.hasOwn(error.fields, "billing_address"),
+    );
+    assert.deepEqual(snapshot(f.db), before);
+  }
+});
+
+test("preserving historical addresses respects the existing size bound and other profile conflicts", (t) => {
+  const address = {
+    street: "Example Road 17",
+    postal_code: "1010",
+    city: "Wien",
+    country_code: "AT",
+  };
+  for (const field of ["billing_address", "general_email", "vat_id"]) {
+    const f = fixture(t);
+    f.crm.updateEntity("customers", f.target.id, {
+      ...address,
+      billing_address:
+        field === "billing_address" ? "T".repeat(5000) : "Old target",
+      vat_id: "ATU12345678",
+    });
+    f.crm.updateEntity("customers", f.source.id, {
+      ...address,
+      billing_address:
+        field === "billing_address" ? "S".repeat(5000) : "Old source",
+      ...(field === "general_email"
+        ? { general_email: "other@example.test" }
+        : {}),
+      ...(field === "vat_id" ? { vat_id: "ATU87654321" } : {}),
+    });
+    const before = snapshot(f.db);
+    assert.throws(
+      () => f.merge.merge(f.source.id, f.target.id),
+      (error) =>
+        error.code === "customer_merge_conflict" &&
+        Object.hasOwn(error.fields, field),
+    );
+    assert.deepEqual(snapshot(f.db), before);
+  }
+});
+
 test("source billing profile moves to an empty destination and preserves its invoice source and timestamps", (t) => {
   const f = fixture(t);
   f.db

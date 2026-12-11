@@ -3,6 +3,7 @@
 - Add MCP offer search, ID-based reads and notes with customer/media context.
 - Keep planned follow-ups separate from recorded activities, with date-only deadlines and explicit completion.
 - Add read-only archive previews and safe ID-based offer archive/restore, protecting unbilled work, open follow-ups and invoice history.
+- Use structured address fields throughout customer and invoice forms; retain existing free-text addresses as historical data.
 
 # 1.1.0
 
