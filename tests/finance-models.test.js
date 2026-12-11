@@ -101,7 +101,7 @@ test("recognition model defaults without writing settings and persists across da
       (await createFinanceSettings(db, { clock, tools }).public()).model,
       "gpt-4.1-mini",
     );
-    assert.equal(db.prepare("PRAGMA user_version").get().user_version, 18);
+    assert.equal(db.prepare("PRAGMA user_version").get().user_version, 19);
   } finally {
     db.close();
   }

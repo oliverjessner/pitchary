@@ -1525,6 +1525,84 @@ export async function pipeline(actions, params) {
   };
   return content;
 }
+function plannedFollowUps(offer) {
+  const content = el("div", {});
+  const error = el("p", {
+    class: "oj-helper oj-helper-error",
+    role: "alert",
+    hidden: true,
+  });
+  function render() {
+    content.replaceChildren(
+      offer.planned_follow_ups?.length
+        ? el(
+            "ul",
+            {
+              class: "small-list",
+              role: "list",
+              "aria-label": t("Geplante Follow-ups"),
+            },
+            offer.planned_follow_ups.map((followUp) =>
+              el(
+                "li",
+                { class: "oj-stack" },
+                el(
+                  "p",
+                  {},
+                  el(
+                    "time",
+                    { datetime: followUp.due_at },
+                    followUp.due_at.length === 10
+                      ? formatDate(followUp.due_at)
+                      : datetime(followUp.due_at),
+                  ),
+                  " · ",
+                  el(
+                    "span",
+                    {},
+                    followUp.completed_at
+                      ? t("Erledigt am {date}", {
+                          date: datetime(followUp.completed_at),
+                        })
+                      : t("Geplant"),
+                  ),
+                ),
+                followUp.note
+                  ? el("p", { class: "note-text" }, followUp.note)
+                  : null,
+                !followUp.completed_at && !offer.archived_at
+                  ? el(
+                      "div",
+                      { class: "section-actions" },
+                      button(t("Follow-up erledigen"), async (event) => {
+                        const control = event.currentTarget;
+                        control.disabled = true;
+                        error.hidden = true;
+                        try {
+                          const saved = await api(
+                            `/customer-services/${offer.id}/follow-ups/${followUp.id}/complete`,
+                            { method: "POST" },
+                          );
+                          Object.assign(followUp, saved);
+                          render();
+                        } catch (failure) {
+                          error.textContent = localizedMessage(failure.message);
+                          error.hidden = false;
+                          control.disabled = false;
+                        }
+                      }),
+                    )
+                  : null,
+              ),
+            ),
+          )
+        : el("p", { class: "oj-helper" }, t("Keine geplanten Follow-ups.")),
+      error,
+    );
+  }
+  render();
+  return panel(t("Geplante Follow-ups"), content);
+}
 export async function relationshipDetail(id, actions) {
   const [r, invoices] = await Promise.all([
     api("/customer-services/" + id),
@@ -1671,6 +1749,7 @@ export async function relationshipDetail(id, actions) {
               )
             : null,
         ),
+        plannedFollowUps(r),
         panel(t("Statusphasen"), phasesTable),
         panel(
           t("Rechnungen"),

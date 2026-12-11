@@ -1,6 +1,7 @@
 import { statSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { DatabaseSync, constants } from "node:sqlite";
+import { createRepository } from "../database/repository.js";
 
 const readableTables = new Set([
   "customers",
@@ -11,16 +12,59 @@ const readableTables = new Set([
   "service_tag_assignments",
   "finance_customer_profiles",
   "pitch_channels",
+  "customer_services",
+  "customer_service_status_history",
+  "activities",
+  "planned_follow_ups",
 ]);
-// Service pitch totals need only relationship keys and event classifications.
-// Keep notes, prices and the rest of these records inaccessible to the MCP.
-const pitchCountColumns = new Map([
-  ["customer_services", new Set(["id", "service_id", ""])],
+// Archive eligibility reads billing evidence, never invoice files or XML.
+const billingColumns = new Map([
   [
-    "customer_service_status_history",
-    new Set(["customer_service_id", "to_status", ""]),
+    "invoice_documents",
+    new Set([
+      "id",
+      "customer_id",
+      "employee_id",
+      "state",
+      "content_json",
+      "version",
+      "invoice_id",
+      "updated_at",
+      "",
+    ]),
   ],
-  ["activities", new Set(["customer_service_id", "type", ""])],
+  [
+    "invoice_document_lines",
+    new Set([
+      "document_id",
+      "position",
+      "customer_service_id",
+      "line_json",
+      "",
+    ]),
+  ],
+  [
+    "finance_invoices",
+    new Set([
+      "id",
+      "category",
+      "customer_id",
+      "customer_service_id",
+      "currency",
+      "net_amount_minor",
+      "total_amount_minor",
+      "tax_amount_minor",
+      "status",
+      "ingestion_status",
+      "extracted_json",
+      "updated_at",
+      "",
+    ]),
+  ],
+  [
+    "finance_invoice_overrides",
+    new Set(["invoice_id", "field_name", "override_value", "updated_at", ""]),
+  ],
 ]);
 const insertableTables = new Set([
   "customers",
@@ -30,10 +74,18 @@ const insertableTables = new Set([
   "service_tag_assignments",
   "finance_customer_profiles",
 ]);
-const functions = new Set(["length", "trim", "coalesce", "count", "like"]);
+const functions = new Set([
+  "length",
+  "trim",
+  "coalesce",
+  "count",
+  "like",
+  "json_extract",
+]);
 const initializingProfile = new WeakSet();
 const insertingEntity = new WeakSet();
 const updatingPerson = new WeakSet();
+const writingOffer = new WeakMap();
 const personUpdateColumns = new Set([
   "name",
   "email",
@@ -113,6 +165,90 @@ export function createMCPPersonUpdate(db) {
   };
 }
 
+// These capabilities use the application's repository statements. They open
+// only one table/operation/column set at a time and never authorize triggers.
+export function createMCPOfferWrites(db) {
+  const repository = createRepository(db);
+  function write(operation, table, columns, callback) {
+    if (!db.isTransaction)
+      throw new Error("Offer writes require their own transaction.");
+    writingOffer.set(db, { operation, table, columns: new Set(columns) });
+    try {
+      return callback();
+    } finally {
+      writingOffer.delete(db);
+    }
+  }
+  return {
+    insert(table, record) {
+      const columns =
+        table === "activities"
+          ? [
+              "id",
+              "customer_service_id",
+              "employee_id",
+              "type",
+              "channel",
+              "note",
+              "occurred_at",
+              "created_at",
+              "price_field",
+              "previous_price_minor",
+              "new_price_minor",
+            ]
+          : table === "planned_follow_ups"
+            ? [
+                "id",
+                "customer_service_id",
+                "due_at",
+                "note",
+                "created_at",
+                "completed_at",
+              ]
+            : [];
+      if (
+        !columns.length ||
+        Object.keys(record).some((key) => !columns.includes(key))
+      )
+        throw new Error("Unsupported offer insert.");
+      if (
+        table === "activities" &&
+        (record.type !== "note" ||
+          record.employee_id !== null ||
+          record.channel !== null ||
+          record.price_field !== null ||
+          record.previous_price_minor !== null ||
+          record.new_price_minor !== null)
+      )
+        throw new Error("Only offer notes may be inserted as activities.");
+      if (table === "planned_follow_ups" && record.completed_at !== null)
+        throw new Error("Follow-ups must start as planned.");
+      return write(constants.SQLITE_INSERT, table, columns, () =>
+        repository.insert(table, record),
+      );
+    },
+    update(table, id, values) {
+      const columns =
+        table === "customer_services"
+          ? ["archived_at", "updated_at"]
+          : table === "planned_follow_ups"
+            ? ["completed_at"]
+            : [];
+      if (
+        !columns.length ||
+        Object.keys(values).length !== columns.length ||
+        columns.some((key) => !Object.hasOwn(values, key))
+      )
+        throw new Error(
+          "Only offer archive state or explicit follow-up completion may be updated.",
+        );
+      return write(constants.SQLITE_UPDATE, table, columns, () =>
+        repository.update(table, id, values),
+      );
+    },
+  };
+}
+
 export function restrictMCPDatabase(db) {
   if (typeof db.setAuthorizer !== "function")
     throw new Error(
@@ -120,7 +256,7 @@ export function restrictMCPDatabase(db) {
     );
   db.setAuthorizer((action, table, value, database, trigger) => {
     if (
-      updatingPerson.has(db) &&
+      (updatingPerson.has(db) || writingOffer.has(db)) &&
       trigger &&
       [
         constants.SQLITE_INSERT,
@@ -145,7 +281,7 @@ export function restrictMCPDatabase(db) {
         (table === "customer_number_sequence" &&
           numberingTriggers.has(trigger) &&
           ["id", "next_value"].includes(value)) ||
-        pitchCountColumns.get(table)?.has(value) ||
+        billingColumns.get(table)?.has(value) ||
         // SQLite checks this nullable foreign key when inserting a new profile.
         (table === "finance_invoices" && value === "id") ||
         // Parent inserts check outstanding child foreign keys without exposing
@@ -160,7 +296,10 @@ export function restrictMCPDatabase(db) {
         ? constants.SQLITE_OK
         : constants.SQLITE_DENY;
     if (action === constants.SQLITE_INSERT)
-      return insertableTables.has(table)
+      return insertableTables.has(table) ||
+        (!trigger &&
+          writingOffer.get(db)?.operation === action &&
+          writingOffer.get(db)?.table === table)
         ? constants.SQLITE_OK
         : constants.SQLITE_DENY;
     if (action === constants.SQLITE_FUNCTION)
@@ -183,7 +322,11 @@ export function restrictMCPDatabase(db) {
         (table === "employees" &&
           !trigger &&
           updatingPerson.has(db) &&
-          personUpdateColumns.has(value))
+          personUpdateColumns.has(value)) ||
+        (!trigger &&
+          writingOffer.get(db)?.operation === action &&
+          writingOffer.get(db)?.table === table &&
+          writingOffer.get(db)?.columns.has(value))
         ? constants.SQLITE_OK
         : constants.SQLITE_DENY;
     if (
@@ -227,7 +370,7 @@ export function openMCPDatabase(filename) {
       );
     for (const table of [
       ...readableTables,
-      ...pitchCountColumns.keys(),
+      ...billingColumns.keys(),
       "customer_number_sequence",
     ]) {
       const row = db

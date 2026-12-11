@@ -1,6 +1,7 @@
 // Only used when rebuilding historical test databases from a current schema.
 // The fixtures contain no authored invoices; production never downgrades data.
 export function removeInvoiceCreationSchema(db) {
+  db.exec("DROP TABLE planned_follow_ups");
   db.exec(
     "ALTER TABLE employees DROP COLUMN phone; ALTER TABLE app_settings DROP COLUMN theme",
   );

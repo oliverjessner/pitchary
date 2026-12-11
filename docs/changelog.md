@@ -1,3 +1,9 @@
+# 1.2.0
+
+- Add MCP offer search, ID-based reads and notes with customer/media context.
+- Keep planned follow-ups separate from recorded activities, with date-only deadlines and explicit completion.
+- Add read-only archive previews and safe ID-based offer archive/restore, protecting unbilled work, open follow-ups and invoice history.
+
 # 1.1.0
 
 - Update the bundled OJ design system to version 1.0.0.

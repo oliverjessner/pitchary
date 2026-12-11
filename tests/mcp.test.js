@@ -417,7 +417,7 @@ test("a real MCP stdio session persists person edits in the selected database", 
   assert.equal(saved.customer_id, customer.id);
 });
 
-test("MCP exposes three create actions and person editing while rejecting unrelated mutations", async (t) => {
+test("MCP exposes scoped writes while rejecting unrelated mutations", async (t) => {
   const { db, customer } = fixture(t);
   const original = contents(db, "customers");
   restrictMCPDatabase(db);
@@ -432,6 +432,11 @@ test("MCP exposes three create actions and person editing while rejecting unrela
       "pitchary_create_person",
       "pitchary_create_service",
       "pitchary_update_person",
+      "pitchary_add_offer_note",
+      "pitchary_plan_follow_up",
+      "pitchary_complete_follow_up",
+      "pitchary_archive_offers",
+      "pitchary_restore_offers",
     ],
   );
   for (const definition of definitions)
@@ -477,7 +482,7 @@ test("MCP exposes three create actions and person editing while rejecting unrela
   assert.deepEqual(contents(db, "customers"), original);
 });
 
-test("restricted MCP service counts read only event keys and preserve all event write restrictions", async (t) => {
+test("restricted MCP service counts and offer reads preserve event write restrictions", async (t) => {
   const filename = path.join(directory(t), "pitches.sqlite");
   const { db, crm, customer } = fixture(t, filename);
   const service = crm.createEntity("services", { name: "Counted service" });
@@ -506,9 +511,8 @@ test("restricted MCP service counts read only event keys and preserve all event 
   assert.equal(created.isError, false);
   assert.equal(created.structuredContent.record.pitched_count, 0);
   for (const sql of [
-    "SELECT current_offered_price_minor FROM customer_services",
-    "SELECT reason FROM customer_service_status_history",
-    "SELECT note FROM activities",
+    "SELECT pdf_data FROM finance_invoices",
+    "SELECT xml_data FROM invoice_documents",
     "INSERT INTO customer_services(id) VALUES('blocked')",
     "INSERT INTO customer_service_status_history(id) VALUES('blocked')",
     "INSERT INTO activities(id) VALUES('blocked')",
@@ -520,6 +524,10 @@ test("restricted MCP service counts read only event keys and preserve all event 
     "DELETE FROM activities",
   ])
     assert.throws(() => restricted.exec(sql), /authoriz|prohibited/i, sql);
+  assert.equal(
+    (await tools.call("pitchary_get_offer", { offer_id: offer.id })).isError,
+    false,
+  );
   assert.deepEqual(contents(db, "customer_service_status_history"), history);
   assert.deepEqual(contents(db, "activities"), activities);
 });
@@ -883,8 +891,8 @@ test("MCP allocates customer numbers while profile initialization never grants l
     "UPDATE customer_number_sequence SET next_value=1",
     "DELETE FROM customer_number_sequence",
     "SELECT * FROM customer_number_sequence",
-    "SELECT customer_id FROM customer_services",
-    "SELECT content_json FROM invoice_documents",
+    "SELECT pdf_data FROM finance_invoices",
+    "SELECT xml_data FROM invoice_documents",
   ])
     assert.throws(() => db.exec(sql), /authoriz|prohibited/i);
   assert.equal(
@@ -1281,7 +1289,7 @@ test("real MCP child process persists all three entity types, has clean JSON std
     .split("\n")
     .map((line) => JSON.parse(line));
   assert.equal(messages.length, 5);
-  assert.equal(messages[1].result.tools.length, 8);
+  assert.equal(messages[1].result.tools.length, 16);
   for (const message of messages.slice(2))
     assert.equal(message.result.isError, false);
   const verification = new DatabaseSync(filename, { readOnly: true });
