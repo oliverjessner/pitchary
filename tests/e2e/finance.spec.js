@@ -814,9 +814,9 @@ test("finance settings preserve company data and mask keys without a migration c
       "Version " + version,
     );
     await expect(page.locator('[name="company_address"]')).toHaveCount(0);
-    await expect(
-      page.getByLabel("Firmenadresse", { exact: true }),
-    ).toHaveCount(0);
+    await expect(page.getByLabel("Firmenadresse", { exact: true })).toHaveCount(
+      0,
+    );
     const companyTab = page.getByRole("tab", { name: "Firma", exact: true });
     const generalTab = page.getByRole("tab", {
       name: "Allgemein",

@@ -58,7 +58,9 @@ function combineBillingAddresses(source, target) {
       "Rechnungsadressen",
     );
   const combined = [
-    ...new Set([target.billing_address, source.billing_address].filter(Boolean)),
+    ...new Set(
+      [target.billing_address, source.billing_address].filter(Boolean),
+    ),
   ].join("\n\n");
   if (combined.length > 10000)
     conflict(
