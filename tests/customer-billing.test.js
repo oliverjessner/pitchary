@@ -253,7 +253,7 @@ test("migration 016 backfills customer numbers and converts old drafts while pre
   });
   // Reconstruct schema 015 only inside this isolated historical fixture.
   db.exec(
-    `DROP TRIGGER customer_number_on_create; DROP TRIGGER customer_number_profile_insert; DROP TRIGGER customer_number_profile_update; DROP INDEX finance_customer_number_unique; DROP TABLE customer_number_sequence; PRAGMA user_version=15;`,
+    `DROP TABLE planned_follow_ups; DROP TRIGGER customer_number_on_create; DROP TRIGGER customer_number_profile_insert; DROP TRIGGER customer_number_profile_update; DROP INDEX finance_customer_number_unique; DROP TABLE customer_number_sequence; PRAGMA user_version=15;`,
   );
   db.exec(
     "ALTER TABLE employees DROP COLUMN phone; ALTER TABLE app_settings DROP COLUMN theme",

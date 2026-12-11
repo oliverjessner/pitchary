@@ -9,6 +9,7 @@ import {
   relationshipRecord,
 } from "./customer-branding.js";
 import { createServiceTags } from "./service-tags.js";
+import { createOfferManagement } from "./offer-management.js";
 import {
   customerBillingFields,
   customerBillingPatch,
@@ -397,6 +398,8 @@ export function createCRM(
       return relationshipRecords(
         repo.relationships({
           ...filterInput(filters, channels),
+          title: text(filters.title ?? "", "title", { max: 200 }),
+          customer: text(filters.customer ?? "", "customer", { max: 200 }),
           archived: filters.archived === true || filters.archived === "true",
         }),
       );
@@ -420,6 +423,7 @@ export function createCRM(
           .map(({ service_id, ...tag }) => tag),
         history,
         activities: repo.activities(id),
+        planned_follow_ups: repo.plannedFollowUps(id),
         phases: history.map((h, i) => ({
           status: h.to_status,
           started_at: h.occurred_at,
@@ -760,6 +764,13 @@ export function createCRM(
             (!f.to || a.occurred_at <= f.to + "T23:59:59.999Z"),
         );
     },
+    ...createOfferManagement(db, repo, {
+      now,
+      idFactory,
+      requireRecord,
+      relationships: (filters) => crm.relationships(filters),
+      addActivity: (id, data) => crm.addActivity(id, data),
+    }),
   };
   return crm;
 }

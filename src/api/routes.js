@@ -122,6 +122,29 @@ export async function registerAPI(app, crm) {
     (request, reply) =>
       reply.code(201).send(crm.addActivity(request.params.id, request.body)),
   );
+  app.post(
+    "/api/customer-services/:id/follow-ups",
+    { schema: bodySchema },
+    (request, reply) =>
+      reply.code(201).send(crm.planFollowUp(request.params.id, request.body)),
+  );
+  app.post(
+    "/api/customer-services/:id/follow-ups/:follow_up_id/complete",
+    {
+      schema: {
+        params: {
+          ...idSchema,
+          required: ["id", "follow_up_id"],
+          properties: {
+            ...idSchema.properties,
+            follow_up_id: idSchema.properties.id,
+          },
+        },
+      },
+    },
+    (request) =>
+      crm.completeFollowUp(request.params.id, request.params.follow_up_id),
+  );
   app.get("/api/activities", (request) => crm.activities(request.query));
   const analytics = createAnalytics(crm.repo);
   app.get("/api/analytics", (request) => analytics(request.query));

@@ -165,6 +165,11 @@ export default {
   "Jeder Auftrag ist ein eigener Vorgang. Follow-ups gehören zum bestehenden Angebot.":
     "Each order is a separate offer. Follow-ups belong to the existing offer.",
   Statusphasen: "Status stages",
+  "Geplante Follow-ups": "Planned follow-ups",
+  Geplant: "Planned",
+  "Erledigt am {date}": "Completed on {date}",
+  "Follow-up erledigen": "Complete follow-up",
+  "Keine geplanten Follow-ups.": "No planned follow-ups.",
   Beginn: "Start",
   Dauer: "Duration",
   "Archiviertes Angebot": "Archived offer",

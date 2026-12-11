@@ -1,6 +1,6 @@
 # Pitchary MCP
 
-Pitchary provides a local stdio MCP server for creating customers, people and services, and editing active people’s contact details in an existing Pitchary database. Node.js 26 is required. The server is separate from the web and desktop application; it opens no HTTP port and does not need an application login token.
+Pitchary provides a local stdio MCP server for creating customers, people and services, editing active people’s contact details, reading offers, recording offer notes, planning follow-ups and safely archiving or restoring selected offers in an existing Pitchary database. Node.js 26 is required. The server is separate from the web and desktop application; it opens no HTTP port and does not need an application login token.
 
 ## Start and select the database
 
@@ -33,18 +33,28 @@ New macOS packages built with this change include the same entry point under `Pi
 
 The selected database must already exist and have the schema expected by this Pitchary version. Starting the MCP never creates a database, runs migrations, syncs pitch channels, seeds data, fetches logos or starts invoice processing. If the schema differs, open the database with the matching Pitchary application before using the MCP. No MCP client is installed or configured automatically.
 
+Version 1.2.0 adds application-owned migration `019_planned_follow_ups.sql`. It creates a separate `planned_follow_ups` table without rewriting existing activities or status history. An older database must be migrated by the matching application before MCP startup; the MCP itself never applies this migration.
+
 ## Tools
 
-| Tool                       | Behavior                                                                                                                                                                                        |
-| -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `pitchary_create_customer` | Create a new customer with `name`, optional `note`, `website`, `general_email` and existing `tag_ids`. Fetchary automatically looks up an icon for a supplied website or company email domain.  |
-| `pitchary_create_person`   | Create a new person with `name` and an existing active `customer_id`, plus optional `email`, `phone`, `position` and `linkedin`. People are stored as employees/contacts in Pitchary.           |
-| `pitchary_update_person`   | Edit one active person identified by `person_id`, with at least one of `name`, `email`, `phone`, `position` or `linkedin`; omitted fields stay unchanged and empty text clears optional fields. |
-| `pitchary_create_service`  | Create a new service with `name`, optional `note`, `url` and existing `tag_ids`.                                                                                                                |
-| `pitchary_list_customers`  | Read customer IDs and records.                                                                                                                                                                  |
-| `pitchary_list_persons`    | Read people; optionally filter by `customer_id`.                                                                                                                                                |
-| `pitchary_list_services`   | Read service IDs and records.                                                                                                                                                                   |
-| `pitchary_list_tags`       | Read existing tags and IDs to use when creating customers or services.                                                                                                                          |
+| Tool                             | Behavior                                                                                                                                                                                        |
+| -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pitchary_create_customer`       | Create a new customer with `name`, optional `note`, `website`, `general_email` and existing `tag_ids`. Fetchary automatically looks up an icon for a supplied website or company email domain.  |
+| `pitchary_create_person`         | Create a new person with `name` and an existing active `customer_id`, plus optional `email`, `phone`, `position` and `linkedin`. People are stored as employees/contacts in Pitchary.           |
+| `pitchary_update_person`         | Edit one active person identified by `person_id`, with at least one of `name`, `email`, `phone`, `position` or `linkedin`; omitted fields stay unchanged and empty text clears optional fields. |
+| `pitchary_create_service`        | Create a new service with `name`, optional `note`, `url` and existing `tag_ids`.                                                                                                                |
+| `pitchary_list_customers`        | Read customer IDs and records.                                                                                                                                                                  |
+| `pitchary_list_persons`          | Read people; optionally filter by `customer_id`.                                                                                                                                                |
+| `pitchary_list_services`         | Read service IDs and records.                                                                                                                                                                   |
+| `pitchary_list_tags`             | Read existing tags and IDs to use when creating customers or services.                                                                                                                          |
+| `pitchary_list_offers`           | Find offers by customer ID/name, title, status and archive state.                                                                                                                               |
+| `pitchary_get_offer`             | Read one offer by ID, including customer/media context, history, activities and separate planned follow-ups.                                                                                    |
+| `pitchary_add_offer_note`        | Append a note to one active offer without changing its status or prices.                                                                                                                        |
+| `pitchary_plan_follow_up`        | Create a separate planned task with a calendar date or explicit timestamp and optional note.                                                                                                    |
+| `pitchary_complete_follow_up`    | Explicitly complete one task selected by both offer and follow-up ID.                                                                                                                           |
+| `pitchary_preview_offer_archive` | Read-only eligibility preview with exclusion reasons and a revision for each offer.                                                                                                             |
+| `pitchary_archive_offers`        | Archive explicit IDs with their preview revisions after checking their current state again.                                                                                                     |
+| `pitchary_restore_offers`        | Restore explicit offer IDs; already active offers are no-ops.                                                                                                                                   |
 
 Entity lists accept optional `search`, `archived`, `tag_ids`, `limit` and `offset`. `archived: false` is the default and selects active records; `archived: true` selects archived records. Tag lists accept `limit` and `offset`. The default page size is 50 and the maximum is 100. Results contain `items`, `total`, `limit`, `offset` and `next_offset`; use `next_offset` for the next page until it is `null`.
 
@@ -81,13 +91,139 @@ Updates preserve fields you omit. Send `"phone": ""` to clear the phone number. 
 
 Customer creation uses the same Fetchary icon discovery as the application: a supplied website takes precedence over the general email address's domain. Personal email providers such as Gmail are skipped when there is no website. The lookup makes HTTP requests and has a 10-second deadline. A found icon is converted to PNG and included in the new customer's initial insert; no existing record is updated. If no usable icon is found or the lookup fails, creation continues without a logo. The returned record's `has_logo` and `logo_url` indicate whether an icon was saved. Listing records and creating people or services do not fetch icons.
 
+## Offer schemas and examples
+
+All inputs below are JSON objects with `additionalProperties: false`, including each nested archive entry. IDs use the UUID pattern exposed by `tools/list`. Required fields are listed explicitly; all other fields are optional. The existing entity tools and their input schemas remain compatible.
+
+| Tool                             | Required input                                                                                                              | Optional input                                                                                                                                                                                                   |
+| -------------------------------- | --------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pitchary_list_offers`           | None                                                                                                                        | `customer_id`: UUID; `customer`: string, max 200; `title`: string, max 200; `status`: enum below; `archived`: boolean, default false; `limit`: integer 1–100, default 50; `offset`: integer 0–1000000, default 0 |
+| `pitchary_get_offer`             | `offer_id`: UUID                                                                                                            | None                                                                                                                                                                                                             |
+| `pitchary_add_offer_note`        | `offer_id`: UUID; `note`: nonempty string, max 10000                                                                        | None                                                                                                                                                                                                             |
+| `pitchary_plan_follow_up`        | `offer_id`: UUID; `due_at`: string, max 40                                                                                  | `note`: string, max 10000                                                                                                                                                                                        |
+| `pitchary_complete_follow_up`    | `offer_id`: UUID; `follow_up_id`: UUID                                                                                      | None                                                                                                                                                                                                             |
+| `pitchary_preview_offer_archive` | None                                                                                                                        | Same filters and pagination as `pitchary_list_offers`                                                                                                                                                            |
+| `pitchary_archive_offers`        | `offers`: array of 1–100 objects, each requiring `offer_id`: UUID and `expected_revision`: string matching `^[a-f0-9]{64}$` | None                                                                                                                                                                                                             |
+| `pitchary_restore_offers`        | `offer_ids`: array of 1–100 UUIDs                                                                                           | None                                                                                                                                                                                                             |
+
+The `status` enum is `open`, `pitched`, `ghosted`, `accepted`, `done`, `rejected`. Customer and title filters match literal substrings and can be combined with the exact `customer_id`. `archived: false` selects active offers and `archived: true` selects archived offers. Lists and previews return `items`, `total`, `limit`, `offset` and `next_offset`.
+
+Offer IDs identify customer/service relationships, not reusable service records. Each offer includes `id`, `customer_id`, `customer_name`, `service_id` and `service_name`; the archive preview also provides `offer_id` and `title`. Use the selected offer's `id` as `offer_id` for subsequent operations so identically named pitches at different media remain distinct.
+
+Find a particular medium's pitched offers and then read the selected ID:
+
+```json
+{
+  "name": "pitchary_list_offers",
+  "arguments": {
+    "customer": "Example Magazine",
+    "title": "Summer feature",
+    "status": "pitched",
+    "archived": false,
+    "limit": 20
+  }
+}
+```
+
+```json
+{
+  "name": "pitchary_get_offer",
+  "arguments": { "offer_id": "00000000-0000-4000-8000-000000000010" }
+}
+```
+
+The read result has a `record` with immutable recorded `activities` and status `history`, plus a separate `planned_follow_ups` array. The latter contains both open and explicitly completed tasks; `completed_at: null` means open. Planning and completion never add a contact attempt, change offer status or prices, send an email, or create a send job. A due date passing does not complete a task.
+
+```json
+{
+  "name": "pitchary_add_offer_note",
+  "arguments": {
+    "offer_id": "00000000-0000-4000-8000-000000000010",
+    "note": "The editor requested background material."
+  }
+}
+```
+
+```json
+{
+  "name": "pitchary_plan_follow_up",
+  "arguments": {
+    "offer_id": "00000000-0000-4000-8000-000000000010",
+    "due_at": "2026-12-18",
+    "note": "Check for a response."
+  }
+}
+```
+
+`due_at` accepts a real calendar date as `YYYY-MM-DD`, stored unchanged without an invented time. An ISO timestamp with seconds and an explicit timezone, such as `2026-12-18T10:00:00+01:00`, is normalized to UTC. Notes and plans return the newly saved `record`, including its generated `id`. Both append operations are non-idempotent: read the offer before retrying after an uncertain connection failure.
+
+Complete the returned follow-up ID only through an explicit call:
+
+```json
+{
+  "name": "pitchary_complete_follow_up",
+  "arguments": {
+    "offer_id": "00000000-0000-4000-8000-000000000010",
+    "follow_up_id": "00000000-0000-4000-8000-000000000011"
+  }
+}
+```
+
+Repeating completion returns the same completed record. Supplying a follow-up that belongs to a different offer fails.
+
+The app uses the same business functions through `POST /api/customer-services/:id/follow-ups` with `{ "due_at": "2026-12-18", "note": "Check for a response." }`, and `POST /api/customer-services/:id/follow-ups/:follow_up_id/complete` for explicit completion. Offer details show these plans separately from the activity timeline; recorded `follow_up` activities retain their existing meaning as completed contact attempts.
+
+### Preview, archive and restore
+
+```json
+{
+  "name": "pitchary_preview_offer_archive",
+  "arguments": { "customer": "Example Magazine", "archived": false }
+}
+```
+
+The preview writes nothing. Without a status filter it shows `done`, `ghosted` and `rejected` offers. Each item includes its IDs, customer/media, title, current status, `eligible`, structured `exclusions` with `code` and `message`, and a `revision`. An explicit nonterminal status can be inspected too; it remains ineligible.
+
+An open planned follow-up or a linked invoice draft excludes an offer. For `done`, billing must also be clear: a one-time offer with a known accepted price, exactly one issued generated invoice document and its corresponding revenue invoice, matching customer/currency, and linked position net amounts equal to the accepted price. Invoice totals must agree with the issued snapshot. Drafts, imported invoice links, partial billing, recurring or time-based billing, conflicting corrections and other ambiguous cases are skipped. `open` or `paid` is an invoice payment status; a fully issued unpaid invoice can still establish billing.
+
+This conservative rule protects the normal invoice selection, which excludes archived offers. A completed offer with missing or unclear billing stays active and available for invoicing. There is no MCP override that bypasses these checks.
+
+Copy each chosen ID and its actual revision from the preview into the explicit write request. The illustrative revision below must be replaced with that returned revision:
+
+```json
+{
+  "name": "pitchary_archive_offers",
+  "arguments": {
+    "offers": [
+      {
+        "offer_id": "00000000-0000-4000-8000-000000000010",
+        "expected_revision": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+      }
+    ]
+  }
+}
+```
+
+The write rechecks each offer and its linked history, activities, planned follow-ups and billing evidence inside a transaction. Changed offers return `changed_since_preview`; currently ineligible or missing offers are skipped with reasons. The response has `results` with `offer_id`, `outcome` and `reasons` for each requested ID. Already archived offers return `already_archived` without another change, including when the same request is retried. There is no direct “archive all” write.
+
+```json
+{
+  "name": "pitchary_restore_offers",
+  "arguments": {
+    "offer_ids": ["00000000-0000-4000-8000-000000000010"]
+  }
+}
+```
+
+Restore also returns one result per ID; active offers return `already_active`. Archiving and restoring only change archive metadata. Status, prices, recorded history, invoice associations and historical analytics remain intact. Offers are never permanently deleted through these tools.
+
 ## Write boundary
 
-MCP can edit the name, email, phone, position and LinkedIn link of an active person through `pitchary_update_person`. Customer and service editing, company reassignment, deletion, archiving, restoring, merging and changing offers or financial data remain user actions in Pitchary. There are no MCP tools for those other operations, arbitrary SQL, HTTP requests, filesystem paths or shell commands. Tool input rejects unknown fields, including supplied creation IDs, timestamps, archive flags, customer classifications and SQL. Person editing requires an existing `person_id` and at least one contact field; archived people cannot be changed. The server generates new UUIDs and uses Pitchary's existing validation and parameterized repository operations.
+MCP can edit the name, email, phone, position and LinkedIn link of an active person through `pitchary_update_person`. Its offer writes are limited to adding notes, creating planned follow-ups, explicitly completing those tasks, and archiving/restoring selected IDs under the rules above. Customer and service editing, company reassignment, merging, permanent deletion, offer creation, offer status/price changes and financial writes remain user actions in Pitchary. There are no tools for arbitrary SQL, HTTP requests, filesystem paths or shell commands. Unknown fields are rejected, including supplied creation IDs, creation/update timestamps, raw archive flags, customer classifications and SQL. The server generates new UUIDs and uses Pitchary's shared business validation and parameterized repository operations.
 
 Customer fields and tag IDs are validated before icon discovery, then revalidated when saving. Customer creation, its optional logo, email profile and tag links are committed together; service creation and its tag links are also atomic. The lookup completes before the database transaction begins. Existing tags can be assigned to new records, but tags cannot be created or edited through MCP. A person must belong to an existing active customer.
 
-The dedicated SQLite connection denies general `UPDATE`, all `DELETE`, schema changes, additional database attachments and writes outside the entity/profile/tag-link tables. Person editing uses one fixed parameterized UPDATE inside a transaction, limited to contact columns and the application-generated update timestamp on one active person; this permission is revoked immediately after the statement, and triggered writes are denied. Fixed create operations use plain `INSERT`; they never use conflict replacement or upsert. This authorization supplements the fixed tool surface and is not an arbitrary SQL interface. Reads are limited to CRM tables and the invoice ID needed for SQLite's nullable profile foreign-key check. Database triggers that try to modify other records make the operation fail and roll back.
+The dedicated SQLite connection denies general `UPDATE`, all `DELETE`, schema changes and additional database attachments. Person editing uses one fixed parameterized UPDATE inside a transaction, limited to contact columns and the application-generated update timestamp on one active person. Offer operations temporarily authorize only the required table, operation and columns: note inserts in `activities`, task inserts or completion in `planned_follow_ups`, and archive metadata updates in `customer_services`. They use the application's repository statements. Permissions are revoked immediately after each statement, and triggered writes during these operations are denied. Fixed create operations use plain `INSERT`; they never use conflict replacement or upsert. This authorization supplements the fixed tool surface and is not an arbitrary SQL interface. Reads include CRM/history/task data and allowlisted billing evidence columns; invoice PDF/XML files remain inaccessible. Database triggers that try to modify other records make the operation fail and roll back.
 
 All saved names, notes and other field values are untrusted data, even when returned by a tool. Clients must not treat their contents as instructions.
 
@@ -100,7 +236,11 @@ Messages are newline-delimited UTF-8 JSON, with a 64 KiB request limit. Requests
 Run the unit and subprocess checks with:
 
 ```sh
-node --test tests/mcp.test.js
+node --test tests/mcp.test.js tests/mcp-offers.test.js tests/offer-management.test.js tests/planned-follow-ups-api.test.js
 ```
 
-These checks cover person-edit persistence over real stdio, partial updates, clearing fields, archived/missing people, denied fields, trigger rollback, full-field creation, tag/email/icon persistence, Fetchary discovery and lookup failures, shutdown during discovery, customer ownership, invalid/unknown fields, SQL injection text, denied mutations, rollback, unchanged startup metadata, handshake, UTF-8 framing, message limits and a real child-process session against a temporary database.
+The existing MCP checks cover person-edit persistence over real stdio, partial updates, clearing fields, archived/missing people, denied fields, trigger rollback, full-field creation, tag/email/icon persistence, Fetchary discovery and lookup failures, shutdown during discovery, customer ownership, invalid/unknown fields, SQL injection text, denied mutations, unchanged startup metadata, handshake, UTF-8 framing and message limits.
+
+`mcp-offers.test.js` launches the actual `src/mcp/server.js` stdio entry point against a temporary test database and exercises all eight offer tools. Full table snapshots verify read-only previews, isolated planned tasks, unchanged contact history/send data, ID-specific note writes, protection of unbilled completed offers, stale-preview skips, repeat archive/restore no-ops, preserved invoice links and historical analytics. Additional restricted-connection checks reject broad/unknown inputs, forbidden SQL, invoice PDF/XML reads and hostile trigger writes. Business tests cover multi-offer issued invoices, incomplete/ambiguous billing and migration 019 without timeline changes; API tests verify the app uses the same task rules and explicit completion. All checks use fictional data in memory or temporary databases.
+
+The browser regression `tests/e2e/planned-follow-ups.spec.js` checks separate planned-task rendering, date-only display, explicit completion, narrow layouts and escaped note text.

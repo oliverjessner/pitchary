@@ -12,6 +12,7 @@ const tables = new Set([
   "customer_service_status_history",
   "activities",
   "service_tags",
+  "planned_follow_ups",
 ]);
 const joins = `SELECT cs.*, c.name AS customer_name, c.archived_at AS customer_archived_at, c.logo_data IS NOT NULL AS customer_has_logo, c.updated_at AS customer_updated_at, s.name AS service_name, s.archived_at AS service_archived_at, e.name AS employee_name FROM customer_services cs JOIN customers c ON c.id=cs.customer_id JOIN services s ON s.id=cs.service_id LEFT JOIN employees e ON e.id=cs.primary_employee_id`;
 const projection = (name) =>
@@ -194,6 +195,14 @@ export function createRepository(db) {
         );
         params.push(filters.employee_id, filters.employee_id);
       }
+      for (const [filter, column] of [
+        ["title", "s.name"],
+        ["customer", "c.name"],
+      ])
+        if (filters[filter]) {
+          clauses.push(`${column} LIKE ? ESCAPE '\\'`);
+          params.push("%" + filters[filter].replace(/[\\%_]/g, "\\$&") + "%");
+        }
       if (filters.archived !== undefined) {
         clauses.push(
           "cs.archived_at IS " + (filters.archived ? "NOT NULL" : "NULL"),
@@ -216,6 +225,30 @@ export function createRepository(db) {
         .all(...params);
     },
     relationship: (id) => db.prepare(joins + " WHERE cs.id=?").get(id),
+    plannedFollowUps: (id) =>
+      db
+        .prepare(
+          "SELECT * FROM planned_follow_ups WHERE customer_service_id=? ORDER BY due_at,created_at,id",
+        )
+        .all(id),
+    offerBillingEvidence(id) {
+      const documents = db
+        .prepare(
+          "SELECT d.id,d.customer_id,d.state,d.content_json,d.version,d.invoice_id,d.updated_at,l.position,l.line_json,l.customer_service_id FROM invoice_document_lines l JOIN invoice_documents d ON d.id=l.document_id WHERE l.customer_service_id=? ORDER BY d.id,l.position",
+        )
+        .all(id);
+      const invoices = db
+        .prepare(
+          "SELECT id,category,customer_id,customer_service_id,currency,net_amount_minor,total_amount_minor,tax_amount_minor,status,ingestion_status,extracted_json,updated_at FROM finance_invoices WHERE customer_service_id=? OR id IN (SELECT d.invoice_id FROM invoice_documents d JOIN invoice_document_lines l ON l.document_id=d.id WHERE l.customer_service_id=?) OR id IN (SELECT invoice_id FROM finance_invoice_overrides WHERE field_name='customer_service_id' AND json_extract(override_value,'$')=?) ORDER BY id",
+        )
+        .all(id, id, id);
+      const overrides = db
+        .prepare(
+          "SELECT invoice_id,field_name,override_value,updated_at FROM finance_invoice_overrides WHERE invoice_id IN (SELECT id FROM finance_invoices WHERE customer_service_id=? OR id IN (SELECT d.invoice_id FROM invoice_documents d JOIN invoice_document_lines l ON l.document_id=d.id WHERE l.customer_service_id=?) OR id IN (SELECT invoice_id FROM finance_invoice_overrides WHERE field_name='customer_service_id' AND json_extract(override_value,'$')=?)) ORDER BY invoice_id,field_name",
+        )
+        .all(id, id, id);
+      return { documents, invoices, overrides };
+    },
     deleteRelationship: (id) =>
       db.prepare("DELETE FROM customer_services WHERE id=?").run(id),
     history: (id) =>
