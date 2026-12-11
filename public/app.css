@@ -786,6 +786,68 @@ th[aria-sort] .table-sort i {
 .empty-panel {
   padding-block: var(--oj-space-8);
 }
+.mcp-activity-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--oj-space-3);
+}
+.mcp-activity-filters > .oj-field {
+  flex: 0 1 13rem;
+  min-inline-size: 0;
+}
+.mcp-activities-table {
+  max-inline-size: 100%;
+}
+.mcp-activities-table .oj-table {
+  min-inline-size: 64rem;
+}
+.mcp-activities-table th,
+.mcp-activities-table td:first-child,
+.mcp-activities-table td:nth-child(4),
+.mcp-activities-table td:nth-child(5) {
+  white-space: nowrap;
+}
+.mcp-activities-table td:nth-child(2) {
+  min-inline-size: 14rem;
+  max-inline-size: 23rem;
+}
+.mcp-activities-table td:nth-child(3) {
+  min-inline-size: 11rem;
+  max-inline-size: 18rem;
+}
+.mcp-record {
+  display: block;
+}
+.mcp-clamp {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.mcp-detail-content {
+  inline-size: 24rem;
+  gap: var(--oj-space-4);
+  padding-block-start: var(--oj-space-4);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.mcp-details > summary {
+  inline-size: max-content;
+  white-space: nowrap;
+}
+.mcp-detail-content .facts {
+  grid-template-columns: minmax(0, 1fr);
+}
+.mcp-detail-content ul,
+.mcp-detail-content ol {
+  margin-block: var(--oj-space-2);
+  padding-inline-start: var(--oj-space-5);
+}
+.mcp-detail-content li + li {
+  margin-block-start: var(--oj-space-2);
+}
 @media (max-width: 1100px) {
   .app-shell {
     grid-template-columns: 190px minmax(0, 1fr);

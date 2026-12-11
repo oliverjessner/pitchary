@@ -415,6 +415,19 @@ test("a real MCP stdio session persists person edits in the selected database", 
   assert.equal(saved.position, "Updated over stdio");
   assert.equal(saved.email, person.email);
   assert.equal(saved.customer_id, customer.id);
+  const logs = contents(db, "mcp_action_logs");
+  assert.equal(logs.length, 1);
+  assert.equal(logs[0].tool_name, "pitchary_update_person");
+  assert.equal(logs[0].operation, "write");
+  assert.equal(logs[0].status, "success");
+  assert.deepEqual(JSON.parse(logs[0].details_json).fields, [
+    "phone",
+    "position",
+  ]);
+  assert.ok(
+    JSON.parse(logs[0].entities_json).some(({ id }) => id === person.id),
+  );
+  assert.ok(!logs[0].details_json.includes("+43 660 7654321"));
 });
 
 test("MCP exposes scoped writes while rejecting unrelated mutations", async (t) => {
@@ -1319,6 +1332,178 @@ test("real MCP child process persists all three entity types, has clean JSON std
       .tag_id,
     tag.id,
   );
+  const logs = contents(verification, "mcp_action_logs");
+  assert.equal(logs.length, 3, "One permanent log per tools/call");
+  assert.deepEqual(
+    logs.map(({ tool_name, operation, status }) => ({
+      tool_name,
+      operation,
+      status,
+    })),
+    [
+      "pitchary_create_customer",
+      "pitchary_create_person",
+      "pitchary_create_service",
+    ].map((tool_name) => ({
+      tool_name,
+      operation: "write",
+      status: "success",
+    })),
+  );
+  for (const [index, log] of logs.entries()) {
+    assert.ok(log.id);
+    assert.match(log.created_at, /^\d{4}-\d{2}-\d{2}T.*Z$/);
+    assert.ok(Number.isInteger(log.duration_ms) && log.duration_ms >= 0);
+    assert.ok(
+      JSON.parse(log.entities_json).some(
+        ({ id }) =>
+          id === messages[index + 2].result.structuredContent.record.id,
+      ),
+    );
+  }
+});
+
+test("real stdio logs reads, validation and unknown calls once while preserving every business table across restarts", (t) => {
+  const filename = path.join(directory(t), "stdio-read-actions.sqlite");
+  const { db } = fixture(t, filename);
+  const businessSnapshot = () =>
+    Object.fromEntries(
+      db
+        .prepare(
+          "SELECT name FROM sqlite_schema WHERE type='table' AND name<>'mcp_action_logs' ORDER BY name",
+        )
+        .all()
+        .map(({ name }) => [name, contents(db, name)]),
+    );
+  const original = businessSnapshot();
+  const initialize = {
+    jsonrpc: "2.0",
+    id: 1,
+    method: "initialize",
+    params: {
+      protocolVersion: "2025-11-25",
+      capabilities: {},
+      clientInfo: { name: "action-log-test", version: "1" },
+    },
+  };
+  const request = (id, method, params) => ({
+    jsonrpc: "2.0",
+    id,
+    method,
+    ...(params === undefined ? {} : { params }),
+  });
+  const run = (messages) => {
+    const child = spawnSync(
+      process.execPath,
+      ["src/mcp/server.js", "--database", filename],
+      {
+        cwd: projectRoot,
+        input: [
+          initialize,
+          { jsonrpc: "2.0", method: "notifications/initialized" },
+          ...messages,
+        ]
+          .map((value) => JSON.stringify(value) + "\n")
+          .join(""),
+        encoding: "utf8",
+        timeout: 10000,
+      },
+    );
+    assert.equal(child.status, 0, child.stderr);
+    assert.equal(child.error, undefined);
+    return child.stdout
+      .trim()
+      .split("\n")
+      .map((line) => JSON.parse(line));
+  };
+  const replies = run([
+    request(2, "ping"),
+    request(3, "tools/list"),
+    request(undefined, "tools/call", {
+      name: "pitchary_create_service",
+      arguments: { name: "Notification must never create" },
+    }),
+    request(4, "tools/call", {
+      name: "pitchary_list_customers",
+      arguments: {},
+    }),
+    request(5, "tools/call", {
+      name: "pitchary_create_service",
+      arguments: { name: "  " },
+    }),
+    request(6, "tools/call", {
+      name: "pitchary_future_unknown_tool",
+      arguments: { password: "never-store-this-secret" },
+    }),
+    request(7, "tools/call", {
+      name: "pitchary_list_services",
+      arguments: {},
+      invalid: "never-store-this-envelope",
+    }),
+    request(8, "tools/call", { arguments: {} }),
+  ]);
+  assert.equal(replies.find(({ id }) => id === 4).result.isError, false);
+  assert.equal(replies.find(({ id }) => id === 5).result.isError, true);
+  assert.equal(replies.find(({ id }) => id === 6).error.code, -32602);
+  assert.equal(replies.find(({ id }) => id === 7).error.code, -32602);
+  assert.equal(replies.find(({ id }) => id === 8).error.code, -32602);
+  const logs = contents(db, "mcp_action_logs");
+  assert.equal(logs.length, 4);
+  assert.deepEqual(
+    logs.map(({ tool_name, operation, status }) => ({
+      tool_name,
+      operation,
+      status,
+    })),
+    [
+      {
+        tool_name: "pitchary_list_customers",
+        operation: "read",
+        status: "success",
+      },
+      {
+        tool_name: "pitchary_create_service",
+        operation: "write",
+        status: "error",
+      },
+      {
+        tool_name: "pitchary_future_unknown_tool",
+        operation: "unknown",
+        status: "error",
+      },
+      {
+        tool_name: "pitchary_list_services",
+        operation: "read",
+        status: "error",
+      },
+    ],
+  );
+  assert.equal(logs[1].error_code, "validation_error");
+  assert.ok(logs[2].error_code);
+  assert.ok(logs[3].error_code);
+  assert.ok(!JSON.stringify(logs).includes("never-store-this"));
+  assert.deepEqual(businessSnapshot(), original);
+  run([
+    request(2, "tools/call", { name: "pitchary_list_tags", arguments: {} }),
+    request(3, "tools/call", { name: "pitchary_list_services", arguments: {} }),
+    request(4, "tools/call", { name: "pitchary_list_persons", arguments: {} }),
+  ]);
+  const afterRestart = contents(db, "mcp_action_logs");
+  assert.deepEqual(afterRestart.slice(0, 4), logs);
+  assert.equal(afterRestart.length, 7);
+  assert.deepEqual(
+    afterRestart.slice(4).map(({ tool_name, operation, status }) => ({
+      tool_name,
+      operation,
+      status,
+    })),
+    [
+      "pitchary_list_tags",
+      "pitchary_list_services",
+      "pitchary_list_persons",
+    ].map((tool_name) => ({ tool_name, operation: "read", status: "success" })),
+  );
+  assert.deepEqual(businessSnapshot(), original);
 });
 
 test("MCP command arguments require an explicit database and reject ambiguous options", () => {

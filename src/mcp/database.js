@@ -86,6 +86,7 @@ const initializingProfile = new WeakSet();
 const insertingEntity = new WeakSet();
 const updatingPerson = new WeakSet();
 const writingOffer = new WeakMap();
+const insertingActionLog = new WeakSet();
 const personUpdateColumns = new Set([
   "name",
   "email",
@@ -99,6 +100,32 @@ const numberingTriggers = new Set([
   "customer_number_profile_insert",
   "customer_number_profile_update",
 ]);
+
+// A private, statement-scoped capability: callers cannot supply SQL or callbacks.
+// Log rows are append-only and never readable through the MCP connection.
+export function createMCPActionLogInsert(db) {
+  return (entry) => {
+    insertingActionLog.add(db);
+    try {
+      db.prepare(
+        "INSERT INTO mcp_action_logs(id,created_at,tool_name,operation,status,duration_ms,entities_json,details_json,error_code,error_message) VALUES(?,?,?,?,?,?,?,?,?,?)",
+      ).run(
+        entry.id,
+        entry.created_at,
+        entry.tool_name,
+        entry.operation,
+        entry.status,
+        entry.duration_ms,
+        JSON.stringify(entry.entities),
+        JSON.stringify(entry.details),
+        entry.error_code,
+        entry.error_message,
+      );
+    } finally {
+      insertingActionLog.delete(db);
+    }
+  };
+}
 
 // This capability stays inside the INSERT-only repository. It can initialize
 // an email once for an ID that repository has just inserted, then is revoked.
@@ -256,7 +283,9 @@ export function restrictMCPDatabase(db) {
     );
   db.setAuthorizer((action, table, value, database, trigger) => {
     if (
-      (updatingPerson.has(db) || writingOffer.has(db)) &&
+      (updatingPerson.has(db) ||
+        writingOffer.has(db) ||
+        insertingActionLog.has(db)) &&
       trigger &&
       [
         constants.SQLITE_INSERT,
@@ -297,6 +326,9 @@ export function restrictMCPDatabase(db) {
         : constants.SQLITE_DENY;
     if (action === constants.SQLITE_INSERT)
       return insertableTables.has(table) ||
+        (!trigger &&
+          insertingActionLog.has(db) &&
+          table === "mcp_action_logs") ||
         (!trigger &&
           writingOffer.get(db)?.operation === action &&
           writingOffer.get(db)?.table === table)
@@ -372,6 +404,7 @@ export function openMCPDatabase(filename) {
       ...readableTables,
       ...billingColumns.keys(),
       "customer_number_sequence",
+      "mcp_action_logs",
     ]) {
       const row = db
         .prepare("SELECT type FROM sqlite_schema WHERE name=?")

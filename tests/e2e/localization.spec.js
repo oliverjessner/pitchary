@@ -212,6 +212,7 @@ test("language selection persists and translates every screen and form without c
       "Pipeline",
       "Invoices",
       "Revenue",
+      "MCP activities",
       "Settings",
     ]);
     await expect(
@@ -222,6 +223,7 @@ test("language selection persists and translates every screen and form without c
       "Pitchary – manage customers, offers and finances locally.",
     );
     const routes = [
+      ["/mcp-activities", "MCP activities"],
       ["/dashboard", "Dashboard"],
       ["/customers", "Customers"],
       ["/customers/" + customer.id, customer.name],

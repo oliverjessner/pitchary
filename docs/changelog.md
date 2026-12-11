@@ -1,3 +1,7 @@
+# 1.3.0
+
+- Persist MCP tool actions, including reads, errors and partial batch outcomes, in a separate activity log with a filtered, paginated German/English table.
+
 # 1.2.0
 
 - Add MCP offer search, ID-based reads and notes with customer/media context.

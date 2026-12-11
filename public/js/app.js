@@ -7,6 +7,7 @@ import * as financeViews from "./finance.js";
 import { invoiceEditor } from "./invoice-editor.js";
 import { initAppearance } from "./appearance.js";
 import { initAbout } from "./about.js";
+import { mcpActivities } from "./mcp-activities.js";
 initAppearance();
 initAbout();
 for (const node of document.querySelectorAll("[data-i18n]"))
@@ -136,6 +137,7 @@ async function render(focus = true) {
       content = await views.relationshipDetail(id, guarded);
     else if (section === "activities")
       content = await views.activities(guarded);
+    else if (section === "mcp-activities") content = mcpActivities();
     else if (section === "invoice-editor")
       content = await invoiceEditor(id, params);
     else if (section === "invoices")

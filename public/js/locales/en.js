@@ -5,6 +5,7 @@ import finance from "./finance.js";
 import widgets from "./widgets.js";
 import errors from "./errors.js";
 import invoices from "./invoices.js";
+import mcpActivities from "./mcp-activities.js";
 
 export const catalogs = {
   common,
@@ -14,5 +15,6 @@ export const catalogs = {
   widgets,
   errors,
   invoices,
+  mcpActivities,
 };
 export default Object.assign({}, ...Object.values(catalogs));

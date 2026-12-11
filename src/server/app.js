@@ -19,6 +19,7 @@ import { createInvoiceCreation } from "../business/invoice-creation.js";
 import { registerInvoiceCreationAPI } from "../api/invoice-creation-routes.js";
 import { themeBootstrap } from "./theme-bootstrap.js";
 import { applicationInfo } from "../config/application.js";
+import { registerMCPActionAPI } from "../api/mcp-action-routes.js";
 export async function buildApp({
   databasePath,
   db,
@@ -147,6 +148,7 @@ export async function buildApp({
     });
   });
   await registerAPI(app, app.crm);
+  registerMCPActionAPI(app, database);
   app.get("/api/app-info", () => applicationInfo);
   app.get("/api/settings", () => app.appSettings.get());
   app.patch("/api/settings", (request) => app.appSettings.save(request.body));

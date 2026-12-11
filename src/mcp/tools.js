@@ -3,6 +3,7 @@ import { logo } from "../business/customer-branding.js";
 import { createCustomerLogoDiscovery } from "../business/customer-logo-discovery.js";
 import { createRepository } from "../database/repository.js";
 import { transaction } from "../database/database.js";
+import { createMCPActionLogger } from "./action-log.js";
 import {
   AppError,
   allowedKeys,
@@ -366,19 +367,25 @@ export function createMCPTools(db, { logoDiscovery } = {}) {
   const tools = new Map(
     definitions.map((definition) => [definition.name, definition]),
   );
+  const isReadOnly = (definition) =>
+    definition.readOnly ??
+    ![
+      ...createDefinitions,
+      ...updateDefinitions,
+      ...offerDefinitions.filter((d) => !d.readOnly),
+    ].includes(definition);
+  const beginActionLog = createMCPActionLogger(db, (name) => {
+    const definition = tools.get(name);
+    return definition ? { readOnly: isReadOnly(definition) } : null;
+  });
   return {
+    beginActionLog,
     list() {
       return definitions.map(
         ({ table, readOnly, idempotent, destructive, ...definition }) => ({
           ...definition,
           annotations: {
-            readOnlyHint:
-              readOnly ??
-              ![
-                ...createDefinitions,
-                ...updateDefinitions,
-                ...offerDefinitions.filter((d) => !d.readOnly),
-              ].some(({ name }) => name === definition.name),
+            readOnlyHint: isReadOnly(tools.get(definition.name)),
             destructiveHint:
               destructive ??
               updateDefinitions.some(({ name }) => name === definition.name),

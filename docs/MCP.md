@@ -182,7 +182,7 @@ The app uses the same business functions through `POST /api/customer-services/:i
 }
 ```
 
-The preview writes nothing. Without a status filter it shows `done`, `ghosted` and `rejected` offers. Each item includes its IDs, customer/media, title, current status, `eligible`, structured `exclusions` with `code` and `message`, and a `revision`. An explicit nonterminal status can be inspected too; it remains ineligible.
+The preview changes no business records; like every tool call, it adds one action-log entry. Without a status filter it shows `done`, `ghosted` and `rejected` offers. Each item includes its IDs, customer/media, title, current status, `eligible`, structured `exclusions` with `code` and `message`, and a `revision`. An explicit nonterminal status can be inspected too; it remains ineligible.
 
 An open planned follow-up or a linked invoice draft excludes an offer. For `done`, billing must also be clear: a one-time offer with a known accepted price, exactly one issued generated invoice document and its corresponding revenue invoice, matching customer/currency, and linked position net amounts equal to the accepted price. Invoice totals must agree with the issued snapshot. Drafts, imported invoice links, partial billing, recurring or time-based billing, conflicting corrections and other ambiguous cases are skipped. `open` or `paid` is an invoice payment status; a fully issued unpaid invoice can still establish billing.
 
@@ -217,6 +217,22 @@ The write rechecks each offer and its linked history, activities, planned follow
 
 Restore also returns one result per ID; active offers return `already_active`. Archiving and restoring only change archive metadata. Status, prices, recorded history, invoice associations and historical analytics remain intact. Offers are never permanently deleted through these tools.
 
+## MCP activities
+
+Open **MCP-Aktivitäten** in the navigation (`#/mcp-activities`) for result/read-write filters, refresh, expandable details and pagination. Labels support German/English; timestamps use Europe/Vienna.
+
+Application migration `020_mcp_action_logs.sql` creates the independent `mcp_action_logs` table in the selected database. The standalone MCP writes there with the app window closed, but never migrates: open the database once in the matching app first. Entries persist across restarts without automatic pruning.
+
+Central `tools/call` handling records each processed named request once, including **read-only tools**, validation failures, `isError: true` results and unknown tools. Initialization, ping, discovery, notifications, internal functions, individual batch items and app-API reads do not create entries.
+
+Stored metadata includes UTC time, tool name, read/write/unknown classification, milliseconds, UUIDs/short names, changed field names, counts, batch outcomes and skip codes. Errors use safe categories and fixed messages. No full requests/responses, notes, contact values, credentials, binaries or copied CRM records are saved. Names are capped at 200 characters, lists at 100 items and JSON columns at 65,536 characters. The view translates machine codes, preserving saved names.
+
+Statuses are deterministic: `success`, `partial` for mixed batch outcomes, `error` for failures/entirely skipped batches, and `noop` for unchanged batches, repeated completion or unchanged contact edits. Batch details retain each `archived`, `restored`, `skipped`, `already_archived` or `already_active` outcome. Future tools receive a generic display.
+
+`GET /api/mcp-actions` retains origin/session guards. Combine `status` and `operation` filters with `limit` (default 50, maximum 100) and `offset` (0–1000000). Responses contain `items`, `total`, `limit`, `offset`, `next_offset` and parsed `entities`/`details`; ordering is `created_at DESC, id DESC`.
+
+The SQL authorizer permits only fixed parameterized log INSERTs; direct log reads/updates/deletes and triggered writes stay denied. Auditing adds no business activity. Log failures produce fixed stderr diagnostics and preserve tool results, including committed writes; an unwritable log can therefore leave a gap. Do not retry successful CRM writes to obtain an audit entry.
+
 ## Write boundary
 
 MCP can edit the name, email, phone, position and LinkedIn link of an active person through `pitchary_update_person`. Its offer writes are limited to adding notes, creating planned follow-ups, explicitly completing those tasks, and archiving/restoring selected IDs under the rules above. Customer and service editing, company reassignment, merging, permanent deletion, offer creation, offer status/price changes and financial writes remain user actions in Pitchary. There are no tools for arbitrary SQL, HTTP requests, filesystem paths or shell commands. Unknown fields are rejected, including supplied creation IDs, creation/update timestamps, raw archive flags, customer classifications and SQL. The server generates new UUIDs and uses Pitchary's shared business validation and parameterized repository operations.
@@ -236,11 +252,13 @@ Messages are newline-delimited UTF-8 JSON, with a 64 KiB request limit. Requests
 Run the unit and subprocess checks with:
 
 ```sh
-node --test tests/mcp.test.js tests/mcp-offers.test.js tests/offer-management.test.js tests/planned-follow-ups-api.test.js
+node --test tests/mcp.test.js tests/mcp-offers.test.js tests/mcp-action-logs.test.js tests/offer-management.test.js tests/planned-follow-ups-api.test.js
 ```
 
 The existing MCP checks cover person-edit persistence over real stdio, partial updates, clearing fields, archived/missing people, denied fields, trigger rollback, full-field creation, tag/email/icon persistence, Fetchary discovery and lookup failures, shutdown during discovery, customer ownership, invalid/unknown fields, SQL injection text, denied mutations, unchanged startup metadata, handshake, UTF-8 framing and message limits.
 
-`mcp-offers.test.js` launches the actual `src/mcp/server.js` stdio entry point against a temporary test database and exercises all eight offer tools. Full table snapshots verify read-only previews, isolated planned tasks, unchanged contact history/send data, ID-specific note writes, protection of unbilled completed offers, stale-preview skips, repeat archive/restore no-ops, preserved invoice links and historical analytics. Additional restricted-connection checks reject broad/unknown inputs, forbidden SQL, invoice PDF/XML reads and hostile trigger writes. Business tests cover multi-offer issued invoices, incomplete/ambiguous billing and migration 019 without timeline changes; API tests verify the app uses the same task rules and explicit completion. All checks use fictional data in memory or temporary databases.
+`mcp-offers.test.js` launches the actual `src/mcp/server.js` stdio entry point against a temporary test database and exercises all eight offer tools. Business-table snapshots exclude only the intentional action-log writes and verify read-only previews, isolated planned tasks, unchanged contact history/send data, ID-specific note writes, protection of unbilled completed offers, stale-preview skips, repeat archive/restore no-ops, preserved invoice links and historical analytics. Additional restricted-connection checks reject broad/unknown inputs, forbidden SQL, invoice PDF/XML reads and hostile trigger writes. Action-log tests cover persistence across subprocess restarts, one entry per call, bounded/sanitized metadata, skipped and unchanged batch outcomes, log-write failure isolation, SQL permissions, and filtered API pagination with stable timestamp ties. Business tests cover multi-offer issued invoices, incomplete/ambiguous billing and migration 019 without timeline changes; API tests verify the app uses the same task rules and explicit completion. All checks use fictional data in memory or temporary databases.
 
 The browser regression `tests/e2e/planned-follow-ups.spec.js` checks separate planned-task rendering, date-only display, explicit completion, narrow layouts and escaped note text.
+
+`tests/e2e/mcp-activities.spec.js` covers representative, empty, filtered, failed and loading states, safe rendering, keyboard controls, localization and narrow layouts. `tests/e2e/mcp-action-integration.spec.js` verifies the table against actual MCP-written test records and the unmocked API.
