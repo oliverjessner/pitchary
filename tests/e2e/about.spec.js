@@ -2,6 +2,7 @@ import { test, expect } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { mkdirSync } from "node:fs";
 import { buildApp } from "../../src/server/app.js";
+import { applicationVersion } from "../../src/config/application.js";
 
 const modal = (page) => page.locator(".oj-about-modal");
 const trigger = (page) =>
@@ -51,7 +52,7 @@ for (const scheme of ["light", "dark"]) {
         modal(page).getByRole("heading", { name: "Pitchary", exact: true }),
       ).toBeVisible();
       await expect(modal(page).locator(".oj-about-panel-version")).toHaveText(
-        "1.1.0",
+        applicationVersion,
       );
       await expect(modal(page)).toContainText("Oliver Jessner");
       await expect(modal(page)).toContainText("MIT");

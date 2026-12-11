@@ -15,6 +15,13 @@ const error = (id, code, message) => ({
   id,
   error: { code, message },
 });
+const diagnostic = (message) => {
+  try {
+    process.stderr.write(`Pitchary MCP: ${message}\n`);
+  } catch {
+    // Diagnostics are best effort too, including a closed stderr stream.
+  }
+};
 
 export function createMCPSession(tools) {
   let state = "new";
@@ -68,23 +75,43 @@ export function createMCPSession(tools) {
       return result({ tools: tools.list() });
     }
     if (method === "tools/call") {
-      if (
-        typeof params.name !== "string" ||
-        Object.keys(params).some(
-          (key) => !["name", "arguments", "_meta"].includes(key),
-        )
-      )
-        return error(id, -32602, "Invalid tools/call parameters");
+      let finish, toolResult, failure;
       try {
-        return result(await tools.call(params.name, params.arguments));
-      } catch (exception) {
-        return error(
-          id,
-          exception instanceof UnknownToolError ? -32602 : -32603,
-          exception instanceof UnknownToolError
-            ? "Unknown tool"
-            : "Internal error",
-        );
+        if (typeof params.name === "string")
+          finish = tools.beginActionLog?.(params.name, params.arguments);
+      } catch {
+        diagnostic("action log initialization failed.");
+      }
+      try {
+        if (
+          typeof params.name !== "string" ||
+          Object.keys(params).some(
+            (key) => !["name", "arguments", "_meta"].includes(key),
+          )
+        ) {
+          failure = { code: "invalid_params" };
+          return error(id, -32602, "Invalid tools/call parameters");
+        }
+        try {
+          toolResult = await tools.call(params.name, params.arguments);
+          return result(toolResult);
+        } catch (exception) {
+          const unknown = exception instanceof UnknownToolError;
+          failure = { code: unknown ? "unknown_tool" : "internal_error" };
+          return error(
+            id,
+            unknown ? -32602 : -32603,
+            unknown ? "Unknown tool" : "Internal error",
+          );
+        }
+      } finally {
+        try {
+          finish?.(toolResult, failure);
+        } catch {
+          // A committed CRM change remains successful even if auditing fails.
+          // Do not leak request/result data; stdout is protocol-only.
+          diagnostic("action log write failed.");
+        }
       }
     }
     return error(id, -32601, "Method not found");

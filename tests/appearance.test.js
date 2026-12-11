@@ -114,7 +114,7 @@ test("schema 17 migration preserves contacts and preferences while MCP cannot ch
     phone: "+43 1234",
   });
   db.exec(
-    "DROP TABLE planned_follow_ups; UPDATE app_settings SET language='en'; ALTER TABLE app_settings DROP COLUMN theme; PRAGMA user_version=17",
+    "DROP TABLE mcp_action_logs; DROP TABLE planned_follow_ups; UPDATE app_settings SET language='en'; ALTER TABLE app_settings DROP COLUMN theme; PRAGMA user_version=17",
   );
   const preferences = db.prepare("SELECT * FROM app_settings").get();
   const people = db.prepare("SELECT * FROM employees").all();
@@ -124,7 +124,7 @@ test("schema 17 migration preserves contacts and preferences while MCP cannot ch
   assert.equal(theme, null);
   assert.deepEqual(saved, { ...preferences });
   assert.deepEqual(db.prepare("SELECT * FROM employees").all(), people);
-  assert.equal(db.prepare("PRAGMA user_version").get().user_version, 19);
+  assert.equal(db.prepare("PRAGMA user_version").get().user_version, 20);
   assert.deepEqual(db.prepare("PRAGMA foreign_key_check").all(), []);
   restrictMCPDatabase(db);
   assert.throws(

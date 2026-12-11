@@ -6,6 +6,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
+import { DatabaseSync } from "node:sqlite";
 import { openDatabase, projectRoot } from "../src/database/database.js";
 import { createCRM } from "../src/business/crm.js";
 import { createFinance } from "../src/business/finance.js";
@@ -27,11 +28,21 @@ function snapshot(db) {
   return Object.fromEntries(
     db
       .prepare(
-        "SELECT name FROM sqlite_schema WHERE type='table' ORDER BY name",
+        "SELECT name FROM sqlite_schema WHERE type='table' AND name<>'mcp_action_logs' ORDER BY name",
       )
       .all()
       .map(({ name }) => [name, contents(db, name)]),
   );
+}
+function latestLog(db) {
+  const row = db
+    .prepare("SELECT * FROM mcp_action_logs ORDER BY rowid DESC LIMIT 1")
+    .get();
+  return {
+    ...row,
+    entities: JSON.parse(row.entities_json),
+    details: JSON.parse(row.details_json),
+  };
 }
 async function fixture(t) {
   const folder = mkdtempSync(path.join(tmpdir(), "pitchary-mcp-offers-"));
@@ -88,7 +99,7 @@ async function fixture(t) {
   return { db, filename, crm, finance, creation, customers, offer };
 }
 
-async function stdio(t, filename) {
+async function stdio(t, filename, db) {
   const child = spawn(
     process.execPath,
     ["src/mcp/server.js", "--database", filename],
@@ -151,8 +162,18 @@ async function stdio(t, filename) {
   return {
     request,
     async call(name, args) {
+      const before = contents(db, "mcp_action_logs").length;
       const message = await request("tools/call", { name, arguments: args });
       assert.equal(message.error, undefined, JSON.stringify(message));
+      const entries = contents(db, "mcp_action_logs");
+      assert.equal(entries.length, before + 1, `${name}: exactly one log`);
+      assert.equal(entries.at(-1).tool_name, name);
+      if (message.result.isError === true)
+        assert.equal(
+          entries.at(-1).status,
+          "error",
+          `${name}: isError results are failures`,
+        );
       return message.result;
     },
     async close() {
@@ -187,7 +208,7 @@ test(
       e_invoice: false,
     });
     const invoice = await creation.finalize(draft.id);
-    const client = await stdio(t, filename);
+    const client = await stdio(t, filename, db);
     const definitions = (await client.request("tools/list")).result.tools;
     for (const name of [
       "pitchary_list_offers",
@@ -213,7 +234,13 @@ test(
         .idempotentHint,
       false,
     );
+    assert.equal(
+      contents(db, "mcp_action_logs").length,
+      0,
+      "Handshake and tools/list are not CRM actions",
+    );
 
+    const beforeReads = snapshot(db);
     const listed = data(
       await client.call("pitchary_list_offers", {
         customer_id: customers[1].id,
@@ -238,6 +265,9 @@ test(
     const original = data(
       await client.call("pitchary_get_offer", { offer_id: chosen.id }),
     ).record;
+    assert.deepEqual(snapshot(db), beforeReads);
+    assert.equal(latestLog(db).operation, "read");
+    assert.equal(latestLog(db).status, "success");
     data(
       await client.call("pitchary_add_offer_note", {
         offer_id: chosen.id,
@@ -306,6 +336,7 @@ test(
       ).record,
       completed,
     );
+    assert.equal(latestLog(db).status, "noop");
     assert.deepEqual(
       plain(crm.relationship(chosen.id).activities),
       afterNote.activities,
@@ -320,10 +351,16 @@ test(
       }),
     ).record;
     const beforePreview = snapshot(db);
+    const beforePreviewLogs = contents(db, "mcp_action_logs").length;
     const preview = data(
       await client.call("pitchary_preview_offer_archive", { limit: 100 }),
     );
     assert.deepEqual(snapshot(db), beforePreview);
+    assert.equal(
+      contents(db, "mcp_action_logs").length,
+      beforePreviewLogs + 1,
+      "Read-only preview changes only the independent action log",
+    );
     const byId = new Map(preview.items.map((row) => [row.id, row]));
     assert.ok(
       byId.get(first.id).exclusions.some((r) => r.code === "open_follow_up"),
@@ -368,6 +405,23 @@ test(
         ],
       }),
     ).results;
+    const archiveLog = latestLog(db);
+    assert.equal(archiveLog.operation, "write");
+    assert.equal(archiveLog.status, "partial");
+    assert.deepEqual(archiveLog.details.counts, {
+      total: 4,
+      changed: 1,
+      skipped: 3,
+      unchanged: 0,
+    });
+    assert.deepEqual(
+      archiveLog.details.results,
+      archived.map(({ offer_id, outcome, reasons = [] }) => ({
+        offer_id,
+        outcome,
+        reasons: reasons.map(({ code }) => code),
+      })),
+    );
     assert.equal(archived[0].outcome, "skipped");
     assert.equal(archived[0].reasons[0].code, "changed_since_preview");
     assert.equal(archived[1].outcome, "skipped");
@@ -389,6 +443,34 @@ test(
         .items[0].id,
       billed.id,
     );
+    const beforeSkipped = snapshot(db);
+    data(
+      await client.call("pitchary_archive_offers", {
+        offers: [entry(unbilled.id)],
+      }),
+    );
+    assert.equal(latestLog(db).status, "error");
+    assert.ok(latestLog(db).error_code);
+    assert.deepEqual(latestLog(db).details.counts, {
+      total: 1,
+      changed: 0,
+      skipped: 1,
+      unchanged: 0,
+    });
+    assert.deepEqual(snapshot(db), beforeSkipped);
+    data(
+      await client.call("pitchary_archive_offers", {
+        offers: [entry(billed.id), entry(unbilled.id)],
+      }),
+    );
+    assert.equal(latestLog(db).status, "partial");
+    assert.deepEqual(latestLog(db).details.counts, {
+      total: 2,
+      changed: 0,
+      skipped: 1,
+      unchanged: 1,
+    });
+    assert.deepEqual(snapshot(db), beforeSkipped);
     const afterArchive = snapshot(db);
     assert.equal(
       data(
@@ -399,6 +481,8 @@ test(
       "already_archived",
     );
     assert.deepEqual(snapshot(db), afterArchive);
+    assert.equal(latestLog(db).status, "noop");
+    assert.equal(latestLog(db).details.results[0].outcome, "already_archived");
     assert.equal(
       data(
         await client.call("pitchary_restore_offers", {
@@ -417,6 +501,8 @@ test(
       "already_active",
     );
     assert.deepEqual(snapshot(db), afterRestore);
+    assert.equal(latestLog(db).status, "noop");
+    assert.equal(latestLog(db).details.results[0].outcome, "already_active");
     assert.deepEqual(
       contents(db, "customer_service_status_history"),
       historical.history,
@@ -434,7 +520,14 @@ test(
       crm.relationship(first.id).planned_follow_ups[0].id,
       openPlan.id,
     );
+    const finalLogs = contents(db, "mcp_action_logs");
     await client.close();
+    const reopened = new DatabaseSync(filename, { readOnly: true });
+    try {
+      assert.deepEqual(contents(reopened, "mcp_action_logs"), finalLogs);
+    } finally {
+      reopened.close();
+    }
   },
 );
 
