@@ -1,5 +1,14 @@
 name: Verify CRM
-on: [push, pull_request]
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 jobs:
   glib-backport:
     name: GLib security backport
@@ -15,7 +24,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 26
+          node-version-file: .node-version
           cache: npm
       - uses: actions/setup-java@v4
         with:
@@ -23,12 +32,26 @@ jobs:
           java-version: "21"
       - run: npm ci
       - run: sudo apt-get update && sudo apt-get install -y poppler-utils tesseract-ocr tesseract-ocr-deu tesseract-ocr-eng
-      - run: npm run format:check
-      - run: npm test
-      - run: npx playwright install --with-deps chromium webkit
+      - run: npm run check:static
+      - run: npm run test:unit
+      - run: npm run test:ui:install
       - run: npm run test:ui
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: browser-evidence
           path: artifacts/
+  native:
+    name: Native tests and compile check
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - run: rustup show active-toolchain
+      - run: npm ci
+      - run: npm run test:rust
+      - run: npm run build:check
