@@ -171,7 +171,9 @@ mod tests {
     fn bundled_backend_uses_its_data_directory_and_stops_with_its_owner() {
         let directory = std::env::temp_dir().join(format!("pitchary-rust-{}", std::process::id()));
         fs::create_dir(&directory).unwrap();
-        let runtime = Path::new(env!("CARGO_MANIFEST_DIR")).join("runtime");
+        let runtime = std::env::var_os("PITCHARY_TEST_RUNTIME")
+            .map(std::path::PathBuf::from)
+            .unwrap_or_else(|| Path::new(env!("CARGO_MANIFEST_DIR")).join("runtime"));
         let (backend, url) = start_backend(&runtime, &directory).unwrap();
         assert_eq!(url.host_str(), Some("127.0.0.1"));
         assert!(url.query().unwrap().starts_with("desktop_token="));

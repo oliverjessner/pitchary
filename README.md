@@ -96,6 +96,34 @@ See which customers account for your invoice revenue and which suppliers account
 - Independent consultants tracking pitches and price negotiations.
 - Solo service business owners reviewing customer revenue and expenses.
 
+## Development
+
+Use Node.js **26.11.1** (`.node-version`) and Rust **1.94.0**
+(`rust-toolchain.toml`), then run `npm ci`. Install the browser test dependencies
+once with `npm run test:ui:install`; missing browsers cause the UI checks to fail.
+
+| Command               | Purpose                                                                                    |
+| --------------------- | ------------------------------------------------------------------------------------------ |
+| `npm run dev`         | Start the desktop app; `desktop:dev` remains available.                                    |
+| `npm run dev:web`     | Start the web server with watch mode; this was previously `dev`. `dev:server` is an alias. |
+| `npm run build`       | Create the existing desktop release package; `desktop:build` remains available.            |
+| `npm run build:check` | Compile and link the native app without packaging, signing or publishing.                  |
+| `npm run check:fast`  | Check versions, JavaScript syntax, formatting and Node unit tests.                         |
+| `npm test`            | Run Node and Rust tests (`test:unit` and `test:rust`).                                     |
+| `npm run test:ui`     | Run the complete Chromium and WebKit browser suite.                                        |
+| `npm run check`       | Run static checks, Node and Rust tests, then browser tests.                                |
+| `npm run screenshots` | Generate the existing screenshots from isolated demo data.                                 |
+
+Desktop development and release packaging require an Apple Silicon Mac, Xcode
+Command Line Tools, and Homebrew PDF/OCR tools (`brew install poppler tesseract
+tesseract-lang`). Native checks need the platform's Tauri build dependencies;
+CI runs them on macOS. They use a temporary Node runtime fixture for the existing
+backend tests and leave the release runtime, icons and source versions alone.
+Browser checks use isolated test databases. `check` and `build:check` do not create
+installers or publish releases; the existing `publish` command is separate.
+
+See [local commands](docs/CLI.md) for the application-specific maintenance tools.
+
 ## Changelog
 
 See the [changelog](docs/changelog.md) for release notes and changes.
