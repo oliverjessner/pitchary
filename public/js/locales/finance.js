@@ -239,7 +239,7 @@ export default {
   "Gespeicherten Schlüssel ersetzen": "Replace saved key",
   "Der Schlüssel bleibt auf deinem Rechner und wird nicht an den Browser zurückgegeben.":
     "The key stays on your computer and is never returned to the browser.",
-  Rechnungsordner: "Invoice folder",
+  Ausgangsrechnung: "Outgoing invoice",
   "Gib den absoluten Pfad zum Ausgaben-Ordner an. Pitchary liest PDFs beim Start und bei Änderungen bis zu zwei Unterordner tief ein.":
     "Enter the absolute path to the expenses folder. Pitchary scans PDFs at startup and when files change, up to two subfolder levels deep.",
   "Ausgaben-Ordner": "Expenses folder",

@@ -250,7 +250,7 @@ for (const selected of ["light", "dark"]) {
         if (route === "dashboard" || route === "finance-settings")
           await screenshot(page, `${selected}-${route}`, testInfo);
       }
-      for (const tab of ["company", "recognition", "creation", "watcher"]) {
+      for (const tab of ["company", "outgoing", "creation"]) {
         await page.locator("#settings-tab-" + tab).click();
         await check(page);
       }

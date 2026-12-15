@@ -839,15 +839,11 @@ test("finance settings preserve company data and mask keys without a migration c
       name: "Allgemein",
       exact: true,
     });
-    const recognitionTab = page.getByRole("tab", {
-      name: "Erkennung",
+    const outgoingTab = page.getByRole("tab", {
+      name: "Ausgangsrechnung",
       exact: true,
     });
-    const watcherTab = page.getByRole("tab", {
-      name: "Ordnerüberwachung",
-      exact: true,
-    });
-    await expect(page.getByRole("tab")).toHaveCount(5);
+    await expect(page.getByRole("tab")).toHaveCount(4);
     await expect(generalTab).toHaveAttribute("aria-selected", "true");
     await expect(page.getByRole("tabpanel")).toHaveCount(1);
     await expect(
@@ -874,15 +870,15 @@ test("finance settings preserve company data and mask keys without a migration c
       await expect(page.getByLabel(label, { exact: true })).toHaveValue("");
     await expect(page.locator(".finance-settings-form")).toBeHidden();
     await companyTab.press("ArrowRight");
-    await expect(recognitionTab).toBeFocused();
-    await expect(recognitionTab).toHaveAttribute("aria-selected", "true");
-    await expect(page.locator("#settings-panel-recognition")).toContainText(
+    await expect(outgoingTab).toBeFocused();
+    await expect(outgoingTab).toHaveAttribute("aria-selected", "true");
+    await expect(page.locator("#settings-panel-outgoing")).toContainText(
       "Wird ausschließlich für die automatische Erkennung von Ausgabenrechnungen verwendet.",
     );
-    await expect(page.locator("#settings-panel-recognition")).toContainText(
+    await expect(page.locator("#settings-panel-outgoing")).toContainText(
       "Nur bei Ausgabenrechnungen wird der ausgelesene Text zur automatischen Erkennung an OpenAI gesendet.",
     );
-    await recognitionTab.press("Home");
+    await outgoingTab.press("Home");
     await expect(generalTab).toBeFocused();
     await expect(generalTab).toHaveAttribute("aria-selected", "true");
     await expect(page.locator(".finance-settings-form")).toBeHidden();
@@ -896,10 +892,10 @@ test("finance settings preserve company data and mask keys without a migration c
     await expect(companyEmail).toBeFocused();
     await companyEmail.fill(initial.company_email || "");
     await companyTab.focus();
-    await companyTab.press("End");
-    await expect(watcherTab).toBeFocused();
-    await expect(watcherTab).toHaveAttribute("aria-selected", "true");
-    await expect(page).toHaveURL(/tab=watcher$/);
+    await companyTab.press("ArrowRight");
+    await expect(outgoingTab).toBeFocused();
+    await expect(outgoingTab).toHaveAttribute("aria-selected", "true");
+    await expect(page).toHaveURL(/tab=outgoing$/);
     await expect(
       page.getByRole("heading", { name: "Ordnerüberwachung", exact: true }),
     ).toBeVisible();
@@ -907,13 +903,12 @@ test("finance settings preserve company data and mask keys without a migration c
       .getByRole("button", { name: "Ordner jetzt einlesen", exact: true })
       .click();
     await expect.poll(() => scans).toBe(1);
-    await expect(watcherTab).toHaveAttribute("aria-selected", "true");
+    await expect(outgoingTab).toHaveAttribute("aria-selected", "true");
     await check(page);
-    await screenshot(page, testInfo, "settings-watcher", 1440);
+    await expect(page.locator("#settings-panel-outgoing form")).toHaveCount(1);
     await expect(page.locator('[name="revenue_folder"]')).toHaveCount(0);
     const payableFolder = page.getByLabel("Ausgaben-Ordner", { exact: true });
     await payableFolder.fill("/pitchary-missing-fixture-folder");
-    await recognitionTab.click();
     await page
       .getByRole("button", { name: "Einstellungen speichern", exact: true })
       .click();
@@ -922,7 +917,7 @@ test("finance settings preserve company data and mask keys without a migration c
         .getByRole("alert")
         .filter({ hasText: "Dieser Ordner ist nicht erreichbar." }),
     ).toBeVisible();
-    await expect(watcherTab).toHaveAttribute("aria-selected", "true");
+    await expect(outgoingTab).toHaveAttribute("aria-selected", "true");
     await expect(payableFolder).toHaveValue("/pitchary-missing-fixture-folder");
     await payableFolder.fill(initial.payable_folder || "");
     await expect(
@@ -941,7 +936,6 @@ test("finance settings preserve company data and mask keys without a migration c
       }),
     ).toHaveCount(0);
     const model = page.getByLabel("Erkennungsmodell", { exact: true });
-    await recognitionTab.click();
     await expect(model).toHaveValue(initial.model);
     await expect(model.locator("option")).toHaveCount(initial.models.length);
     expect(
@@ -954,7 +948,7 @@ test("finance settings preserve company data and mask keys without a migration c
       .getByRole("button", { name: "Einstellungen speichern", exact: true })
       .click();
     await expect(model).toHaveValue("gpt-4.1-mini");
-    await expect(recognitionTab).toHaveAttribute("aria-selected", "true");
+    await expect(outgoingTab).toHaveAttribute("aria-selected", "true");
     expect(
       (await (await request.get("/api/finance/settings")).json())
         .company_address,
@@ -993,7 +987,7 @@ test("finance settings preserve company data and mask keys without a migration c
     expect(companySaveBody.city).toBe("Wien");
     expect(companySaveBody.country_code).toBe("AT");
     const key = "sk-local-fixture-1234";
-    await recognitionTab.click();
+    await outgoingTab.click();
     await expect(page.getByLabel("Firmenname", { exact: true })).toHaveValue(
       "Finance Test " + testInfo.project.name,
     );
@@ -1019,7 +1013,7 @@ test("finance settings preserve company data and mask keys without a migration c
     expect(settings.company_address).toBe("Testgasse 42\n1010 Wien\nAT");
     await expect(model).toHaveValue("gpt-4.1-mini");
     await page.reload();
-    await expect(recognitionTab).toHaveAttribute("aria-selected", "true");
+    await expect(outgoingTab).toHaveAttribute("aria-selected", "true");
     await expect(model).toHaveValue("gpt-4.1-mini");
     expect(settings.openai_api_key_last4).toBe("1234");
     expect(JSON.stringify(settings)).not.toContain(key);
@@ -1035,9 +1029,6 @@ test("finance settings preserve company data and mask keys without a migration c
     ).toBeVisible();
     await check(page);
     await screenshot(page, testInfo, "settings", 320);
-    await watcherTab.click();
-    await check(page);
-    await screenshot(page, testInfo, "settings-watcher", 320);
     await expect(
       page.getByRole("heading", {
         name: "Daten in Pitchary übernehmen",
@@ -1077,8 +1068,9 @@ test("general settings keep language and finance forms separate across tabs and 
     ["", "general"],
     ["?tab=general", "general"],
     ["?tab=company", "company"],
-    ["?tab=recognition", "recognition"],
-    ["?tab=watcher", "watcher"],
+    ["?tab=outgoing", "outgoing"],
+    ["?tab=recognition", "outgoing"],
+    ["?tab=watcher", "outgoing"],
   ]) {
     await page.goto("/#/finance-settings" + query);
     for (let pass = 0; pass < 2; pass++) {
@@ -1133,7 +1125,7 @@ test("general settings keep language and finance forms separate across tabs and 
           control.form !== document.querySelector(".finance-settings-form"),
       ),
   ).toBe(true);
-  for (const id of ["company", "recognition", "watcher"])
+  for (const id of ["company", "creation", "outgoing"])
     await expect(
       page.locator(`#settings-panel-${id} [name="language"]`),
     ).toHaveCount(0);
@@ -1158,7 +1150,7 @@ test("general settings keep language and finance forms separate across tabs and 
   await expect(generalTab).toBeFocused();
   await expect(generalTab).toHaveAttribute("aria-selected", "true");
   await expect(finance).toBeHidden();
-  await expect(page.getByRole("tab")).toHaveCount(5);
+  await expect(page.getByRole("tab")).toHaveCount(4);
   for (const tab of await page.getByRole("tab").all())
     await expect(tab).toBeVisible();
   await check(page);

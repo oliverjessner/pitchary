@@ -2100,6 +2100,30 @@ export async function financeSettings(actions, params = new URLSearchParams()) {
     );
   }
   updateKeyStatus();
+  const watchStatus = el("div", { class: "oj-stack" });
+  function updateWatchStatus() {
+    const { watcher = {}, tools = {} } = row;
+    watchStatus.replaceChildren(
+      facts([
+        [t("Status"), watcher.running ? t("Aktiv") : t("Kein Ordner aktiv")],
+        [
+          t("Letzter Scan"),
+          watcher.last_scan ? datetime(watcher.last_scan) : t("Noch kein Scan"),
+        ],
+        [t("PDF-Text"), tools.text ? t("Verfügbar") : t("Nicht verfügbar")],
+        [t("OCR"), tools.ocr ? t("Verfügbar") : t("Nicht verfügbar")],
+      ]),
+    );
+    if (watcher.error)
+      watchStatus.append(
+        el(
+          "p",
+          { class: "oj-alert oj-alert-warning", role: "status" },
+          watcher.error,
+        ),
+      );
+  }
+  updateWatchStatus();
   const form = el(
     "form",
     {
@@ -2132,34 +2156,11 @@ export async function financeSettings(actions, params = new URLSearchParams()) {
             keyActions.append(keyRemove());
           keyActions.querySelector("button").disabled =
             !row.openai_api_key_present;
-          const watcherValues = new Map([
-            [
-              t("Status"),
-              result.watcher?.running ? t("Aktiv") : t("Kein Ordner aktiv"),
-            ],
-            [
-              t("Letzter Scan"),
-              result.watcher?.last_scan
-                ? datetime(result.watcher.last_scan)
-                : t("Noch kein Scan"),
-            ],
-            [
-              t("Erkennungsmodell"),
-              models.find(({ id }) => id === row.model)?.label || row.model,
-            ],
-          ]);
-          for (const label of watcherStatus.querySelectorAll("dt"))
-            if (watcherValues.has(label.textContent))
-              label.nextElementSibling.textContent = watcherValues.get(
-                label.textContent,
-              );
+          updateWatchStatus();
           notice(t("Finanz-Einstellungen gespeichert."));
         } catch (err) {
           error.textContent = err.message;
           error.hidden = false;
-          revealSettingsField(
-            form.elements.namedItem(Object.keys(err.fields || {})[0] || ""),
-          );
           error.focus();
         } finally {
           save.disabled = false;
@@ -2168,7 +2169,7 @@ export async function financeSettings(actions, params = new URLSearchParams()) {
       },
     },
     panel(
-      t("Rechnungsordner"),
+      t("Ordnerüberwachung"),
       el(
         "p",
         { class: "oj-small oj-muted" },
@@ -2185,6 +2186,10 @@ export async function financeSettings(actions, params = new URLSearchParams()) {
           wide: true,
         }),
       ),
+      watchStatus,
+      button(t("Ordner jetzt einlesen"), () => actions.financeScan(), {
+        iconName: "folder-open",
+      }),
     ),
     panel(
       t("Automatische Erkennung"),
@@ -2241,36 +2246,6 @@ export async function financeSettings(actions, params = new URLSearchParams()) {
         !row.openai_api_key_present &&
         !keyField.querySelector("input").value.trim();
   });
-  const tools = row.tools || {},
-    watcher = row.watcher || {};
-  const watcherStatus = panel(
-    t("Ordnerüberwachung"),
-    facts([
-      [t("Status"), watcher.running ? t("Aktiv") : t("Kein Ordner aktiv")],
-      [
-        t("Letzter Scan"),
-        watcher.last_scan ? datetime(watcher.last_scan) : t("Noch kein Scan"),
-      ],
-      [t("PDF-Text"), tools.text ? t("Verfügbar") : t("Nicht verfügbar")],
-      [t("OCR"), tools.ocr ? t("Verfügbar") : t("Nicht verfügbar")],
-      [
-        t("Erkennungsmodell"),
-        models.find(({ id }) => id === row.model)?.label || "GPT-4o Mini",
-      ],
-    ]),
-    watcher.error
-      ? el(
-          "p",
-          { class: "oj-alert oj-alert-warning", role: "status" },
-          watcher.error,
-        )
-      : null,
-    button(t("Ordner jetzt einlesen"), () => actions.financeScan(), {
-      iconName: "folder-open",
-    }),
-  );
-  const [folderFields, recognitionFields] =
-    form.querySelectorAll(":scope > .oj-panel");
   const sections = [
     {
       id: "general",
@@ -2282,21 +2257,19 @@ export async function financeSettings(actions, params = new URLSearchParams()) {
       label: t("Firma"),
       content: [creationSettings.companyNode],
     },
-    { id: "recognition", label: t("Erkennung"), content: [recognitionFields] },
+    { id: "outgoing", label: t("Ausgangsrechnung"), content: [form] },
     {
       id: "creation",
       label: t("Rechnungserstellung"),
       content: [creationSettings.node],
     },
-    {
-      id: "watcher",
-      label: t("Ordnerüberwachung"),
-      content: [folderFields, watcherStatus],
-    },
   ];
-  const active = sections.some((section) => section.id === params.get("tab"))
-    ? params.get("tab")
-    : "general";
+  const requested = params.get("tab");
+  const active = ["recognition", "watcher"].includes(requested)
+    ? "outgoing"
+    : sections.some(({ id }) => id === requested)
+      ? requested
+      : "general";
   const tabs = el(
     "div",
     { class: "oj-tabs finance-settings-tabs", "data-oj-tabs": true },
@@ -2335,16 +2308,11 @@ export async function financeSettings(actions, params = new URLSearchParams()) {
       },
       section.content,
     );
-    if (["general", "company", "creation"].includes(section.id))
-      tabs.append(content);
-    else form.insertBefore(content, error);
+    tabs.append(content);
   }
-  form.hidden = ["general", "company", "creation"].includes(active);
-  tabs.append(form);
   tabs.addEventListener("oj:change", (event) => {
     const id = event.detail?.tab?.dataset.settingsTab;
     if (!sections.some((section) => section.id === id)) return;
-    form.hidden = ["general", "company", "creation"].includes(id);
     const next = new URLSearchParams(params);
     if (id === "general") next.delete("tab");
     else next.set("tab", id);
@@ -2354,17 +2322,6 @@ export async function financeSettings(actions, params = new URLSearchParams()) {
       "#/finance-settings" + (next.size ? "?" + next : ""),
     );
   });
-  function revealSettingsField(control) {
-    const section = control?.closest('[role="tabpanel"]');
-    if (!section) return;
-    const id = section.getAttribute("aria-labelledby");
-    tabs.querySelector("#" + id)?.click();
-  }
-  form.addEventListener(
-    "invalid",
-    (event) => revealSettingsField(event.target),
-    true,
-  );
   const result = [
     heading(
       t("Einstellungen"),

@@ -254,7 +254,7 @@ test("company invoice details have one form and preserve edits in other settings
         ...hiddenIssuerValues,
       },
     });
-    await page.goto("/#/finance-settings?tab=recognition");
+    await page.goto("/#/finance-settings?tab=outgoing");
     await page
       .getByLabel("Erkennungsmodell", { exact: true })
       .selectOption("gpt-4.1-mini");
@@ -336,7 +336,9 @@ test("company invoice details have one form and preserve edits in other settings
     await expect(
       page.getByText("Finanz-Einstellungen gespeichert.", { exact: true }),
     ).toBeVisible();
-    await page.getByRole("tab", { name: "Erkennung", exact: true }).click();
+    await page
+      .getByRole("tab", { name: "Ausgangsrechnung", exact: true })
+      .click();
     await expect(
       page.getByLabel("Erkennungsmodell", { exact: true }),
     ).toHaveValue("gpt-4.1-mini");

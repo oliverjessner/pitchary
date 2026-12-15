@@ -31,7 +31,7 @@ test("OJ selects use full control height in all filters, settings and contact di
     "activities",
     "invoices",
     "finance-customers",
-    "finance-settings?tab=recognition",
+    "finance-settings?tab=outgoing",
   ];
   for (const width of [1280, 320]) {
     await page.setViewportSize({ width, height: 1000 });

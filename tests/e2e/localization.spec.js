@@ -152,7 +152,7 @@ test("language selection persists and translates every screen and form without c
             control.form !== document.querySelector(".finance-settings-form"),
         ),
     ).toBe(true);
-    for (const id of ["company", "recognition", "watcher"])
+    for (const id of ["company", "creation", "outgoing"])
       await expect(
         page.locator(`#settings-panel-${id} [name="language"]`),
       ).toHaveCount(0);
