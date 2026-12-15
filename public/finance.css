@@ -930,6 +930,10 @@
   flex: 1 1 20rem;
   min-inline-size: 0;
 }
+.invoice-pdf-path {
+  overflow-wrap: anywhere;
+  font-size: 14px;
+}
 .invoice-issuer-logo .customer-logo,
 .invoice-issuer-logo .customer-logo-large,
 .invoice-issuer-logo .customer-logo img {

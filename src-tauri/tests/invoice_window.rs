@@ -72,7 +72,7 @@ fn main() {
         .setup(move |app| {
             // The test clicks through JavaScript instead of a physical mouse.
             // Enable that only in this test's WebView; production keeps its default.
-            let builder = app_window::window_builder(app.handle(), "main", url, None);
+            let builder = app_window::main_window_builder(app.handle(), url)?;
             let main = builder.with_webview_configuration(unsafe {
                 use objc2::{class, msg_send, rc::Retained, runtime::AnyObject};
                 let configuration: Retained<_> = msg_send![class!(WKWebViewConfiguration), new];
@@ -86,6 +86,11 @@ fn main() {
             thread::spawn(move || {
                 let result = (|| -> Result<(), String> {
                     wait_for(&main, "document.querySelector('#main[aria-busy=false] h1') !== null")?;
+                    wait_for(&main, "typeof window.pitcharyDesktop?.pickPdfFolder === 'function' && typeof window.__TAURI_INTERNALS__?.invoke === 'function'")?;
+                    if main.resolve_command_scope::<serde_json::Value>("dialog", "open")
+                        .map_err(|error| error.to_string())?.is_none() {
+                        return Err("The main window cannot open the folder picker".into());
+                    }
                     for category in ["revenue", "payable"] {
                         main.eval(format!("location.hash = '#/invoices?category={category}'"))
                             .map_err(|error| error.to_string())?;
@@ -126,6 +131,10 @@ fn main() {
                         .find(|(label, _)| label.starts_with("document-"))
                         .ok_or("Preview window was not registered")?.1;
                     wait_for(&preview, "document.contentType === 'application/pdf' || !!document.querySelector('embed[type=\"application/pdf\"]')")?;
+                    if preview.resolve_command_scope::<serde_json::Value>("dialog", "open")
+                        .map_err(|error| error.to_string())?.is_some() {
+                        return Err("Document windows must not access the folder picker".into());
+                    }
                     if preview.url().map_err(|error| error.to_string())?.path()
                         != format!("/api/finance/creation/drafts/{draft_id}/preview") {
                         return Err("The draft preview opened an unexpected URL".into());
