@@ -6,6 +6,7 @@
 - Edit, duplicate and reorder invoice lines in a compact table with live totals.
 - Review and edit the recipient without leaving the invoice and see which required details are missing.
 - Keep invoice totals and actions in a sidebar beside a simpler, responsive editor.
+- Wait for the invoice total before clicking Preview in the browser test.
 
 # 1.4.0
 

@@ -759,7 +759,8 @@ test("create a collective invoice from offers, preview, issue PDF/XML and record
   await page
     .getByLabel("E-Rechnung zusätzlich erstellen", { exact: true })
     .check();
-  await expect(page.locator(".invoice-totals")).toContainText("238,00");
+  const total = page.locator(".invoice-totals strong");
+  await expect(total).toContainText("238,00");
   await page
     .getByRole("button", { name: "Entwurf speichern", exact: true })
     .click();
@@ -782,6 +783,8 @@ test("create a collective invoice from offers, preview, issue PDF/XML and record
   ).toBeVisible();
   await page.getByRole("link", { name: prefix, exact: true }).click();
   await expect(page.locator(".invoice-line")).toHaveCount(2);
+  // Reopening the draft recalculates the total and moves the preview button.
+  await expect(total).toContainText("238,00");
   const previewPath = `/api/finance/creation/drafts/${draftId}/preview`;
   const opening = page
     .context()
