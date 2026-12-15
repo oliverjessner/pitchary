@@ -87,9 +87,8 @@ export default {
   Fälligkeitsdatum: "Due date",
   "Entwurf speichern": "Save draft",
   "Vorschau ansehen": "View preview",
-  "PDF-Vorschau öffnen": "Open PDF preview",
-  "Die Vorschau ist als Entwurf gekennzeichnet.":
-    "The preview is marked as a draft.",
+  "Bitte Pop-ups für die PDF-Vorschau erlauben.":
+    "Allow pop-ups to view the PDF preview.",
   "Rechnung verbindlich erstellen": "Issue invoice",
   "Rechnung verbindlich erstellen?": "Issue this invoice?",
   "Beim Erstellen wird die endgültige Rechnungsnummer vergeben. Rechnungsinhalt, PDF und gegebenenfalls XML bleiben danach unveränderlich.":

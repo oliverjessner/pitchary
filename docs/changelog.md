@@ -1,6 +1,7 @@
 # 2.0.0
 
 - Save copies of issued invoice PDFs in a folder of your choice.
+- Open the draft PDF directly with one click on Preview.
 
 # 1.4.0
 

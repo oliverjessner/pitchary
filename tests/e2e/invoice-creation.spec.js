@@ -703,12 +703,22 @@ test("create a collective invoice from offers, preview, issue PDF/XML and record
   ).toBeVisible();
   await page.getByRole("link", { name: prefix, exact: true }).click();
   await expect(page.locator(".invoice-line")).toHaveCount(2);
+  const previewPath = `/api/finance/creation/drafts/${draftId}/preview`;
+  const opening = page
+    .context()
+    .waitForEvent(
+      "request",
+      (r) => r.url().endsWith(previewPath) && r.isNavigationRequest(),
+    );
+  const popup = page.waitForEvent("popup");
   await page
     .getByRole("button", { name: "Vorschau ansehen", exact: true })
     .click();
+  await opening;
+  await (await popup).close();
   await expect(
-    page.getByRole("link", { name: "PDF-Vorschau öffnen", exact: true }),
-  ).toBeVisible();
+    page.getByRole("link", { name: "PDF-Vorschau öffnen" }),
+  ).toHaveCount(0);
   const preview = await request.get(
     `/api/finance/creation/drafts/${draftId}/preview`,
   );

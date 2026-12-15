@@ -427,10 +427,6 @@ export async function invoiceEditor(id, params = new URLSearchParams()) {
   });
   const lineContainer = el("div", { class: "invoice-lines oj-stack" });
   const lineAmounts = new Map();
-  const preview = el("div", {
-    class: "invoice-preview-actions oj-cluster",
-    hidden: true,
-  });
   let customerSelect,
     contactSelect,
     offerSelect,
@@ -503,7 +499,6 @@ export async function invoiceEditor(id, params = new URLSearchParams()) {
   }
   function changed(recalculate = false) {
     dirty = true;
-    preview.hidden = true;
     status.textContent = t("Ungespeicherte Änderungen");
     if (recalculate) scheduleCalculation();
   }
@@ -883,22 +878,17 @@ export async function invoiceEditor(id, params = new URLSearchParams()) {
   const previewButton = button(
     t("Vorschau ansehen"),
     async () => {
+      if (saving) return;
+      // WebKit requires a same-origin URL and a synchronous user gesture.
+      const viewer = window.open("/invoice-preview.html", "_blank");
       try {
+        if (!viewer)
+          throw new Error(t("Bitte Pop-ups für die PDF-Vorschau erlauben."));
         await persist();
-        preview.replaceChildren(
-          actionLink(
-            t("PDF-Vorschau öffnen"),
-            `/api${base}/drafts/${saved.id}/preview`,
-          ),
-          el(
-            "span",
-            { class: "oj-helper" },
-            t("Die Vorschau ist als Entwurf gekennzeichnet."),
-          ),
-        );
-        preview.hidden = false;
-        preview.querySelector("a").focus();
+        if (!viewer.closed)
+          viewer.location.replace(`/api${base}/drafts/${saved.id}/preview`);
       } catch (err) {
+        viewer?.close();
         error.show(err, form);
       }
     },
@@ -1174,7 +1164,6 @@ export async function invoiceEditor(id, params = new URLSearchParams()) {
     ),
     error.node,
     status,
-    preview,
     el(
       "div",
       { class: "invoice-editor-actions oj-cluster" },

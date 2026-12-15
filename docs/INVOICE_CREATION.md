@@ -10,7 +10,7 @@ Selecting a customer fixes its recipient data in the invoice editor. Recipient n
 
 The structured address is used consistently for display and export when a street is available. The preserved free-form address remains a fallback and can still be maintained on the customer record.
 
-Drafts live outside `finance_invoices`. They consume no number, do not affect financial summaries and do not promote leads to customers. Save, reopen, preview or delete them in the revenue invoice list. Previews show a draft mark on each page; their number is a nonbinding preview.
+Drafts live outside `finance_invoices`. They consume no number, do not affect financial summaries and do not promote leads to customers. Save, reopen, preview or delete them in the revenue invoice list. Preview saves the current draft and opens its PDF in a new window. Previews show a draft mark on each page; their number is a nonbinding preview.
 
 ## Finalization and persistence
 

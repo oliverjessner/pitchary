@@ -62,6 +62,7 @@ fn main() {
         .unwrap();
     let ready: serde_json::Value = serde_json::from_str(&line).unwrap();
     let url = ready["url"].as_str().unwrap().parse().unwrap();
+    let draft_id = ready["draftId"].as_str().unwrap().to_string();
     let outcome = Arc::new(Mutex::new(Err("Native test did not finish".to_string())));
     let final_outcome = outcome.clone();
 
@@ -115,6 +116,22 @@ fn main() {
                             wait_until(|| handle.webview_windows().len() == previous)?;
                         }
                     }
+                    main.eval(format!("location.hash = '#/invoice-editor/{draft_id}'"))
+                        .map_err(|error| error.to_string())?;
+                    wait_for(&main, "!!document.querySelector('.invoice-editor')")?;
+                    main.eval("Array.from(document.querySelectorAll('.invoice-editor button')).find(b => b.textContent.trim() === 'Vorschau ansehen').click()")
+                        .map_err(|error| error.to_string())?;
+                    wait_until(|| handle.webview_windows().len() > 1)?;
+                    let preview = handle.webview_windows().into_iter()
+                        .find(|(label, _)| label.starts_with("document-"))
+                        .ok_or("Preview window was not registered")?.1;
+                    wait_for(&preview, "document.contentType === 'application/pdf' || !!document.querySelector('embed[type=\"application/pdf\"]')")?;
+                    if preview.url().map_err(|error| error.to_string())?.path()
+                        != format!("/api/finance/creation/drafts/{draft_id}/preview") {
+                        return Err("The draft preview opened an unexpected URL".into());
+                    }
+                    preview.close().map_err(|error| error.to_string())?;
+                    println!("Native PDF preview rendered with one click");
                     Ok(())
                 })();
                 if let Err(error) = &result {
