@@ -1,17 +1,69 @@
 import english from "./locales/en.js";
 import errors from "./locales/errors.js";
+import messages from "./locales/messages.js";
+import pdf from "./locales/pdf.js";
 
-export const languages = ["de", "en"];
-export const localeFor = (language) => (language === "en" ? "en-GB" : "de-AT");
-export function translate(source, language, parameters = {}) {
-  const template =
-    language === "en" && Object.hasOwn(english, source)
-      ? english[source]
-      : source;
-  return template.replace(/\{([a-zA-Z][\w]*)\}/g, (token, key) =>
-    Object.hasOwn(parameters, key) ? String(parameters[key]) : token,
-  );
+const { createInstance } = await import(
+  typeof window === "undefined" ? "i18next" : "/vendor/i18next.js"
+);
+
+const locales = { de: "de-AT", en: "en-GB" };
+export const languages = Object.freeze(Object.keys(locales));
+const languageFor = (language) =>
+  languages.includes(language) ? language : "de";
+export const localeFor = (language) => locales[languageFor(language)];
+const numbers = Object.fromEntries(
+  languages.map((language) => [
+    language,
+    new Intl.NumberFormat(localeFor(language)),
+  ]),
+);
+
+// Older messages use the German text as their key, including punctuation.
+const german = Object.fromEntries(
+  Object.keys(english).map((key) => [key, key]),
+);
+const i18n = createInstance();
+await i18n.init({
+  lng: "de",
+  fallbackLng: "de",
+  supportedLngs: languages,
+  ns: ["translation", "pdf"],
+  defaultNS: "translation",
+  resources: {
+    de: { translation: { ...german, ...messages.de }, pdf: pdf.de },
+    en: { translation: { ...english, ...messages.en }, pdf: pdf.en },
+  },
+  keySeparator: false,
+  nsSeparator: false,
+  interpolation: {
+    prefix: "{",
+    suffix: "}",
+    // Consumers write text nodes, PDF text or JSON, never HTML.
+    escapeValue: false,
+    skipOnVariables: true,
+  },
+  missingInterpolationHandler: (_, match) => match[0],
+});
+
+// The server handles different languages concurrently. Keep language and
+// interpolation values local to each call, separate from i18next options.
+export function translate(key, language, parameters = {}) {
+  const lng = languageFor(language);
+  const count = parameters.count;
+  const numeric = typeof count === "number";
+  return i18n.t(key, {
+    lng,
+    nest: false,
+    ...(numeric ? { count } : {}),
+    replace: numeric
+      ? { ...parameters, count: numbers[lng].format(count) }
+      : parameters,
+  });
 }
+
+export const invoiceTranslator = (language) =>
+  i18n.getFixedT(languageFor(language), "pdf");
 
 const patterns = Object.keys(errors)
   .filter((source) => /\{[a-zA-Z][\w]*\}/.test(source))
@@ -33,7 +85,7 @@ const patterns = Object.keys(errors)
 // For controlled server messages whose placeholders have already been filled.
 export function translateMessage(message, language) {
   if (typeof message !== "string" || language !== "en") return message;
-  if (Object.hasOwn(errors, message)) return errors[message];
+  if (Object.hasOwn(errors, message)) return translate(message, language);
   for (const { source, keys, pattern } of patterns) {
     const match = pattern.exec(message);
     if (match)

@@ -31,10 +31,6 @@ export default {
   Farbe: "Colour",
   "Tags zuweisen": "Assign tags",
   "Tag löschen?": "Delete tag?",
-  "„{name}“ wird gelöscht und von {services} Dienstleistung und {customers} Unternehmen entfernt.":
-    "“{name}” will be deleted. Affected service assignments: {services}; company assignments: {customers}.",
-  "„{name}“ wird gelöscht und von {services} Dienstleistungen und {customers} Unternehmen entfernt.":
-    "“{name}” will be deleted. Affected service assignments: {services}; company assignments: {customers}.",
   Löschen: "Delete",
   "Tag gelöscht.": "Tag deleted.",
   "Bitte zuerst mindestens einen Kunden und eine Dienstleistung anlegen.":
@@ -99,12 +95,8 @@ export default {
   "Pitch-Kanal": "Pitch channel",
   "{selected} von {total} ausgewählt": "{selected} of {total} selected",
   "Kunden auswählen": "Select customers",
-  "1 eigenständiges Angebot": "1 separate offer",
-  "{count} eigenständige Angebote": "{count} separate offers",
   "Maximal 100 Kunden pro Durchgang.": "A maximum of 100 customers per batch.",
   "Angebotspreis eintragen.": "Enter an offer price.",
   "{amount} pro Kunde · {billing}": "{amount} per customer · {billing}",
   "{amount} · {billing}": "{amount} · {billing}",
-  "{count} Angebot anlegen": "Create {count} offer",
-  "{count} Angebote anlegen": "Create {count} offers",
 };

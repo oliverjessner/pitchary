@@ -443,12 +443,9 @@ export async function entityList(type, actions) {
           .toLocaleLowerCase(getLocale())
           .includes(term),
     );
-    count.textContent = t(
-      isCustomer ? "{count} Kunden" : "{count} Dienstleistungen",
-      {
-        count: filtered.length,
-      },
-    );
+    count.textContent = isCustomer
+      ? t("customer.count", { count: filtered.length })
+      : t("service.count", { count: filtered.length });
     const renderRow = (r) => [
       isCustomer ? customerIdentity(r) : link(r.name, "#/" + type + "/" + r.id),
       ...(isCustomer
@@ -841,12 +838,7 @@ export async function employeeList() {
           .toLocaleLowerCase(getLocale())
           .includes(term),
     );
-    count.textContent = t(
-      filtered.length === 1 ? "{count} Person" : "{count} Personen",
-      {
-        count: filtered.length,
-      },
-    );
+    count.textContent = t("person.count", { count: filtered.length });
     const directory = filtered.length
       ? sortableTable(
           t("Personen"),
@@ -1422,12 +1414,8 @@ export async function pipeline(actions, params) {
           .includes(term),
     );
     count.textContent = t("{offers} · {phases}", {
-      offers: t(matches.length === 1 ? "{count} Angebot" : "{count} Angebote", {
-        count: matches.length,
-      }),
-      phases: t(phases.length === 1 ? "{count} Phase" : "{count} Phasen", {
-        count: phases.length,
-      }),
+      offers: t("offer.count", { count: matches.length }),
+      phases: t("pipeline.stages", { count: phases.length }),
     });
     board.replaceChildren(
       ...phases.map(([s, label]) => {

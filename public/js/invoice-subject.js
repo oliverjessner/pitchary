@@ -8,7 +8,7 @@ export function defaultInvoiceSubject(invoiceDate, language = "de") {
     month: "long",
     timeZone: "Europe/Vienna",
   }).format(date);
-  return translate("{month} Rechnung {year}", language, {
+  return translate("invoice.subject", language, {
     month,
     year: invoiceDate.slice(0, 4),
   });

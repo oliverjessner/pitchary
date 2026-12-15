@@ -1,89 +1,11 @@
 import PDFDocument from "pdfkit";
 import { invalid } from "./validation.js";
-
-const copy = {
-  de: {
-    invoice: "Rechnung",
-    draft: "ENTWURF",
-    subject: "Betreff",
-    number: "Rechnungsnummer",
-    customer: "Kundennummer",
-    recipient_vat: "UID/USt-IdNr. Kunde",
-    reference: "Käuferreferenz",
-    date: "Rechnungsdatum",
-    service: "Leistung",
-    due: "Fällig am",
-    position: "Pos.",
-    description: "Beschreibung",
-    quantity: "Menge",
-    unit: "Einheit",
-    units: {
-      C62: "Stück",
-      HUR: "Stunde",
-      DAY: "Tag",
-      MON: "Monat",
-      ANN: "Jahr",
-      KGM: "kg",
-      MTR: "Meter",
-      LTR: "Liter",
-      LS: "Psch.",
-    },
-    tax: "USt.",
-    price: "Einzelpreis",
-    total: "Gesamt",
-    net: "Nettosumme",
-    payment: "Zahlungsbedingungen",
-    remarks: "Hinweise",
-    contact: "Kontakt",
-    bank_details: "Bankverbindung",
-    page: "Seite",
-    of: "von",
-    continued: "Fortsetzung",
-  },
-  en: {
-    invoice: "Invoice",
-    draft: "DRAFT",
-    subject: "Subject",
-    number: "Invoice number",
-    customer: "Customer number",
-    recipient_vat: "Customer VAT ID",
-    reference: "Buyer reference",
-    date: "Invoice date",
-    service: "Service",
-    due: "Due date",
-    position: "No.",
-    description: "Description",
-    quantity: "Qty",
-    unit: "Unit",
-    units: {
-      C62: "Item",
-      HUR: "Hour",
-      DAY: "Day",
-      MON: "Month",
-      ANN: "Year",
-      KGM: "kg",
-      MTR: "Metre",
-      LTR: "Litre",
-      LS: "Flat rate",
-    },
-    tax: "VAT",
-    price: "Unit price",
-    total: "Total",
-    net: "Net total",
-    payment: "Payment terms",
-    remarks: "Notes",
-    contact: "Contact",
-    bank_details: "Bank details",
-    page: "Page",
-    of: "of",
-    continued: "Continued",
-  },
-};
+import { invoiceTranslator, localeFor } from "../../public/js/translate.js";
 
 export async function renderInvoicePDF(snapshot, { draft = false } = {}) {
-  const s = snapshot,
-    labels = copy[s.language] || copy.de;
-  const locale = s.language === "en" ? "en-GB" : "de-AT";
+  const s = snapshot;
+  const t = invoiceTranslator(s.language);
+  const locale = localeFor(s.language);
   const format = new Intl.NumberFormat(locale, {
     style: "currency",
     currency: s.currency,
@@ -126,7 +48,7 @@ export async function renderInvoicePDF(snapshot, { draft = false } = {}) {
     margin: 0,
     bufferPages: true,
     info: {
-      Title: `${labels.invoice} ${s.invoice_number || labels.draft}`,
+      Title: `${t("invoice")} ${s.invoice_number || t("draft")}`,
       Author: s.seller.name,
       Subject: s.subject || "",
     },
@@ -188,13 +110,13 @@ export async function renderInvoicePDF(snapshot, { draft = false } = {}) {
   function newPage() {
     doc.addPage();
     y = 42;
-    text(labels.invoice, left, y, { bold: true, size: 11, width: 330 });
-    text(`${labels.invoice} ${s.invoice_number || labels.draft}`, 375, y, {
+    text(t("invoice"), left, y, { bold: true, size: 11, width: 330 });
+    text(`${t("invoice")} ${s.invoice_number || t("draft")}`, 375, y, {
       width: right - 375,
       align: "right",
     });
     if (draft)
-      text(labels.draft, left, 62, { bold: true, color: "#777777", size: 9 });
+      text(t("draft"), left, 62, { bold: true, color: "#777777", size: 9 });
     rule(82);
     y = 98;
   }
@@ -233,11 +155,11 @@ export async function renderInvoicePDF(snapshot, { draft = false } = {}) {
       ],
     },
     {
-      heading: labels.contact,
+      heading: t("contact"),
       entries: [s.seller.email, s.seller.phone, s.seller.website],
     },
     {
-      heading: labels.bank_details,
+      heading: t("bank_details"),
       entries: [s.bank.name, s.bank.account_holder, s.bank.iban, s.bank.bic],
     },
   ].map(({ heading, entries }) => ({
@@ -269,14 +191,14 @@ export async function renderInvoicePDF(snapshot, { draft = false } = {}) {
     });
     y = 110;
   } else paragraph(s.seller.name, { bold: true, size: 17, width: 295 });
-  text(labels.invoice, 350, 42, {
+  text(t("invoice"), 350, 42, {
     bold: true,
     size: 25,
     width: right - 350,
     align: "right",
   });
   if (draft)
-    text(labels.draft, 350, 76, {
+    text(t("draft"), 350, 76, {
       bold: true,
       color: "#777777",
       size: 13,
@@ -314,13 +236,13 @@ export async function renderInvoicePDF(snapshot, { draft = false } = {}) {
         .filter(Boolean)
         .join(" - ");
   const metadata = [
-    [labels.number, s.invoice_number || labels.draft],
-    [labels.date, date(s.invoice_date)],
-    [labels.customer, s.recipient.customer_number],
-    [labels.recipient_vat, s.recipient.vat_id],
-    [labels.reference, s.buyer_reference || s.recipient.buyer_reference],
-    [labels.service, service],
-    [labels.due, date(s.due_date)],
+    [t("number"), s.invoice_number || t("draft")],
+    [t("date"), date(s.invoice_date)],
+    [t("customer"), s.recipient.customer_number],
+    [t("recipient_vat"), s.recipient.vat_id],
+    [t("reference"), s.buyer_reference || s.recipient.buyer_reference],
+    [t("service"), service],
+    [t("due"), date(s.due_date)],
   ].filter(([, value]) => value);
   for (let i = 0; i < metadata.length; i += 2) {
     if (y + 29 > bottom) newPage();
@@ -345,13 +267,13 @@ export async function renderInvoicePDF(snapshot, { draft = false } = {}) {
     if (y + 38 > bottom) newPage();
     doc.rect(left, y, width, 25).fill("#eeeeee");
     [
-      labels.position,
-      labels.description,
-      labels.quantity,
-      labels.unit,
-      labels.tax,
-      labels.price,
-      labels.total,
+      t("position"),
+      t("description"),
+      t("quantity"),
+      t("unit"),
+      t("tax"),
+      t("price"),
+      t("total"),
     ].forEach((label, i) =>
       text(label, xs[i] + 4, y + 8, {
         bold: true,
@@ -368,9 +290,7 @@ export async function renderInvoicePDF(snapshot, { draft = false } = {}) {
       index + 1,
       null,
       decimalText(item.quantity),
-      Object.hasOwn(labels.units, item.unit)
-        ? labels.units[item.unit]
-        : item.unit,
+      t("units." + item.unit, { defaultValue: item.unit }),
       `${item.tax_rate}%`,
       priceText(item.unit_price),
       amount(item.net_amount_minor),
@@ -464,20 +384,20 @@ export async function renderInvoicePDF(snapshot, { draft = false } = {}) {
     });
     y += bold ? 25 : 19;
   }
-  totalRow(labels.net, s.totals.net_amount_minor);
+  totalRow(t("net"), s.totals.net_amount_minor);
   for (const row of s.totals.tax_breakdown)
     totalRow(
-      `${labels.tax} ${row.tax_rate}% (${row.tax_category})`,
+      `${t("tax")} ${row.tax_rate}% (${row.tax_category})`,
       row.tax_amount_minor,
     );
   doc
     .moveTo(totalX, y - 5)
     .lineTo(right, y - 5)
     .stroke("#aaaaaa");
-  totalRow(labels.total, s.totals.total_amount_minor, true);
+  totalRow(t("total"), s.totals.total_amount_minor, true);
   y += 13;
   if (s.payment_text) {
-    paragraph(labels.payment, { bold: true });
+    paragraph(t("payment"), { bold: true });
     paragraph(s.payment_text);
   }
   const reasons = [
@@ -486,7 +406,7 @@ export async function renderInvoicePDF(snapshot, { draft = false } = {}) {
     ),
   ];
   if (reasons.length || s.note) {
-    paragraph(labels.remarks, { bold: true });
+    paragraph(t("remarks"), { bold: true });
     for (const reason of reasons) paragraph(reason);
     if (s.note) paragraph(s.note);
   }
@@ -515,7 +435,7 @@ export async function renderInvoicePDF(snapshot, { draft = false } = {}) {
         top += 9;
       }
     });
-    text(`${labels.page} ${index + 1} ${labels.of} ${pages.count}`, left, 818, {
+    text(t("page", { page: index + 1, total: pages.count }), left, 818, {
       size: 7,
       color: "#777777",
       width,

@@ -1,6 +1,6 @@
 import { createMultiselect } from "../vendor/oj-designsystem/index.js";
 import { el, icon } from "./dom.js";
-import { t, getLocale } from "./i18n.js";
+import { t } from "./i18n.js";
 let pickerNumber = 0;
 export function tagBadge(tag) {
   const badge = el(
@@ -87,7 +87,7 @@ export function tagFilter(
         : options.length === 1
           ? options[0].label
           : t("{count} Tags ausgewählt", {
-              count: new Intl.NumberFormat(getLocale()).format(options.length),
+              count: options.length,
             }),
   });
   const change = (event) => onChange(event.detail.value);

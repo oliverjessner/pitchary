@@ -97,8 +97,7 @@ function dateLabel(value) {
     ? new Intl.DateTimeFormat(getLocale(), { dateStyle: "medium" }).format(date)
     : value;
 }
-const dayCount = (count) =>
-  count === 1 ? t("{count} Tag", { count }) : t("{count} Tage", { count });
+const dayCount = (count) => t("duration.days", { count });
 const daysSince = (date) =>
   !date
     ? "–"
@@ -1001,12 +1000,8 @@ export async function invoiceList(actions, params = new URLSearchParams()) {
   function renderRows(items) {
     count.textContent =
       category === "payable"
-        ? items.length === 1
-          ? t("{count} Ausgabe", { count: items.length })
-          : t("{count} Ausgaben", { count: items.length })
-        : items.length === 1
-          ? t("{count} Einnahme", { count: items.length })
-          : t("{count} Einnahmen", { count: items.length });
+        ? t("invoice.expenses", { count: items.length })
+        : t("invoice.revenue", { count: items.length });
     content.replaceChildren(
       invoiceTable(items, actions, {
         sorting: query,
@@ -1988,9 +1983,7 @@ export function customerFinanceSections(row, actions) {
         figure(
           t("Kundenbeziehung"),
           row.invoice_count
-            ? row.active_months === 1
-              ? t("{count} Monat", { count: row.active_months })
-              : t("{count} Monate", { count: row.active_months })
+            ? t("duration.months", { count: row.active_months })
             : "–",
         ),
       ),

@@ -297,9 +297,7 @@ export function createOfferForm({
           ? batch
             ? t("Kunden auswählen")
             : t("Kunde auswählen")
-          : selected === 1
-            ? t("1 eigenständiges Angebot")
-            : t("{count} eigenständige Angebote", { count: selected }),
+          : t("offer.separate", { count: selected }),
       );
       setText(
         summaryDetail,
@@ -327,9 +325,7 @@ export function createOfferForm({
         save,
         batch
           ? selected
-            ? selected === 1
-              ? t("{count} Angebot anlegen", { count: selected })
-              : t("{count} Angebote anlegen", { count: selected })
+            ? t("offer.create", { count: selected })
             : t("Angebote anlegen")
           : t("Angebot anlegen"),
       );

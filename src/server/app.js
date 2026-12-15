@@ -1,6 +1,7 @@
 import Fastify from "fastify";
 import fastifyStatic from "@fastify/static";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { openDatabase, projectRoot } from "../database/database.js";
 import { createCRM } from "../business/crm.js";
 import { AppError } from "../business/validation.js";
@@ -20,6 +21,10 @@ import { registerInvoiceCreationAPI } from "../api/invoice-creation-routes.js";
 import { themeBootstrap } from "./theme-bootstrap.js";
 import { applicationInfo } from "../config/application.js";
 import { registerMCPActionAPI } from "../api/mcp-action-routes.js";
+
+// Expose only the installed, self-contained ES module to the local webview.
+const i18nextModule = fileURLToPath(import.meta.resolve("i18next"));
+
 export async function buildApp({
   databasePath,
   db,
@@ -166,6 +171,9 @@ export async function buildApp({
   await registerFinanceAPI(app, finance);
   registerInvoiceCreationAPI(app, invoiceCreation);
   await registerFinanceProcessingAPI(app, finance, settings, processor);
+  app.get("/vendor/i18next.js", (_request, reply) =>
+    reply.sendFile(path.basename(i18nextModule), path.dirname(i18nextModule)),
+  );
   await app.register(fastifyStatic, {
     root: path.join(projectRoot, "public"),
     prefix: "/",

@@ -2,7 +2,10 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import english, { catalogs } from "../public/js/locales/en.js";
+import messages from "../public/js/locales/messages.js";
+import pdf from "../public/js/locales/pdf.js";
 import {
+  invoiceTranslator,
   languages,
   localeFor,
   translate,
@@ -36,7 +39,12 @@ test("all authored literal translation calls have English catalog entries", () =
     for (const match of source.matchAll(/\bt\(\s*("(?:\\.|[^"\\])*")/g)) {
       const key = JSON.parse(match[1]);
       calls++;
-      if (!Object.hasOwn(english, key)) missing.push({ file, key });
+      if (
+        !Object.hasOwn(english, key) &&
+        !Object.hasOwn(messages.en, key) &&
+        !Object.hasOwn(messages.en, key + "_other")
+      )
+        missing.push({ file, key });
     }
   }
   assert.ok(calls > 100, "The completeness check must cover the authored UI.");
@@ -60,6 +68,8 @@ test("every catalog translation retains its named parameters", () => {
       shared.set(source, translated);
       assert.equal(typeof translated, "string", `${catalog}: ${source}`);
       assert.ok(translated.length, `${catalog}: ${source}`);
+      assert.equal(translate(source, "de"), source);
+      assert.equal(translate(source, "en"), translated);
       assert.deepEqual(
         placeholders(translated),
         placeholders(source),
@@ -67,6 +77,69 @@ test("every catalog translation retains its named parameters", () => {
       );
     }
   }
+});
+
+test("named UI and PDF keys cover both languages with matching parameters and plural forms", () => {
+  for (const { de, en } of [messages, pdf]) {
+    assert.deepEqual(Object.keys(de).sort(), Object.keys(en).sort());
+    for (const [key, text] of Object.entries(de)) {
+      assert.ok(text && en[key], key);
+      assert.deepEqual(placeholders(text), placeholders(en[key]), key);
+      if (key.endsWith("_one") || key.endsWith("_other")) {
+        const base = key.replace(/_(one|other)$/, "");
+        assert.ok(de[base + "_one"] && de[base + "_other"], base);
+        assert.ok(placeholders(text).includes("count"), key);
+      }
+    }
+  }
+});
+
+test("i18next selects plural forms before applying regional number formatting", () => {
+  assert.equal(translate("customer.count", "de", { count: 1 }), "1 Kunde");
+  assert.equal(translate("customer.count", "en", { count: 0 }), "0 customers");
+  assert.equal(translate("person.count", "en", { count: 1 }), "1 person");
+  assert.equal(
+    translate("person.count", "en", { count: 1234 }),
+    "1,234 people",
+  );
+  assert.equal(translate("duration.days", "de", { count: 1.5 }), "1,5 Tage");
+  assert.equal(translate("duration.days", "en", { count: 1.5 }), "1.5 days");
+  assert.equal(
+    translate("duration.months", "unknown", { count: 1 }),
+    "1 Monat",
+  );
+  assert.equal(translate("invoice.expenses", "en", { count: 1 }), "1 expense");
+  assert.equal(translate("invoice.revenue", "de", { count: 2 }), "2 Einnahmen");
+});
+
+test("PDF labels stay bound to the document language across other translations", () => {
+  const en = invoiceTranslator("en");
+  const de = invoiceTranslator("de");
+  assert.equal(en("units.C62"), "Item");
+  assert.equal(translate("Kunden", "de"), "Kunden");
+  assert.equal(en("page", { page: 2, total: 3 }), "Page 2 of 3");
+  assert.equal(de("page", { page: 2, total: 3 }), "Seite 2 von 3");
+  assert.equal(invoiceTranslator("fr")("draft"), "ENTWURF");
+  assert.equal(getLanguage(), "de");
+});
+
+test("interpolation cannot change i18next options or evaluate customer input", () => {
+  const name = "A & B <img> $t(Kunden) {count} {{name}} $&";
+  assert.equal(
+    translate("Logo von {name}", "en", {
+      name,
+      count: 3,
+      lng: "de",
+      ns: "pdf",
+      returnObjects: true,
+    }),
+    "Logo of " + name,
+  );
+  assert.equal(
+    translateMessage(name + ": Text erwartet.", "en"),
+    name + ": Text is required.",
+  );
+  assert.equal(translate("Text: $t(Kunden)", "en"), "Text: $t(Kunden)");
 });
 
 test("translation interpolates values once and safely falls back to the source", () => {

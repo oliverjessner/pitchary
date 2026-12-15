@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { buildApp } from "../src/server/app.js";
@@ -103,6 +103,56 @@ test("local host, origin, cross-site requests and CSP protect the single-user AP
   );
   assert.equal((await app.inject("/api/customers")).json().length, 0);
 });
+test("the desktop session serves the installed i18next module and keeps other package files private", async (t) => {
+  const app = await buildApp({
+    databasePath: ":memory:",
+    desktopToken: "test-session",
+  });
+  t.after(() => app.close());
+  const url = "/vendor/i18next.js";
+  assert.equal((await app.inject(url)).statusCode, 403);
+  const headers = { cookie: "pitchary_desktop=test-session" };
+  const response = await app.inject({ url, headers });
+  assert.equal(response.statusCode, 200);
+  assert.match(response.headers["content-type"], /javascript/);
+  assert.match(
+    response.headers["content-security-policy"],
+    /script-src 'self'/,
+  );
+  assert.deepEqual(
+    response.rawPayload,
+    readFileSync(new URL(import.meta.resolve("i18next"))),
+  );
+  for (const path of [
+    "/vendor/i18next/package.json",
+    "/node_modules/i18next/package.json",
+  ]) {
+    assert.equal((await app.inject({ url: path, headers })).statusCode, 404);
+  }
+});
+
+test("concurrent error responses use the request language independently of the app preference", async (t) => {
+  const app = await setup(t);
+  app.appSettings.save({ language: "en" });
+  const messages = await Promise.all(
+    ["de-AT", "en-GB", "de", "en"].map(async (language) => {
+      const response = await app.inject({
+        url: "/api/unknown",
+        headers: { "accept-language": language },
+      });
+      assert.equal(response.statusCode, 404);
+      return response.json().error.message;
+    }),
+  );
+  assert.deepEqual(messages, [
+    "Endpunkt nicht gefunden.",
+    "Endpoint not found.",
+    "Endpunkt nicht gefunden.",
+    "Endpoint not found.",
+  ]);
+  assert.equal(app.appSettings.get().language, "en");
+});
+
 test("future-dated relationship lifecycle is persisted across reopening the application", async (t) => {
   const folder = mkdtempSync(path.join(os.tmpdir(), "pitchary-persist-"));
   t.after(() => rmSync(folder, { recursive: true, force: true }));

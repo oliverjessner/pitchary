@@ -1,5 +1,4 @@
 export default {
-  "{month} Rechnung {year}": "{month} Invoice {year}",
   Stück: "Item",
   Stunde: "Hour",
   Kilogramm: "Kilogram",

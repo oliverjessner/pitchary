@@ -59,31 +59,9 @@ export default {
   "Keine Änderung: Angebot bereits archiviert":
     "No change: offer already archived",
   "Keine Änderung: Angebot bereits aktiv": "No change: offer already active",
-  "{changed} Angebote archiviert, {skipped} übersprungen, {unchanged} unverändert":
-    "{changed} offers archived, {skipped} skipped, {unchanged} unchanged",
-  "{changed} Angebote wiederhergestellt, {skipped} übersprungen, {unchanged} unverändert":
-    "{changed} offers restored, {skipped} skipped, {unchanged} unchanged",
-  "{changed} Angebote archiviert, {skipped} übersprungen":
-    "{changed} offers archived, {skipped} skipped",
-  "{changed} Angebote wiederhergestellt, {skipped} übersprungen":
-    "{changed} offers restored, {skipped} skipped",
-  "1 Angebot archiviert, {skipped} übersprungen, {unchanged} unverändert":
-    "1 offer archived, {skipped} skipped, {unchanged} unchanged",
-  "1 Angebot wiederhergestellt, {skipped} übersprungen, {unchanged} unverändert":
-    "1 offer restored, {skipped} skipped, {unchanged} unchanged",
-  "1 Angebot archiviert, {skipped} übersprungen":
-    "1 offer archived, {skipped} skipped",
-  "1 Angebot wiederhergestellt, {skipped} übersprungen":
-    "1 offer restored, {skipped} skipped",
-  "1 Angebot archiviert": "1 offer archived",
-  "1 Angebot wiederhergestellt": "1 offer restored",
-  "{count} Angebote archiviert": "{count} offers archived",
-  "{count} Angebote wiederhergestellt": "{count} offers restored",
   "Keine Änderung: {reason}": "No change: {reason}",
   "Person bearbeitet: {fields}": "Person edited: {fields}",
   "MCP-Aktion ausgeführt": "MCP action completed",
-  "{count} Datensätze": "{count} records",
-  "1 Datensatz": "1 record",
   "Details zu {tool}": "Details for {tool}",
   Details: "Details",
   Tool: "Tool",

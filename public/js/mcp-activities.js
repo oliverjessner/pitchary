@@ -113,53 +113,21 @@ function summary(log) {
       return action === "archive_offers"
         ? t("Keine Änderung: Angebot bereits archiviert")
         : t("Keine Änderung: Angebot bereits aktiv");
-    const changed = number(counts.changed ?? 0);
+    const count = counts.changed ?? 0;
+    const summary =
+      action === "archive_offers"
+        ? t("mcp.archived", { count })
+        : t("mcp.restored", { count });
     const skipped = number(counts.skipped ?? 0);
-    const unchanged = number(counts.unchanged ?? 0);
-    if (counts.changed === 1) {
-      if (counts.unchanged)
-        return action === "archive_offers"
-          ? t(
-              "1 Angebot archiviert, {skipped} übersprungen, {unchanged} unverändert",
-              { skipped, unchanged },
-            )
-          : t(
-              "1 Angebot wiederhergestellt, {skipped} übersprungen, {unchanged} unverändert",
-              { skipped, unchanged },
-            );
-      if (counts.skipped)
-        return action === "archive_offers"
-          ? t("1 Angebot archiviert, {skipped} übersprungen", { skipped })
-          : t("1 Angebot wiederhergestellt, {skipped} übersprungen", {
-              skipped,
-            });
-      return action === "archive_offers"
-        ? t("1 Angebot archiviert")
-        : t("1 Angebot wiederhergestellt");
-    }
     if (counts.unchanged)
-      return action === "archive_offers"
-        ? t(
-            "{changed} Angebote archiviert, {skipped} übersprungen, {unchanged} unverändert",
-            { changed, skipped, unchanged },
-          )
-        : t(
-            "{changed} Angebote wiederhergestellt, {skipped} übersprungen, {unchanged} unverändert",
-            { changed, skipped, unchanged },
-          );
-    if (counts.skipped)
-      return action === "archive_offers"
-        ? t("{changed} Angebote archiviert, {skipped} übersprungen", {
-            changed,
-            skipped,
-          })
-        : t("{changed} Angebote wiederhergestellt, {skipped} übersprungen", {
-            changed,
-            skipped,
-          });
-    return action === "archive_offers"
-      ? t("{count} Angebote archiviert", { count: changed })
-      : t("{count} Angebote wiederhergestellt", { count: changed });
+      return t("mcp.withUnchanged", {
+        summary,
+        skipped,
+        unchanged: number(counts.unchanged),
+      });
+    return counts.skipped
+      ? t("mcp.withSkipped", { summary, skipped })
+      : summary;
   }
   if (log.status === "error")
     return t("Aktion fehlgeschlagen: {reason}", {
@@ -191,9 +159,7 @@ function affected(log) {
     const count = log.details?.results
       ? log.details.counts.total
       : entities.length;
-    return count === 1
-      ? t("1 Datensatz")
-      : t("{count} Datensätze", { count: number(count) });
+    return t("mcp.records", { count });
   }
   if (!entities.length) return "–";
   const entity = entities[0];
@@ -363,7 +329,7 @@ function activityTable(items) {
         },
         label(statusLabels(), log.status),
       ),
-      t("{count} ms", { count: number(log.duration_ms) }),
+      t("{count} ms", { count: log.duration_ms }),
       logDetails(log),
     ]),
   );

@@ -143,15 +143,8 @@ export const datetime = (value) =>
     : "–";
 export function duration(ms) {
   if (ms === null) return "–";
-  const days = ms / 86400000;
-  const count = new Intl.NumberFormat(getLocale(), {
-    maximumFractionDigits: 1,
-  }).format(days);
-  return new Intl.PluralRules(getLocale(), { maximumFractionDigits: 1 }).select(
-    days,
-  ) === "one"
-    ? t("{count} Tag", { count })
-    : t("{count} Tage", { count });
+  // Choose the plural form for the displayed number, rounded to tenths.
+  return t("duration.days", { count: Math.round(ms / 8640000) / 10 });
 }
 export const age = (value) =>
   duration(Math.max(0, Date.now() - Date.parse(value)));

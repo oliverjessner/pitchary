@@ -29,8 +29,6 @@ export default {
   "Preis mit maximal zwei Nachkommastellen eingeben, z. B. 1200,50.":
     "Enter a price with at most two decimal places, e.g. 1200.50.",
   "Preis ist zu groß.": "The price is too large.",
-  "{count} Tage": "{count} days",
-  "{count} Tag": "{count} day",
   "Keine Einträge.": "No entries.",
   "Absteigend sortieren": "Sort descending",
   "Aufsteigend sortieren": "Sort ascending",

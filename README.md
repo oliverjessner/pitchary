@@ -28,7 +28,7 @@ Add your customers and contacts, define your services and create an offer for ea
 
 ## Install
 
-The current download requires an Apple Silicon Mac running macOS 27 or later. The app interface is in German.
+The current download requires an Apple Silicon Mac running macOS 27 or later. Choose German or English in **Settings → General → Language**. Pitchary saves the selection locally. Each invoice keeps its own document language.
 
 ### Homebrew
 
@@ -125,6 +125,18 @@ Browser checks use isolated test databases. `check` and `build:check` do not cre
 installers or publish releases; the existing `publish` command is separate.
 
 See [local commands](docs/CLI.md) for the application-specific maintenance tools.
+
+### Translations
+
+The browser and Node share i18next through `public/js/translate.js`. The local
+server serves the installed ES module at `/vendor/i18next.js`. All translations
+work offline, including those in the desktop app.
+
+Use `t()` from `public/js/i18n.js` for interface text. Add matching German and
+English keys in `public/js/locales/messages.js`. Use `_one` and `_other` for
+plural forms and pass a numeric `count`. Existing German text keys and
+`{name}` placeholders still work. Invoice PDF labels live in the separate
+`pdf` namespace in `public/js/locales/pdf.js`.
 
 ## Changelog
 

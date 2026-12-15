@@ -37,6 +37,53 @@ async function closeDialog(page) {
   await expect(page.getByRole("dialog")).toHaveCount(0);
 }
 
+test("i18next loads from the app origin and pluralizes filtered results without internet access", async ({
+  page,
+  request,
+  baseURL,
+}) => {
+  const origin = new URL(baseURL).origin;
+  const external = [];
+  const modules = [];
+  await page.route(/^https?:\/\//, (route) => {
+    const url = new URL(route.request().url());
+    if (url.origin !== origin) {
+      external.push(url.origin);
+      return route.abort();
+    }
+    if (url.pathname === "/vendor/i18next.js") modules.push(url.href);
+    return route.continue();
+  });
+  const prefix = randomUUID();
+  const name = prefix + " A & $t(Kunden) {count}";
+  await create(request, "customers", { name });
+  await create(request, "customers", { name: prefix + " B" });
+  try {
+    for (const [language, singular, plural] of [
+      ["de", "Kunde", "Kunden"],
+      ["en", "customer", "customers"],
+    ]) {
+      await setLanguage(request, language);
+      await page.goto("/#/customers");
+      await expect(page.locator("html")).toHaveAttribute("lang", language);
+      const search = page.getByRole("searchbox");
+      const count = page.getByRole("status").filter({ hasText: /^\d+ / });
+      await search.fill(prefix + " A");
+      await expect(count).toHaveText("1 " + singular);
+      await expect(page.getByRole("link", { name, exact: true })).toBeVisible();
+      await search.fill(prefix);
+      await expect(count).toHaveText("2 " + plural);
+      await search.fill(prefix + " C");
+      await expect(count).toHaveText("0 " + plural);
+      await page.goto("about:blank");
+    }
+    expect(modules).toHaveLength(2);
+    expect(external).toEqual([]);
+  } finally {
+    await setLanguage(request, "de");
+  }
+});
+
 test("language selection persists and translates every screen and form without changing authored data", async ({
   page,
   request,

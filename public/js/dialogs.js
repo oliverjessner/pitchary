@@ -394,24 +394,11 @@ export function createActions(refresh, navigate) {
     if (
       !(await confirmDialog({
         title: t("Tag löschen?"),
-        message:
-          row.service_count === 1
-            ? t(
-                "„{name}“ wird gelöscht und von {services} Dienstleistung und {customers} Unternehmen entfernt.",
-                {
-                  name: row.name,
-                  services: row.service_count,
-                  customers: row.customer_count ?? 0,
-                },
-              )
-            : t(
-                "„{name}“ wird gelöscht und von {services} Dienstleistungen und {customers} Unternehmen entfernt.",
-                {
-                  name: row.name,
-                  services: row.service_count,
-                  customers: row.customer_count ?? 0,
-                },
-              ),
+        message: t("tag.delete", {
+          name: row.name,
+          services: t("service.count", { count: row.service_count }),
+          companies: t("company.count", { count: row.customer_count ?? 0 }),
+        }),
         confirmLabel: t("Löschen"),
         cancelLabel: t("Abbrechen"),
         variant: "danger",
