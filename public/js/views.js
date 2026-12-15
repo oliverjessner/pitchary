@@ -10,6 +10,7 @@ import {
   customerIdentity,
   customerLogo,
   customerProfile,
+  invoiceContactFields,
   billingAddress,
 } from "./customer-branding.js";
 import { tagBadge, tagList, tagFilter } from "./service-tags.js";
@@ -585,6 +586,42 @@ export async function entityList(type, actions) {
   };
   return result;
 }
+function customerData(row) {
+  const entries = [[t("Kundennummer"), row.customer_number || "–"]];
+  if (row.general_email)
+    entries.push([
+      t("Haupt-E-Mail"),
+      link(row.general_email, "mailto:" + row.general_email),
+    ]);
+  const address = billingAddress(row);
+  if (address)
+    entries.push([
+      t("Rechnungsadresse"),
+      el("span", { class: "note-text" }, address),
+    ]);
+  // Without a street the invoice address falls back to the original free text.
+  // Show any partially entered structured data alongside that address.
+  if (!row.street) {
+    for (const [name, label] of [
+      ["additional_name", t("Zusätzliche Namenszeile")],
+      ["postal_code", t("Postleitzahl")],
+      ["city", t("Ort")],
+      ["country_code", t("Ländercode")],
+    ]) {
+      if (row[name]) entries.push([label, row[name]]);
+    }
+  }
+  for (const [name, label] of invoiceContactFields()) {
+    const value = row[name];
+    if (value)
+      entries.push([
+        label,
+        name === "invoice_email" ? link(value, "mailto:" + value) : value,
+      ]);
+  }
+  if (row.tags?.length) entries.push([t("Tags"), tagList(row.tags)]);
+  return panel(t("Kundendaten"), facts(entries));
+}
 export async function customerDetail(id, actions) {
   const [row, finance] = await Promise.all([
     api("/customers/" + id),
@@ -668,25 +705,7 @@ export async function customerDetail(id, actions) {
       controls,
     ),
     profile.node,
-    panel(
-      t("Kundendaten"),
-      facts([
-        [t("Kundennummer"), row.customer_number || "–"],
-        ...(row.general_email
-          ? [
-              [
-                t("Haupt-E-Mail"),
-                link(row.general_email, "mailto:" + row.general_email),
-              ],
-            ]
-          : []),
-        ...(row.tags?.length ? [[t("Tags"), tagList(row.tags)]] : []),
-        [
-          t("Rechnungsadresse"),
-          el("span", { class: "note-text" }, billingAddress(row) || "–"),
-        ],
-      ]),
-    ),
+    customerData(row),
     row.note
       ? panel(t("Notiz"), el("p", { class: "note-text" }, row.note))
       : null,

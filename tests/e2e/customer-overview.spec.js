@@ -451,3 +451,50 @@ test("customers without invoices and archived customer history remain accessible
   ).toBeVisible();
   await check(page);
 });
+
+test("customer details show saved billing data, including partial addresses, without empty optional fields", async ({
+  page,
+  request,
+}, testInfo) => {
+  const customer = await create(request, "customers", {
+    name: "Rechnungskontakt " + testInfo.project.name,
+    billing_address: "Alter Markt 9, 5020 Salzburg",
+    additional_name: "Abteilung Einkauf",
+    postal_code: "5020",
+    city: "Salzburg",
+    country_code: "AT",
+    invoice_email: "invoices@example.test",
+    vat_id: "ATU12345678",
+    tax_id: "123/4567",
+    endpoint_id: "e-invoice@example.test",
+    endpoint_scheme: "EM",
+    buyer_reference: "BT10-" + "7".repeat(80),
+  });
+  const data = section(page, "Kundendaten");
+  for (const width of [1440, 320]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/#/customers/" + customer.id);
+    for (const field of [
+      "customer_number",
+      "additional_name",
+      "billing_address",
+      "postal_code",
+      "city",
+      "country_code",
+      "invoice_email",
+      "vat_id",
+      "tax_id",
+      "endpoint_id",
+      "endpoint_scheme",
+      "buyer_reference",
+    ])
+      await expect(
+        data.getByText(customer[field], { exact: true }),
+      ).toBeVisible();
+    await expect(
+      data.getByRole("link", { name: customer.invoice_email }),
+    ).toHaveAttribute("href", "mailto:" + customer.invoice_email);
+    await expect(data.locator("dt")).not.toContainText(["Haupt-E-Mail"]);
+    await check(page);
+  }
+});
