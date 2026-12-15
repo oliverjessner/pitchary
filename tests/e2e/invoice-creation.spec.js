@@ -3,18 +3,35 @@ import { randomUUID } from "node:crypto";
 import { mkdirSync, realpathSync } from "node:fs";
 import { logoFormats } from "../fixtures/logo-formats.js";
 
-test("the invoice PDF folder can be set and cleared", async ({
+test("the desktop PDF picker preserves the path on cancel and supports clearing it", async ({
   page,
   request,
 }, testInfo) => {
-  const folder = testInfo.outputPath("issued");
+  const folder = testInfo.outputPath("Rechnungen Ä");
   mkdirSync(folder, { recursive: true });
   await request.patch("/api/settings", { data: { language: "de" } });
+  await page.addInitScript((folder) => {
+    window.pitcharyDesktop = {
+      takeAboutRequest: () => false,
+      async pickPdfFolder(current, title) {
+        window.lastPicker = { current, title };
+        return current ? null : folder;
+      },
+    };
+  }, folder);
   await page.goto("/#/finance-settings?tab=creation");
-  const input = page.locator('.invoice-creation-settings [name="pdf_folder"]');
-  for (const path of [folder, ""]) {
-    await input.fill(path);
-    await page
+  const section = page.locator(".invoice-creation-settings");
+  const choose = section.getByRole("button", {
+    name: "Speicherort auswählen",
+    exact: true,
+  });
+  const clear = section.getByRole("button", {
+    name: "Auswahl entfernen",
+    exact: true,
+  });
+  const path = section.locator('output[name="pdf_folder"]');
+  const save = async () => {
+    await section
       .getByRole("button", {
         name: "Rechnungseinstellungen speichern",
         exact: true,
@@ -24,8 +41,70 @@ test("the invoice PDF folder can be set and cleared", async ({
       page.getByText("Rechnungseinstellungen gespeichert.", { exact: true }),
     ).toBeVisible();
     await page.reload();
-    await expect(input).toHaveValue(path ? realpathSync(path) : "");
-  }
+    await expect(choose).toBeVisible();
+  };
+  await expect(choose).toBeVisible();
+  await expect(section.getByText("PDF-Ordner", { exact: true })).toHaveCount(0);
+  await expect(clear).toBeHidden();
+  await choose.click();
+  await expect(path).toHaveText(folder);
+  expect(await page.evaluate(() => window.lastPicker)).toEqual({
+    current: "",
+    title: "Speicherort auswählen",
+  });
+  expect(
+    (await (await request.get("/api/finance/creation/settings")).json())
+      .pdf_folder,
+  ).toBe("");
+  await save();
+  const saved = realpathSync(folder);
+  await expect(path).toHaveText(saved);
+  await choose.click();
+  expect(await page.evaluate(() => window.lastPicker.current)).toBe(saved);
+  await expect(path).toHaveText(saved);
+  await page.evaluate(() => {
+    window.pitcharyDesktop.pickPdfFolder = async () => {
+      throw new Error("unavailable");
+    };
+  });
+  await choose.click();
+  await expect(section.getByRole("alert")).toContainText(
+    "Der Ordnerdialog konnte nicht geöffnet werden.",
+  );
+  await expect(path).toHaveText(saved);
+  await clear.click();
+  await expect(path).toBeHidden();
+  await save();
+  await expect(clear).toBeHidden();
+  await expect(path).toHaveText("");
+});
+
+test("browser users can still enter an absolute PDF path", async ({
+  page,
+  request,
+}, testInfo) => {
+  const folder = testInfo.outputPath("issued");
+  mkdirSync(folder, { recursive: true });
+  await request.patch("/api/settings", { data: { language: "de" } });
+  await page.goto("/#/finance-settings?tab=creation");
+  await page.getByRole("button", { name: "Speicherort auswählen" }).click();
+  const dialog = page.getByRole("dialog", { name: "Speicherort auswählen" });
+  await dialog.getByLabel("Ordnerpfad").fill(folder);
+  await dialog.getByRole("button", { name: "Übernehmen" }).click();
+  await expect(page.locator('output[name="pdf_folder"]')).toHaveText(folder);
+  await page
+    .getByRole("button", { name: "Rechnungseinstellungen speichern" })
+    .click();
+  await expect(
+    page.getByText("Rechnungseinstellungen gespeichert.", { exact: true }),
+  ).toBeVisible();
+  await page.reload();
+  await expect(page.locator('output[name="pdf_folder"]')).toHaveText(
+    realpathSync(folder),
+  );
+  await request.patch("/api/finance/creation/settings", {
+    data: { pdf_folder: "" },
+  });
 });
 
 test("invoice subjects follow the month and document language until edited", async ({

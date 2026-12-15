@@ -18,7 +18,12 @@ export default {
     "Check the quantity and total. Unit prices allow up to four decimal places.",
 
   "PDF-Ablage": "PDF storage",
-  "PDF-Ordner": "PDF folder",
+  "Speicherort auswählen": "Choose location",
+  "Auswahl entfernen": "Clear selection",
+  Ordnerpfad: "Folder path",
+  Übernehmen: "Apply",
+  "Der Ordnerdialog konnte nicht geöffnet werden.":
+    "Could not open the folder picker.",
   "Optionaler Ordner für Kopien ausgestellter Rechnungen. Leer lassen, um PDFs nur in Pitchary zu speichern.":
     "Optional folder for copies of issued invoices. Leave blank to store PDFs only in Pitchary.",
   Stück: "Item",

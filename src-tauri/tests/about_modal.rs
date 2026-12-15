@@ -98,7 +98,7 @@ fn main() {
         })
         .setup(move |app| {
             about::install(app.handle())?;
-            let main = app_window::window_builder(app.handle(), "main", url, None)
+            let main = app_window::main_window_builder(app.handle(), url)?
                 .with_webview_configuration(unsafe {
                     use objc2::{class, msg_send, rc::Retained, runtime::AnyObject};
                     let configuration: Retained<_> = msg_send![class!(WKWebViewConfiguration), new];

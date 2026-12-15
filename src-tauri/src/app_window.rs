@@ -1,7 +1,5 @@
 use std::sync::atomic::{AtomicUsize, Ordering};
-use tauri::{
-    webview::NewWindowFeatures, Manager, Url, WebviewUrl, WebviewWindow, WebviewWindowBuilder,
-};
+use tauri::{webview::NewWindowFeatures, Manager, Url, WebviewUrl, WebviewWindowBuilder};
 use tauri_plugin_dialog::DialogExt;
 use tauri_plugin_opener::OpenerExt;
 
@@ -20,15 +18,23 @@ fn external(app: &tauri::AppHandle, url: &Url) {
     }
 }
 
-pub(crate) fn window(
+pub(crate) fn main_window_builder(
     app: &tauri::AppHandle,
-    label: &str,
     url: Url,
-) -> tauri::Result<WebviewWindow> {
-    window_builder(app, label, url, None).build()
+) -> tauri::Result<WebviewWindowBuilder<'_, tauri::Wry, tauri::AppHandle>> {
+    // The local backend chooses a new port on each launch. Never grant the
+    // dialog permission to other loopback origins or document windows.
+    app.add_capability(
+        tauri::ipc::CapabilityBuilder::new("invoice-folder-picker")
+            .window("main")
+            .local(false)
+            .remote(url.origin().ascii_serialization())
+            .permission("dialog:allow-open"),
+    )?;
+    Ok(window_builder(app, "main", url, None))
 }
 
-pub(crate) fn window_builder<'a>(
+fn window_builder<'a>(
     app: &'a tauri::AppHandle,
     label: &str,
     url: Url,
@@ -36,18 +42,27 @@ pub(crate) fn window_builder<'a>(
 ) -> WebviewWindowBuilder<'a, tauri::Wry, tauri::AppHandle> {
     let origin = url.origin();
     // The same native package info backs Tauri's public getName/getVersion APIs.
-    // Pass only read-only app information, without exposing an IPC capability.
     let app_info = serde_json::json!({
         "appName": app.package_info().name,
         "version": app.package_info().version.to_string(),
     });
     let desktop_script = format!(
         r#"
-        if (window.location.origin === {}) {{
+        if (window.location.origin === {} && window === window.top) {{
             let pending = false;
+            const desktop = {};
+            if ({}) {{
+                desktop.pickPdfFolder = (defaultPath, title) =>
+                    window.__TAURI_INTERNALS__.invoke('plugin:dialog|open', {{
+                        options: {{
+                            directory: true, multiple: false, canCreateDirectories: true,
+                            defaultPath: defaultPath || undefined, title
+                        }}
+                    }});
+            }}
             Object.defineProperty(window, 'pitcharyDesktop', {{
                 value: Object.freeze({{
-                    ...{},
+                    ...desktop,
                     requestAbout() {{
                         pending = true;
                         window.dispatchEvent(new Event('pitchary:about'));
@@ -62,7 +77,8 @@ pub(crate) fn window_builder<'a>(
         }}
     "#,
         serde_json::to_string(&origin.ascii_serialization()).expect("Origin is serializable"),
-        app_info
+        app_info,
+        label == "main"
     );
     let navigation_app = app.clone();
     let popup_app = app.clone();

@@ -6,8 +6,6 @@ mod app_window;
 #[cfg(target_os = "macos")]
 mod dock_menu;
 
-use app_window::window;
-
 use std::{
     fs::{self, OpenOptions},
     io::{BufRead, BufReader, Write},
@@ -137,7 +135,7 @@ fn main() {
             match start_backend(&runtime, &data) {
                 Ok((backend, url)) => {
                     app.manage(backend);
-                    window(app.handle(), "main", url)?;
+                    app_window::main_window_builder(app.handle(), url)?.build()?;
                     #[cfg(target_os = "macos")]
                     dock_menu::install()?;
                     Ok(())

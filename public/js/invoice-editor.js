@@ -12,6 +12,7 @@ import {
   table,
 } from "./dom.js";
 import { logoEditor, billingAddress } from "./customer-branding.js";
+import { showForm } from "./dialogs.js";
 import { invoiceLines } from "./invoice-lines.js";
 import { defaultInvoiceSubject } from "./invoice-subject.js";
 import { confirmDialog, toast } from "../vendor/oj-designsystem/index.js";
@@ -253,17 +254,79 @@ export async function invoiceCreationSettings({ onSaved } = {}) {
     { type: "submit", class: "oj-button oj-button-primary" },
     t("Rechnungseinstellungen speichern"),
   );
+  const folder = el("output", {
+    class: "invoice-pdf-path",
+    name: "pdf_folder",
+    tabindex: -1,
+  });
+  const chooseLabel = t("Speicherort auswählen");
+  const choose = button(chooseLabel, chooseFolder, { iconName: "folder-open" });
+  const clear = button(
+    t("Auswahl entfernen"),
+    () => {
+      setFolder("");
+      choose.focus();
+    },
+    { iconName: "xmark" },
+  );
+  function setFolder(path) {
+    folder.value = path;
+    clear.hidden = folder.hidden = !path;
+  }
+  function setBusy(busy) {
+    save.disabled = choose.disabled = clear.disabled = busy;
+  }
+  async function chooseFolder() {
+    error.clear();
+    const pick = window.pitcharyDesktop?.pickPdfFolder;
+    if (!pick) {
+      // Browsers do not expose a directory's absolute path to the local backend.
+      showForm(
+        chooseLabel,
+        [
+          field(t("Ordnerpfad"), "path", {
+            value: folder.value,
+            placeholder: "~/Documents/Rechnungen",
+            required: true,
+            maxlength: 4000,
+            autofocus: true,
+            wide: true,
+          }),
+        ],
+        ({ path }) => setFolder(path.trim()),
+        {
+          submitLabel: t("Übernehmen"),
+          successMessage: "",
+        },
+      );
+      return;
+    }
+    setBusy(true);
+    try {
+      const selected = await pick(folder.value, chooseLabel);
+      if (selected) setFolder(selected);
+    } catch {
+      error.show(
+        new Error(t("Der Ordnerdialog konnte nicht geöffnet werden.")),
+        form,
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+  setFolder(settings.pdf_folder);
   form.append(
     panel(
       t("PDF-Ablage"),
-      field(t("PDF-Ordner"), "pdf_folder", {
-        value: settings.pdf_folder,
-        maxlength: 4000,
-        placeholder: "~/Documents/Rechnungen",
-        helper: t(
+      el("div", { class: "oj-cluster" }, choose, clear),
+      folder,
+      el(
+        "p",
+        { class: "oj-helper" },
+        t(
           "Optionaler Ordner für Kopien ausgestellter Rechnungen. Leer lassen, um PDFs nur in Pitchary zu speichern.",
         ),
-      }),
+      ),
     ),
     panel(t("Bankverbindung"), banking),
     panel(t("Zahlung und Steuer"), defaults),
@@ -273,10 +336,12 @@ export async function invoiceCreationSettings({ onSaved } = {}) {
   );
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
+    if (save.disabled) return;
     error.clear();
-    save.disabled = true;
+    setBusy(true);
     try {
       const data = Object.fromEntries(new FormData(form));
+      data.pdf_folder = folder.value;
       if (data.tax_category !== "S") data.tax_rate = "0";
       else data.tax_rate = String(data.tax_rate).replace(",", ".");
       for (const key of ["payment_days", "number_digits", "next_number"])
@@ -285,7 +350,7 @@ export async function invoiceCreationSettings({ onSaved } = {}) {
         method: "PATCH",
         body: data,
       });
-      form.elements.namedItem("pdf_folder").value = result.pdf_folder;
+      setFolder(result.pdf_folder);
       numberPreview.textContent = t("Nächste Rechnungsnummer: {number}", {
         number: result.next_invoice_number || "–",
       });
@@ -296,7 +361,7 @@ export async function invoiceCreationSettings({ onSaved } = {}) {
     } catch (err) {
       error.show(err, form);
     } finally {
-      save.disabled = false;
+      setBusy(false);
     }
   });
   return {

@@ -1,6 +1,6 @@
 # 2.0.0
 
-- Save copies of issued invoice PDFs in a folder of your choice.
+- Choose a folder for issued invoice PDFs in the native folder picker.
 - Open the draft PDF directly with one click on Preview.
 - Label contact and bank details in the PDF footer and show the VAT ID with the recipient.
 - Edit, duplicate and reorder invoice lines in a compact table with live totals.
