@@ -113,11 +113,22 @@ once with `npm run test:ui:install`; missing browsers cause the UI checks to fai
 | `npm run cleanup -- --dry-run` | Preview removals and file sizes.                                                           |
 | `npm run cleanup -- --help`    | Show cleanup options.                                                                      |
 | `npm run build:check`          | Compile and link the native app without packaging, signing or publishing.                  |
-| `npm run check:fast`           | Check versions, JavaScript syntax, formatting and Node unit tests.                         |
+| `npm run check:fast`           | Run static checks including Clippy, then Node unit tests.                                  |
 | `npm test`                     | Run Node and Rust tests (`test:unit` and `test:rust`).                                     |
 | `npm run test:ui`              | Run the complete Chromium and WebKit browser suite.                                        |
 | `npm run check`                | Run static checks, Node and Rust tests, then browser tests.                                |
 | `npm run screenshots`          | Generate the existing screenshots from isolated demo data.                                 |
+
+The shared template commands include these maintenance tasks.
+
+- `npm run lint` and `npm run format:check` check JavaScript and Rust. Use `npm run format` to apply formatting.
+- `npm run sync:version`, `npm run sync:design-system` and `npm run sync:icons` synchronize project resources.
+- `npm run screenshots:install` prepares the browser. `npm run screenshots:list` lists the files from the last capture without changing images.
+- `npm run cleanup:dry-run` previews removals. `npm run clean` is an alias for `npm run cleanup`.
+- `npm run test:publish` runs release regression tests. `npm run publish:dry-run` shows the local release plan without building or uploading.
+- `npm run publish:resume` and `npm run publish:brew` only retry the Homebrew step for an existing GitHub release. Both can push to the tap.
+
+Use `npm run --silent mcp` for stdio. Run `npm run cli -- --database /absolute/path/pitchary.sqlite list` to list the read-only tools available from the CLI.
 
 Desktop development and release packaging require an Apple Silicon Mac, Xcode
 Command Line Tools, and Homebrew PDF/OCR tools (`brew install poppler tesseract

@@ -32,7 +32,7 @@ jobs:
           java-version: "21"
       - run: npm ci
       - run: sudo apt-get update && sudo apt-get install -y poppler-utils tesseract-ocr tesseract-ocr-deu tesseract-ocr-eng
-      - run: npm run check:static
+      - run: npm run check:js
       - run: npm run test:unit
       - run: npm run test:ui:install
       - run: npm run test:ui
@@ -53,5 +53,7 @@ jobs:
           cache: npm
       - run: rustup show active-toolchain
       - run: npm ci
+      - run: npm run format:check:rust
+      - run: npm run lint:rust
       - run: npm run test:rust
       - run: npm run build:check

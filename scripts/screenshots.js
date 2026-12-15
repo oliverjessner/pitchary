@@ -176,7 +176,9 @@ export async function generateScreenshots() {
   }
 }
 
-if (import.meta.main)
+if (import.meta.main && process.argv.includes("--list"))
+  await import("./list-screenshots.mjs");
+else if (import.meta.main)
   generateScreenshots().catch((error) => {
     console.error(error.message);
     process.exitCode = 1;

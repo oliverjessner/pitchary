@@ -363,7 +363,6 @@ export async function invoiceEditor(id, params = new URLSearchParams()) {
     payment_days: 14,
     due_date: "",
     currency: "EUR",
-    language: getLanguage(),
     note: "",
     payment_text: "",
     tax_text: "",

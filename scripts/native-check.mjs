@@ -6,9 +6,9 @@ import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const [mode, ...extra] = process.argv.slice(2);
-if (!["build", "test"].includes(mode)) {
+if (!["build", "test", "clippy"].includes(mode)) {
   throw new Error(
-    "Usage: node scripts/native-check.mjs build|test [cargo arguments]",
+    "Usage: node scripts/native-check.mjs build|test|clippy [cargo arguments]",
   );
 }
 

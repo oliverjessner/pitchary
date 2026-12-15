@@ -293,28 +293,6 @@ function pipelineCard(row, actions) {
       : null,
   );
 }
-function activityList(items) {
-  return el(
-    "ul",
-    { class: "small-list" },
-    items.map((a) =>
-      el(
-        "li",
-        {},
-        link(
-          labels.activity[a.type] + " · " + a.customer_name,
-          "#/relationships/" + a.customer_service_id,
-        ),
-        el(
-          "p",
-          { class: "oj-small oj-muted" },
-          a.service_name + " · " + datetime(a.occurred_at),
-        ),
-        el("p", { class: "oj-small note-text" }, a.note),
-      ),
-    ),
-  );
-}
 function entityState(row, type, actions) {
   return row.archived_at
     ? [button(t("Wiederherstellen"), () => actions.archive(type, row, true))]

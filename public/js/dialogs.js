@@ -7,7 +7,7 @@ import {
 } from "../vendor/oj-designsystem/index.js";
 import { api } from "./api.js";
 import { t } from "./i18n.js";
-import { el, button, field, options, labels, minor, decimal } from "./dom.js";
+import { el, field, options, labels, minor, decimal } from "./dom.js";
 import { logoEditor, invoiceContactFields } from "./customer-branding.js";
 import { createOfferForm } from "./offer-form.js";
 import { tagPicker } from "./service-tags.js";

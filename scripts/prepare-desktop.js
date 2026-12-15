@@ -5,7 +5,6 @@ import {
   existsSync,
   mkdirSync,
   readFileSync,
-  readdirSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
@@ -119,32 +118,7 @@ for (const [name, digest] of Object.entries({
   );
   copyFileSync(cached, path.join(tessdata, name));
 }
-const icons = path.join(root, "src-tauri/icons");
-mkdirSync(icons, { recursive: true });
-const { default: sharp } = await import("sharp");
-const sourceIcon = path.join(cache, "icon.png");
-await sharp(path.join(root, "public/favicon.svg"))
-  .resize(1024, 1024)
-  .png()
-  .toFile(sourceIcon);
-const iconStamp = path.join(cache, "icon-source.sha256");
-const iconHash = sha256(readFileSync(path.join(root, "public/favicon.svg")));
-const wantedIcons = ["32x32.png", "128x128.png", "128x128@2x.png", "icon.icns"];
-if (
-  !existsSync(iconStamp) ||
-  readFileSync(iconStamp, "utf8") !== iconHash ||
-  wantedIcons.some((name) => !existsSync(path.join(icons, name)))
-) {
-  run(
-    path.join(root, "node_modules/.bin/tauri"),
-    ["icon", sourceIcon, "--output", icons],
-    { stdio: "pipe" },
-  );
-  writeFileSync(iconStamp, iconHash);
-}
-for (const name of readdirSync(icons))
-  if (!wantedIcons.includes(name))
-    rmSync(path.join(icons, name), { recursive: true, force: true });
+run(process.execPath, [path.join(root, "scripts/sync-icons.mjs")]);
 assertMacOSCompatibility(runtime, capture("sw_vers", ["-productVersion"]));
 console.log(
   `Desktop runtime ready: Node ${nodeVersion}, production modules, local assets, PDF tools and English/German OCR.`,
