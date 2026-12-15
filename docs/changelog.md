@@ -1,3 +1,12 @@
+# 2.0.0
+
+- Save copies of issued invoice PDFs in a folder of your choice.
+- Open the draft PDF directly with one click on Preview.
+- Label contact and bank details in the PDF footer and show the VAT ID with the recipient.
+- Edit, duplicate and reorder invoice lines in a compact table with live totals.
+- Review and edit the recipient without leaving the invoice and see which required details are missing.
+- Keep invoice totals and actions in a sidebar beside a simpler, responsive editor.
+
 # 1.4.0
 
 - Show saved customer and billing details in the customer overview.

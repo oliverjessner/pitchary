@@ -12,20 +12,12 @@ import {
   table,
 } from "./dom.js";
 import { logoEditor, billingAddress } from "./customer-branding.js";
+import { invoiceLines } from "./invoice-lines.js";
 import { defaultInvoiceSubject } from "./invoice-subject.js";
 import { confirmDialog, toast } from "../vendor/oj-designsystem/index.js";
 
 const base = "/finance/creation";
 const tell = (message) => toast(message, { dismissLabel: t("Schließen") });
-const units = () => [
-  ["C62", t("Stück")],
-  ["HUR", t("Stunde")],
-  ["DAY", t("Tag")],
-  ["MON", t("Monat")],
-  ["ANN", t("Jahr")],
-  ["KGM", t("Kilogramm")],
-  ["MTR", t("Meter")],
-];
 const taxes = () => [
   ["S", t("Besteuerung mit Steuersatz")],
   ["AE", t("Reverse Charge")],
@@ -262,6 +254,17 @@ export async function invoiceCreationSettings({ onSaved } = {}) {
     t("Rechnungseinstellungen speichern"),
   );
   form.append(
+    panel(
+      t("PDF-Ablage"),
+      field(t("PDF-Ordner"), "pdf_folder", {
+        value: settings.pdf_folder,
+        maxlength: 4000,
+        placeholder: "~/Documents/Rechnungen",
+        helper: t(
+          "Optionaler Ordner für Kopien ausgestellter Rechnungen. Leer lassen, um PDFs nur in Pitchary zu speichern.",
+        ),
+      }),
+    ),
     panel(t("Bankverbindung"), banking),
     panel(t("Zahlung und Steuer"), defaults),
     panel(t("Rechnungsnummern"), numbering, numberPreview),
@@ -282,6 +285,7 @@ export async function invoiceCreationSettings({ onSaved } = {}) {
         method: "PATCH",
         body: data,
       });
+      form.elements.namedItem("pdf_folder").value = result.pdf_folder;
       numberPreview.textContent = t("Nächste Rechnungsnummer: {number}", {
         number: result.next_invoice_number || "–",
       });
@@ -336,7 +340,7 @@ export async function invoiceDrafts(params = new URLSearchParams()) {
   );
 }
 
-export async function invoiceEditor(id, params = new URLSearchParams()) {
+export async function invoiceEditor(id, params, actions) {
   let saved = id ? await api(`${base}/drafts/${id}`) : null;
   if (saved?.state === "issued" && saved.invoice_id) {
     location.hash = "#/invoices/" + saved.invoice_id;
@@ -403,7 +407,7 @@ export async function invoiceEditor(id, params = new URLSearchParams()) {
     saving = false,
     dirty = false;
   const error = alertBox();
-  const form = el("form", { class: "invoice-editor oj-stack" });
+  const form = el("form", { class: "invoice-editor" });
   const status = el("p", {
     class: "oj-helper",
     role: "status",
@@ -413,17 +417,17 @@ export async function invoiceEditor(id, params = new URLSearchParams()) {
     class: "invoice-totals oj-stack",
     "aria-live": "polite",
   });
-  const lineContainer = el("div", { class: "invoice-lines oj-stack" });
-  const lineAmounts = new Map();
-  const preview = el("div", {
-    class: "invoice-preview-actions oj-cluster",
-    hidden: true,
+  const lines = invoiceLines({
+    state,
+    control,
+    newLine,
+    changed,
+    scheduleCalculation,
+    defaultRate: () =>
+      options.settings?.tax_category === "S" ? options.settings.tax_rate : "20",
+    onTaxChange: renderRecipient,
   });
-  let customerSelect,
-    contactSelect,
-    offerSelect,
-    recipientContainer,
-    electronicContainer;
+  let customerSelect, contactSelect, offerSelect;
 
   function newLine(offer) {
     const settings = options?.settings || {};
@@ -491,7 +495,6 @@ export async function invoiceEditor(id, params = new URLSearchParams()) {
   }
   function changed(recalculate = false) {
     dirty = true;
-    preview.hidden = true;
     status.textContent = t("Ungespeicherte Änderungen");
     if (recalculate) scheduleCalculation();
   }
@@ -510,6 +513,7 @@ export async function invoiceEditor(id, params = new URLSearchParams()) {
         changed(
           (owner !== state && owner !== state.recipient) || name === "currency",
         );
+        if (name === "currency") lines.updateCurrency();
         onChange?.(event.target.value);
       },
     });
@@ -517,6 +521,8 @@ export async function invoiceEditor(id, params = new URLSearchParams()) {
   async function calculate() {
     const token = ++calculationToken;
     try {
+      const invalid = lines.invalidTotal();
+      if (invalid) throw new Error(invalid.validationMessage);
       const result = await api(`${base}/calculate`, {
         method: "POST",
         body: payload(),
@@ -524,11 +530,7 @@ export async function invoiceEditor(id, params = new URLSearchParams()) {
       if (disposed || token !== calculationToken) return;
       const summary = result.totals;
       state.totals = summary;
-      for (const [index, amount] of lineAmounts)
-        amount.textContent = money(
-          result.items[index]?.net_amount_minor ?? 0,
-          state.currency,
-        );
+      lines.updateAmounts(result.items);
       totals.replaceChildren(
         facts([
           [t("Nettosumme"), money(summary.net_amount_minor, state.currency)],
@@ -547,7 +549,8 @@ export async function invoiceEditor(id, params = new URLSearchParams()) {
         ]),
       );
     } catch (err) {
-      if (!disposed && token === calculationToken)
+      if (!disposed && token === calculationToken) {
+        lines.updateAmounts(null);
         totals.replaceChildren(
           el(
             "p",
@@ -555,185 +558,103 @@ export async function invoiceEditor(id, params = new URLSearchParams()) {
             err.message,
           ),
         );
+      }
     }
   }
   function scheduleCalculation() {
+    calculationToken++;
     clearTimeout(calculationTimer);
     calculationTimer = setTimeout(calculate, 120);
   }
-  function renderLines() {
-    lineAmounts.clear();
-    lineContainer.replaceChildren(
-      ...state.items.map((item, index) => {
-        const amount = el("strong", { class: "oj-mono" });
-        lineAmounts.set(index, amount);
-        const category = control(
-          t("Steuerbehandlung"),
-          "tax_category",
-          { options: taxes() },
-          item,
-          (value) => {
-            item.tax_rate =
-              value !== "S"
-                ? "0"
-                : options.settings?.tax_category === "S"
-                  ? options.settings.tax_rate
-                  : "20";
-            renderLines();
-            scheduleCalculation();
-          },
-        );
-        const row = el(
-          "section",
-          {
-            class: "invoice-line oj-stack",
-            "aria-label": t("Position {position}", { position: index + 1 }),
-          },
-          el(
-            "div",
-            { class: "invoice-line-heading oj-cluster" },
-            el(
-              "h3",
-              { class: "oj-heading-4" },
-              t("Position {position}", { position: index + 1 }),
-            ),
-            amount,
-            button(t("Position nach oben"), () => moveLine(index, -1), {
-              compact: true,
-              disabled: index === 0,
-              iconName: "arrow-up",
-            }),
-            button(t("Position nach unten"), () => moveLine(index, 1), {
-              compact: true,
-              disabled: index === state.items.length - 1,
-              iconName: "arrow-down",
-            }),
-            button(
-              t("Position entfernen"),
-              () => {
-                state.items.splice(index, 1);
-                changed(true);
-                renderLines();
-              },
-              {
-                compact: true,
-                danger: true,
-                disabled: state.items.length === 1,
-                iconName: "trash",
-              },
-            ),
-          ),
-          item.customer_service_id
-            ? el(
-                "p",
-                { class: "oj-helper" },
-                t(
-                  "Preisvorschlag als Netto-Einzelpreis: {source}. Menge und Leistung bitte prüfen.",
-                  {
-                    source:
-                      item.price_source === "accepted"
-                        ? t("vereinbarter Preis")
-                        : t("Angebotspreis"),
-                  },
-                ),
-                " ",
-                link(
-                  t("Angebot öffnen"),
-                  "#/relationships/" + item.customer_service_id,
-                ),
-              )
-            : null,
-          el(
-            "div",
-            { class: "finance-form-grid invoice-form-grid-three" },
-            control(
-              t("Bezeichnung"),
-              "name",
-              { required: true, maxlength: 500, wide: true },
-              item,
-            ),
-            control(
-              t("Menge"),
-              "quantity",
-              { inputmode: "decimal", required: true },
-              item,
-            ),
-            control(t("Einheit"), "unit", { options: units() }, item),
-            control(
-              t("Netto-Einzelpreis"),
-              "unit_price",
-              { inputmode: "decimal", required: true },
-              item,
-            ),
-            category,
-            control(
-              t("Steuersatz (%)"),
-              "tax_rate",
-              { inputmode: "decimal", disabled: item.tax_category !== "S" },
-              item,
-            ),
-            control(
-              t("Steuergrund"),
-              "tax_reason",
-              {
-                required: item.tax_category !== "S",
-                maxlength: 2000,
-              },
-              item,
-            ),
-          ),
-        );
-        return row;
-      }),
-    );
-    scheduleCalculation();
-  }
-  function moveLine(index, direction) {
-    const other = index + direction;
-    [state.items[index], state.items[other]] = [
-      state.items[other],
-      state.items[index],
-    ];
-    changed(true);
-    renderLines();
-  }
   function renderRecipient() {
-    recipientContainer.replaceChildren(
-      ...[
-        facts([
-          [t("Empfängername"), state.recipient.name || "–"],
-          [t("Kundennummer"), state.recipient.customer_number || "–"],
-          [
-            t("Rechnungsadresse"),
-            el(
-              "span",
-              { class: "note-text" },
-              billingAddress(state.recipient) || "–",
-            ),
-          ],
-          [t("E-Mail für Rechnungen"), state.recipient.email || "–"],
-          [t("UID / USt-IdNr."), state.recipient.vat_id || "–"],
-          [t("Weitere Steuerkennung"), state.recipient.tax_id || "–"],
-        ]),
-        state.customer_id
-          ? link(t("Kundeneintrag öffnen"), "#/customers/" + state.customer_id)
-          : null,
-      ].filter(Boolean),
-    );
-    electronicContainer.replaceChildren(
-      facts([
-        [t("Käuferreferenz (BT-10)"), state.buyer_reference || "–"],
-        [t("Elektronische Adresse"), state.recipient.endpoint_id || "–"],
-        [t("Adressschema"), state.recipient.endpoint_scheme || "–"],
-      ]),
+    const customer = state.recipient;
+    const selected = Boolean(state.customer_id);
+    editCustomer.hidden = recipientSummary.hidden = details.hidden = !selected;
+    contactField.hidden = !options.employees?.length;
+    if (!selected) {
+      warning.hidden = true;
+      return;
+    }
+    const address = billingAddress({ ...customer, additional_name: "" })
+      .split(/\r?\n/)
+      .filter(Boolean)
+      .join(", ");
+    const meta = [
+      customer.additional_name,
+      customer.customer_number,
+      customer.vat_id,
+    ]
+      .filter(Boolean)
+      .join(" · ");
+    recipientSummary.replaceChildren(
+      address && el("div", {}, address),
       el(
-        "p",
-        { class: "oj-helper" },
-        t(
-          "Zusatzangaben werden nur für die gewählte E-Rechnung benötigt. Verkäuferdaten kommen aus den Rechnungseinstellungen.",
-        ),
+        "div",
+        { class: "invoice-recipient-meta" },
+        contactField,
+        meta && el("span", {}, meta),
       ),
     );
+    const extra = [
+      [t("E-Mail für Rechnungen"), customer.email],
+      [t("Weitere Steuerkennung"), customer.tax_id],
+      [t("Käuferreferenz (BT-10)"), state.buyer_reference],
+      [t("Elektronische Adresse"), customer.endpoint_id],
+      [t("Adressschema"), customer.endpoint_scheme],
+    ].filter(([, value]) => value);
+    detailBody.replaceChildren(
+      extra.length
+        ? facts(extra)
+        : t("Keine weiteren Empfängerdaten hinterlegt."),
+    );
+    const required = [
+      [customer.street, t("Straße und Hausnummer")],
+      [customer.postal_code, t("Postleitzahl")],
+      [customer.city, t("Ort")],
+      [customer.country_code, t("Ländercode")],
+    ];
+    if (state.items.some((item) => item.tax_category === "AE"))
+      required.push([customer.vat_id, t("UID / USt-IdNr.")]);
+    if (state.e_invoice)
+      required.push(
+        [state.buyer_reference, t("Käuferreferenz (BT-10)")],
+        [customer.endpoint_id, t("Elektronische Adresse")],
+        [customer.endpoint_scheme, t("Adressschema")],
+      );
+    const missing = required
+      .filter(([value]) => !value)
+      .map(([, label]) => label);
+    warning.hidden = !missing.length;
+    warning.textContent = missing.length
+      ? t("Bitte beim Kunden ergänzen: {fields}.", {
+          fields: missing.join(", "),
+        })
+      : "";
+  }
+  async function editRecipient() {
+    const customerId = state.customer_id;
+    try {
+      const row = await api("/customers/" + customerId);
+      if (disposed || customerId !== state.customer_id) return;
+      await actions.entity("customers", row, async () => {
+        try {
+          const updated = await api(`${base}/options`, {
+            query: { customer_id: customerId },
+          });
+          if (disposed || customerId !== state.customer_id) return;
+          options = updated;
+          state.recipient = clone(updated.defaults.recipient);
+          state.buyer_reference = updated.defaults.buyer_reference || "";
+          customerSelect.selectedOptions[0].textContent = state.recipient.name;
+          renderRecipient();
+          renderOffers();
+        } catch (err) {
+          error.show(err, form);
+        }
+      });
+    } catch (err) {
+      error.show(err, form);
+    }
   }
   function renderOffers() {
     offerSelect.replaceChildren(
@@ -747,6 +668,7 @@ export async function invoiceEditor(id, params = new URLSearchParams()) {
       ),
     );
     offerSelect.disabled = !state.customer_id || !options.offers?.length;
+    offerPicker.hidden = offerSelect.disabled;
     contactSelect.replaceChildren(
       el("option", { value: "" }, t("Kein Ansprechpartner")),
       ...(options.employees || []).map((person) =>
@@ -790,7 +712,7 @@ export async function invoiceEditor(id, params = new URLSearchParams()) {
       }
       renderRecipient();
       renderOffers();
-      renderLines();
+      lines.render();
       changed(true);
     } catch (err) {
       customerSelect.value = oldId;
@@ -822,13 +744,40 @@ export async function invoiceEditor(id, params = new URLSearchParams()) {
     options: [],
   });
   offerSelect = offerField.querySelector("select");
-  recipientContainer = el("div", { class: "oj-stack" });
-  electronicContainer = el("div", { class: "oj-stack" });
-  const electronicDetails = el(
+  for (const wrapper of [customerField, contactField])
+    wrapper.querySelector("label").classList.add("oj-sr-only");
+  const editCustomer = button(t("Bearbeiten"), editRecipient, {
+    compact: true,
+    iconName: "arrow-up-right-from-square",
+  });
+  const recipientSummary = el("div", { class: "invoice-recipient-summary" });
+  const warning = el("p", {
+    class: "oj-alert oj-alert-warning",
+    role: "status",
+    hidden: true,
+  });
+  const detailBody = el("div", { class: "invoice-recipient-body" });
+  const details = el(
     "details",
-    { class: "oj-accordion", open: state.e_invoice || undefined },
-    el("summary", {}, t("Zusätzliche E-Rechnungsangaben")),
-    el("div", { class: "oj-accordion-body" }, electronicContainer),
+    {},
+    el("summary", {}, t("Weitere Empfängerdaten")),
+    detailBody,
+  );
+  const recipientSection = el(
+    "section",
+    {
+      class: "invoice-recipient",
+      "aria-label": t("Kunde und Empfänger"),
+    },
+    el(
+      "div",
+      { class: "invoice-recipient-title" },
+      customerField,
+      editCustomer,
+    ),
+    recipientSummary,
+    warning,
+    details,
   );
   const check = el("input", {
     type: "checkbox",
@@ -836,7 +785,7 @@ export async function invoiceEditor(id, params = new URLSearchParams()) {
     checked: state.e_invoice,
     onchange: (event) => {
       state.e_invoice = event.target.checked;
-      electronicDetails.open = state.e_invoice;
+      renderRecipient();
       changed();
     },
   });
@@ -871,22 +820,17 @@ export async function invoiceEditor(id, params = new URLSearchParams()) {
   const previewButton = button(
     t("Vorschau ansehen"),
     async () => {
+      if (saving) return;
+      // WebKit requires a same-origin URL and a synchronous user gesture.
+      const viewer = window.open("/invoice-preview.html", "_blank");
       try {
+        if (!viewer)
+          throw new Error(t("Bitte Pop-ups für die PDF-Vorschau erlauben."));
         await persist();
-        preview.replaceChildren(
-          actionLink(
-            t("PDF-Vorschau öffnen"),
-            `/api${base}/drafts/${saved.id}/preview`,
-          ),
-          el(
-            "span",
-            { class: "oj-helper" },
-            t("Die Vorschau ist als Entwurf gekennzeichnet."),
-          ),
-        );
-        preview.hidden = false;
-        preview.querySelector("a").focus();
+        if (!viewer.closed)
+          viewer.location.replace(`/api${base}/drafts/${saved.id}/preview`);
       } catch (err) {
+        viewer?.close();
         error.show(err, form);
       }
     },
@@ -959,6 +903,11 @@ export async function invoiceEditor(id, params = new URLSearchParams()) {
     form.setAttribute("aria-busy", String(value));
   }
   async function persist() {
+    const invalid = lines.invalidTotal();
+    if (invalid) {
+      invalid.reportValidity();
+      throw new Error(invalid.validationMessage);
+    }
     if (saving)
       throw new Error(
         t("Bitte warte, bis der aktuelle Vorgang abgeschlossen ist."),
@@ -1002,13 +951,70 @@ export async function invoiceEditor(id, params = new URLSearchParams()) {
     event.preventDefault();
     saveDraft();
   });
-  form.append(
-    panel(
-      t("Kunde und Empfänger"),
-      el("div", { class: "finance-form-grid" }, customerField, contactField),
-      recipientContainer,
+  const offerPicker = el(
+    "div",
+    { class: "invoice-offer-picker oj-cluster" },
+    offerField,
+    button(
+      t("Angebot übernehmen"),
+      () => {
+        const offer = options.offers?.find(
+          (item) => item.id === offerSelect.value,
+        );
+        if (!offer) return;
+        const replacesPlaceholder =
+          state.items.length === 1 &&
+          state.items[0] === placeholderLine &&
+          !editedItems.has(placeholderLine);
+        if (
+          !replacesPlaceholder &&
+          ((state.items.some((item) => item.customer_service_id) &&
+            state.currency !== offer.currency) ||
+            (state.items.some(
+              (item) => item.name || item.unit_price !== "0.00",
+            ) &&
+              state.currency !== offer.currency))
+        ) {
+          error.show(
+            new Error(
+              t(
+                "Alle übernommenen Angebote müssen dieselbe Währung wie die Rechnung haben.",
+              ),
+            ),
+            form,
+          );
+          return;
+        }
+        if (
+          replacesPlaceholder ||
+          (state.items.length === 1 &&
+            !state.items[0].name &&
+            state.items[0].unit_price === "0.00" &&
+            !editedItems.has(state.items[0]))
+        )
+          state.items = [];
+        state.currency = offer.currency;
+        form.elements.namedItem("currency").value = state.currency;
+        state.items.push(newLine(offer));
+        renderRecipient();
+        changed(true);
+        lines.render();
+      },
+      { iconName: "plus" },
     ),
-    panel(
+  );
+  const section = (title, ...children) =>
+    el(
+      "section",
+      { class: "invoice-section" },
+      el("h2", {}, title),
+      ...children,
+    );
+  const sheet = el(
+    "div",
+    { class: "invoice-sheet oj-panel" },
+    recipientSection,
+    section(
       t("Rechnungsdaten"),
       el(
         "div",
@@ -1062,89 +1068,42 @@ export async function invoiceEditor(id, params = new URLSearchParams()) {
         }),
       ),
     ),
-    panel(
+    section(
       t("Rechnungspositionen"),
+      offerPicker,
+      lines.node,
+      button(t("Freie Position hinzufügen"), () => lines.insert(), {
+        iconName: "plus",
+      }),
+    ),
+    section(
+      t("Hinweise"),
       el(
         "div",
-        { class: "invoice-offer-picker oj-cluster" },
-        offerField,
-        button(
-          t("Angebot übernehmen"),
-          () => {
-            const offer = options.offers?.find(
-              (item) => item.id === offerSelect.value,
-            );
-            if (!offer) return;
-            const replacesPlaceholder =
-              state.items.length === 1 &&
-              state.items[0] === placeholderLine &&
-              !editedItems.has(placeholderLine);
-            if (
-              !replacesPlaceholder &&
-              ((state.items.some((item) => item.customer_service_id) &&
-                state.currency !== offer.currency) ||
-                (state.items.some(
-                  (item) => item.name || item.unit_price !== "0.00",
-                ) &&
-                  state.currency !== offer.currency))
-            ) {
-              error.show(
-                new Error(
-                  t(
-                    "Alle übernommenen Angebote müssen dieselbe Währung wie die Rechnung haben.",
-                  ),
-                ),
-                form,
-              );
-              return;
-            }
-            if (
-              replacesPlaceholder ||
-              (state.items.length === 1 &&
-                !state.items[0].name &&
-                state.items[0].unit_price === "0.00" &&
-                !editedItems.has(state.items[0]))
-            )
-              state.items = [];
-            state.currency = offer.currency;
-            form.elements.namedItem("currency").value = state.currency;
-            state.items.push(newLine(offer));
-            changed(true);
-            renderLines();
-          },
-          { iconName: "plus" },
-        ),
+        { class: "finance-form-grid invoice-form-grid-three" },
+        control(t("Bemerkungen"), "note", {
+          type: "textarea",
+          maxlength: 10000,
+        }),
+        control(t("Zahlungstext"), "payment_text", {
+          type: "textarea",
+          maxlength: 4000,
+        }),
+        control(t("Steuerhinweis"), "tax_text", {
+          type: "textarea",
+          maxlength: 4000,
+        }),
       ),
-      el(
-        "p",
-        { class: "oj-helper" },
-        t(
-          "Angebote liefern überprüfbare Netto-Preisvorschläge. Menge und Leistungszeitraum werden nicht automatisch aus dem Abrechnungsmodell abgeleitet.",
-        ),
-      ),
-      lineContainer,
-      button(
-        t("Freie Position hinzufügen"),
-        () => {
-          state.items.push(newLine());
-          changed(true);
-          renderLines();
-        },
-        { iconName: "plus" },
-      ),
-      totals,
     ),
-    panel(
-      t("Hinweise und E-Rechnung"),
-      control(t("Bemerkungen"), "note", { type: "textarea", maxlength: 10000 }),
-      control(t("Zahlungstext"), "payment_text", {
-        type: "textarea",
-        maxlength: 4000,
-      }),
-      control(t("Steuerhinweis"), "tax_text", {
-        type: "textarea",
-        maxlength: 4000,
-      }),
+  );
+  const sidebar = el(
+    "aside",
+    { class: "invoice-sidebar oj-panel", "aria-label": t("Zusammenfassung") },
+    el("h2", {}, t("Zusammenfassung")),
+    totals,
+    el(
+      "div",
+      { class: "invoice-electronic" },
       el(
         "label",
         { class: "oj-check" },
@@ -1158,20 +1117,19 @@ export async function invoiceEditor(id, params = new URLSearchParams()) {
           "XRechnung als UBL-XML zusätzlich zum PDF. Die Ausstellung erfolgt erst nach erfolgreicher lokaler Prüfung.",
         ),
       ),
-      electronicDetails,
     ),
     error.node,
-    status,
-    preview,
     el(
       "div",
-      { class: "invoice-editor-actions oj-cluster" },
+      { class: "invoice-editor-actions" },
+      status,
       saveButton,
       previewButton,
       finalizeButton,
       removeButton,
     ),
   );
+  form.append(sheet, sidebar);
   const beforeUnload = (event) => {
     if (dirty) {
       event.preventDefault();
@@ -1181,7 +1139,7 @@ export async function invoiceEditor(id, params = new URLSearchParams()) {
   window.addEventListener("beforeunload", beforeUnload);
   renderRecipient();
   renderOffers();
-  renderLines();
+  lines.render();
   status.textContent = saved
     ? t("Entwurf gespeichert. Nummernvorschau: {number}", {
         number: saved.invoice_number || t("noch nicht vergeben"),
@@ -1190,21 +1148,20 @@ export async function invoiceEditor(id, params = new URLSearchParams()) {
   const result = [
     heading(
       saved ? t("Rechnungsentwurf bearbeiten") : t("Neue Rechnung"),
-      t(
-        "Kunde auswählen, Positionen prüfen und als Entwurf speichern oder verbindlich erstellen.",
-      ),
+      null,
       [
+        link(t("← Alle Rechnungen"), "#/invoices"),
         actionLink(
           t("Rechnungseinstellungen"),
           "#/finance-settings?tab=creation",
         ),
       ],
     ),
-    link(t("← Alle Rechnungen"), "#/invoices"),
     form,
   ];
   result.dispose = () => {
     disposed = true;
+    lines.dispose();
     clearTimeout(calculationTimer);
     calculationToken++;
     window.removeEventListener("beforeunload", beforeUnload);

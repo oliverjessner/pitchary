@@ -139,7 +139,7 @@ async function render(focus = true) {
       content = await views.activities(guarded);
     else if (section === "mcp-activities") content = mcpActivities();
     else if (section === "invoice-editor")
-      content = await invoiceEditor(id, params);
+      content = await invoiceEditor(id, params, guarded);
     else if (section === "invoices")
       content = id
         ? await financeViews.invoiceDetail(id, guarded)

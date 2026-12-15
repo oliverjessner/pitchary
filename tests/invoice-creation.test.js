@@ -1,6 +1,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import {
+  mkdtempSync,
+  rmSync,
+  writeFileSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { backup } from "node:sqlite";
@@ -140,6 +147,53 @@ test("drafts do not consume numbers, revenue or customer classification; multipl
   );
   assert.equal(crm.entity("customers", customer.id).customer_type, "customer");
   assert.deepEqual(crm.relationship(first.id), before);
+});
+
+test("the optional PDF folder receives one safe, non-overwriting copy only on issue", async (t) => {
+  const { creation, finance, draft } = await fixture(t);
+  const folder = mkdtempSync(path.join(tmpdir(), "pitchary-issue-"));
+  t.after(() => rmSync(folder, { recursive: true, force: true }));
+  await assert.rejects(
+    creation.saveSettings({ pdf_folder: "relative" }),
+    /absoluten/,
+  );
+  await creation.saveSettings({ pdf_folder: folder, number_prefix: "Test/" });
+  assert.equal(creation.settings().pdf_folder, realpathSync(folder));
+  const doc = draft();
+  await creation.preview(doc.id);
+  assert.deepEqual(readdirSync(folder), []);
+  const existing = path.join(folder, "Test_00001.pdf");
+  writeFileSync(existing, "keep");
+  await creation.finalize(doc.id);
+  await creation.finalize(doc.id);
+  assert.equal(readFileSync(existing, "utf8"), "keep");
+  assert.deepEqual(
+    readFileSync(path.join(folder, "Test_00001 (1).pdf")),
+    finance.file(doc.id).data,
+  );
+  await creation.saveSettings({ pdf_folder: "" });
+  await creation.finalize(draft().id);
+  assert.equal(readdirSync(folder).length, 2);
+});
+
+test("an unavailable PDF folder leaves the draft and number intact", async (t) => {
+  const { creation, finance, draft } = await fixture(t);
+  const folder = mkdtempSync(path.join(tmpdir(), "pitchary-offline-"));
+  await creation.saveSettings({ pdf_folder: folder });
+  const doc = draft();
+  rmSync(folder, { recursive: true });
+  await assert.rejects(
+    creation.saveSettings({ pdf_folder: folder }),
+    /erreichbar/,
+  );
+  await assert.rejects(creation.finalize(doc.id), {
+    code: "invoice_pdf_folder",
+  });
+  assert.equal(creation.get(doc.id).state, "draft");
+  assert.equal(creation.settings().next_number, 1);
+  assert.deepEqual(finance.list({ category: "revenue" }), []);
+  await creation.saveSettings({ pdf_folder: "" });
+  assert.equal((await creation.finalize(doc.id)).invoice_number, "R-00001");
 });
 
 test("issued revenue comes directly from SQLite and a PDF copy in the expense folder is skipped", async (t) => {

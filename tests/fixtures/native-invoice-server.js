@@ -22,6 +22,8 @@ for (const category of ["revenue", "payable"])
     total_amount_minor: 12000,
     currency: "EUR",
   });
+const customer = app.crm.createEntity("customers", { name: "Native Preview" });
+const draft = app.invoiceCreation.create({ customer_id: customer.id });
 let closing;
 function stop() {
   closing ??= app.close().then(() => process.exit(0));
@@ -33,5 +35,8 @@ process.stdin.on("data", stop);
 process.stdin.resume();
 const address = await app.listen({ host: "127.0.0.1", port: 0 });
 process.stdout.write(
-  JSON.stringify({ url: `${address}/?desktop_token=${token}` }) + "\n",
+  JSON.stringify({
+    draftId: draft.id,
+    url: `${address}/?desktop_token=${token}`,
+  }) + "\n",
 );

@@ -1,7 +1,32 @@
 import { test, expect } from "@playwright/test";
 import { randomUUID } from "node:crypto";
-import { mkdirSync } from "node:fs";
+import { mkdirSync, realpathSync } from "node:fs";
 import { logoFormats } from "../fixtures/logo-formats.js";
+
+test("the invoice PDF folder can be set and cleared", async ({
+  page,
+  request,
+}, testInfo) => {
+  const folder = testInfo.outputPath("issued");
+  mkdirSync(folder, { recursive: true });
+  await request.patch("/api/settings", { data: { language: "de" } });
+  await page.goto("/#/finance-settings?tab=creation");
+  const input = page.locator('.invoice-creation-settings [name="pdf_folder"]');
+  for (const path of [folder, ""]) {
+    await input.fill(path);
+    await page
+      .getByRole("button", {
+        name: "Rechnungseinstellungen speichern",
+        exact: true,
+      })
+      .click();
+    await expect(
+      page.getByText("Rechnungseinstellungen gespeichert.", { exact: true }),
+    ).toBeVisible();
+    await page.reload();
+    await expect(input).toHaveValue(path ? realpathSync(path) : "");
+  }
+});
 
 test("invoice subjects follow the month and document language until edited", async ({
   page,
@@ -140,7 +165,7 @@ test("customer numbers and billing addresses are edited in the customer record a
     [editor, ["Rechnungsdatum", "Fälligkeitsdatum", "Währung"]],
     [editor, ["Leistungsdatum von", "Leistungsdatum bis"]],
     [line, ["Menge", "Einheit", "Netto-Einzelpreis"]],
-    [line, ["Steuerbehandlung", "Steuersatz (%)", "Steuergrund"]],
+    [line, ["Steuerbehandlung", "Steuersatz (%)", "Gesamt"]],
   ]) {
     const boxes = await Promise.all(
       labels.map((label) =>
@@ -166,7 +191,7 @@ test("customer numbers and billing addresses are edited in the customer record a
     [editor, ["Betreff", "Dokumentsprache", "Zahlungsziel (Tage)"]],
     [editor, ["Rechnungsdatum", "Fälligkeitsdatum", "Währung"]],
     [line, ["Menge", "Einheit", "Netto-Einzelpreis"]],
-    [line, ["Steuerbehandlung", "Steuersatz (%)", "Steuergrund"]],
+    [line, ["Steuerbehandlung", "Steuersatz (%)", "Gesamt"]],
   ]) {
     const boxes = await Promise.all(
       labels.map((label) =>
@@ -678,12 +703,22 @@ test("create a collective invoice from offers, preview, issue PDF/XML and record
   ).toBeVisible();
   await page.getByRole("link", { name: prefix, exact: true }).click();
   await expect(page.locator(".invoice-line")).toHaveCount(2);
+  const previewPath = `/api/finance/creation/drafts/${draftId}/preview`;
+  const opening = page
+    .context()
+    .waitForEvent(
+      "request",
+      (r) => r.url().endsWith(previewPath) && r.isNavigationRequest(),
+    );
+  const popup = page.waitForEvent("popup");
   await page
     .getByRole("button", { name: "Vorschau ansehen", exact: true })
     .click();
+  await opening;
+  await (await popup).close();
   await expect(
-    page.getByRole("link", { name: "PDF-Vorschau öffnen", exact: true }),
-  ).toBeVisible();
+    page.getByRole("link", { name: "PDF-Vorschau öffnen" }),
+  ).toHaveCount(0);
   const preview = await request.get(
     `/api/finance/creation/drafts/${draftId}/preview`,
   );
@@ -788,4 +823,205 @@ test("create a collective invoice from offers, preview, issue PDF/XML and record
   ).toBe(true);
   expect(pageErrors).toEqual([]);
   await request.patch("/api/settings", { data: { language: "de" } });
+});
+
+test("compact invoice lines support keyboard entry, totals, details, menus and drag sorting", async ({
+  page,
+  request,
+}, testInfo) => {
+  await request.patch("/api/settings", { data: { language: "de" } });
+  const customer = await (
+    await request.post("/api/customers", {
+      data: { name: "Tabelle " + randomUUID() },
+    })
+  ).json();
+  await page.setViewportSize({ width: 1600, height: 980 });
+  await page.goto("/#/invoice-editor?customer_id=" + customer.id);
+  const items = page.getByRole("table", { name: "Rechnungspositionen" });
+  const rows = items.locator(".invoice-line");
+  const first = rows.first();
+  const byName = (row, name) => row.locator('[name="' + name + '"]');
+  const title = byName(first, "name");
+  await title.fill("Redaktion");
+  await title.press("Tab");
+  await expect(byName(first, "quantity")).toBeFocused();
+  await byName(first, "quantity").fill("3");
+  await byName(first, "unit_price").fill("100,00");
+  await byName(first, "tax_category").selectOption("AE");
+  await expect(byName(first, "line_total")).toHaveValue("300,00");
+  await byName(first, "line_total").fill("100,00");
+  await expect(byName(first, "unit_price")).toHaveValue("33,3333");
+  await expect(page.locator(".invoice-totals")).toContainText("100,00");
+  await first.getByRole("button", { name: "Positionsdetails" }).click();
+  await byName(first, "description").fill("Details der Leistung");
+  await byName(first, "tax_reason").fill("Reverse Charge");
+  await first.getByRole("button", { name: "Positionsdetails" }).click();
+  await expect(byName(first, "tax_reason")).toBeHidden();
+  await title.press("Enter");
+  await expect(rows).toHaveCount(2);
+  const second = rows.nth(1);
+  await expect(byName(second, "name")).toBeFocused();
+  await byName(second, "name").fill("Recherche");
+  await byName(second, "unit_price").fill("40");
+  const menu = (row) => row.getByRole("button", { name: "Positionsmenü" });
+  const action = async (row, name) => {
+    await menu(row).click();
+    await row.getByRole("menuitem", { name }).click();
+  };
+  await menu(first).click();
+  await page.keyboard.press("Escape");
+  await expect(menu(first)).toBeFocused();
+  await action(first, "Position duplizieren");
+  await expect(rows).toHaveCount(3);
+  await expect(byName(second, "description")).toHaveValue(
+    "Details der Leistung",
+  );
+  await action(second, "Position nach unten");
+  await expect(byName(second, "name")).toHaveValue("Recherche");
+  await action(second, "Position nach oben");
+  await expect(title).toHaveValue("Recherche");
+  await action(second, "Position entfernen");
+  await expect(rows).toHaveCount(2);
+  await first.locator(".invoice-grip").dragTo(second.locator(".invoice-grip"));
+  await expect(title).toHaveValue("Redaktion");
+  await expect(byName(first, "line_total")).toHaveValue("100,00");
+  await page.getByRole("button", { name: "Entwurf speichern" }).click();
+  await expect(page).toHaveURL(/#\/invoice-editor\/[0-9a-f-]{36}$/);
+  await page.reload();
+  await expect(title).toHaveValue("Redaktion");
+  await expect(byName(second, "name")).toHaveValue("Recherche");
+  for (let i = 2; i < 10; i++) await action(first, "Position duplizieren");
+  await expect(rows).toHaveCount(10);
+  const heights = await rows.evaluateAll((elements) =>
+    elements.map((node) => node.getBoundingClientRect().height),
+  );
+  for (const height of heights) {
+    expect(height).toBeGreaterThanOrEqual(48);
+    expect(height).toBeLessThanOrEqual(56);
+  }
+  await expect(byName(first, "line_total")).toHaveValue("100,00");
+  await items.screenshot({ path: testInfo.outputPath("ten-lines.png") });
+  await byName(first, "quantity").fill("1000");
+  await byName(first, "line_total").fill("0,01");
+  await expect(page.locator(".invoice-totals")).toContainText(
+    "vier Nachkommastellen",
+  );
+  await byName(first, "unit_price").fill("1");
+  await expect(byName(first, "line_total")).toHaveValue("1000,00");
+});
+
+test("the compact recipient shows only relevant warnings and edits the customer without losing lines", async ({
+  page,
+  request,
+}) => {
+  await request.patch("/api/settings", { data: { language: "de" } });
+  const name = "Empfänger " + randomUUID().slice(0, 8);
+  const customer = await (
+    await request.post("/api/customers", {
+      data: {
+        name,
+        street: "Testweg 1",
+        postal_code: "1010",
+        city: "Wien",
+        country_code: "AT",
+        tax_id: "TEST-ALTERNATIVE",
+      },
+    })
+  ).json();
+  const person = await (
+    await request.post("/api/employees", {
+      data: { name: "Alex Beispiel", customer_id: customer.id },
+    })
+  ).json();
+  await page.goto("/#/invoice-editor?customer_id=" + customer.id);
+  const section = page.locator(".invoice-recipient");
+  const warning = section.locator(".oj-alert");
+  await expect(section).toContainText("Testweg 1, 1010 Wien, AT");
+  await section
+    .getByLabel("Ansprechpartner", { exact: true })
+    .selectOption(person.id);
+  const height = (await section.boundingBox()).height;
+  expect(height).toBeGreaterThanOrEqual(120);
+  expect(height).toBeLessThanOrEqual(150);
+  await expect(warning).toBeHidden();
+  await expect(section.getByText("E-Mail für Rechnungen")).toHaveCount(0);
+  const extra = section.getByText("TEST-ALTERNATIVE");
+  await expect(extra).toBeHidden();
+  await section.getByText("Weitere Empfängerdaten").click();
+  await expect(extra).toBeVisible();
+  await section.getByText("Weitere Empfängerdaten").click();
+  await page
+    .getByLabel("Bezeichnung", { exact: true })
+    .fill("Ungespeicherte Beratung");
+  await page.getByLabel("Steuerbehandlung", { exact: true }).selectOption("AE");
+  await expect(warning).toContainText("UID / USt-IdNr.");
+  await expect(warning).not.toContainText("Käuferreferenz");
+  const electronic = page.getByLabel("E-Rechnung zusätzlich erstellen");
+  await electronic.check();
+  await expect(warning).toContainText("Käuferreferenz (BT-10)");
+  await expect(warning).toContainText("Elektronische Adresse");
+  await electronic.uncheck();
+  await section.getByRole("button", { name: "Bearbeiten" }).click();
+  const dialog = page.getByRole("dialog", { name: "Bearbeiten" });
+  await dialog.getByLabel("Name", { exact: true }).fill(name + " GmbH");
+  await dialog
+    .getByLabel("UID / USt-IdNr.", { exact: true })
+    .fill("ATU12345678");
+  await dialog.getByRole("button", { name: "Speichern" }).click();
+  await expect(
+    section.locator('[name="customer_id"] option:checked'),
+  ).toHaveText(name + " GmbH");
+  await expect(section).toContainText("ATU12345678");
+  await expect(
+    section.getByLabel("Ansprechpartner", { exact: true }),
+  ).toHaveValue(person.id);
+  await expect(warning).toBeHidden();
+  await expect(page.getByLabel("Bezeichnung", { exact: true })).toHaveValue(
+    "Ungespeicherte Beratung",
+  );
+  await page.getByRole("button", { name: "Entwurf speichern" }).click();
+  await expect(page).toHaveURL(/#\/invoice-editor\/[0-9a-f-]{36}$/);
+  await page.reload();
+  await expect(section).toContainText("ATU12345678");
+  await expect(
+    section.getByLabel("Ansprechpartner", { exact: true }),
+  ).toHaveValue(person.id);
+});
+
+test("invoice layout keeps compact rows alongside totals and stacks on small screens", async ({
+  page,
+  request,
+}) => {
+  await request.patch("/api/settings", { data: { language: "de" } });
+  await page.setViewportSize({ width: 1920, height: 1000 });
+  await page.goto("/#/invoice-editor");
+  const editor = page.locator(".invoice-editor");
+  const sheet = editor.locator(".invoice-sheet");
+  const sidebar = editor.locator(".invoice-sidebar");
+  const total = sidebar.locator(".invoice-totals strong");
+  await expect(total).toBeVisible();
+  await expect(editor).toHaveCSS("max-width", "1600px");
+  await expect(editor).toHaveCSS("column-gap", "24px");
+  await expect(total).toHaveCSS("font-size", "30px");
+  await expect(total).toHaveCSS("font-weight", "600");
+  await expect(sheet.locator('[name="subject"]')).toHaveCSS("height", "36px");
+  await expect(sheet.locator(".oj-panel")).toHaveCount(0);
+  for (const width of [1920, 1440, 1280, 1024, 768, 375, 320]) {
+    await page.setViewportSize({ width, height: 960 });
+    const main = await sheet.boundingBox();
+    const side = await sidebar.boundingBox();
+    if (width >= 1280) {
+      expect(side.width).toBe(320);
+      expect(Math.abs(side.x - main.x - main.width - 24)).toBeLessThan(1);
+      expect(Math.abs(side.y - main.y)).toBeLessThan(1);
+    } else expect(side.y).toBeGreaterThan(main.y + main.height);
+    if (width >= 1024) {
+      const size = await page.locator(".invoice-line-main").boundingBox();
+      expect(size.height).toBeGreaterThanOrEqual(48);
+      expect(size.height).toBeLessThanOrEqual(56);
+    }
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBeLessThanOrEqual(width + 1);
+  }
 });
