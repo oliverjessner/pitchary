@@ -41,6 +41,14 @@ const section = (page, name) =>
     has: page.getByRole("heading", { name, exact: true }),
   });
 
+const currencySection = (page, currency) =>
+  page.locator(".finance-customer-currency").filter({
+    has: page.getByRole("heading", {
+      name: "Umsatz · " + currency,
+      exact: true,
+    }),
+  });
+
 async function check(page) {
   expect(
     await page.evaluate(
@@ -202,8 +210,17 @@ test("customer overview combines branding, contacts, offer history and editable 
       await expect(section(page, "Rechnungsprofil")).toContainText(
         "Beispielgasse 7",
       );
-      await expect(section(page, "Umsatz · EUR")).toContainText("1.234,56");
-      await expect(section(page, "Umsatz · USD")).toContainText("900,00");
+      const metrics = page.locator(
+        "#main > section:has(.oj-table-container[aria-label='Rechnungen']) + section:last-child",
+      );
+      await expect(metrics.getByRole("heading", { level: 2 })).toHaveText(
+        "Kennzahlen",
+      );
+      await expect(metrics.locator(".oj-panel")).toHaveCount(0);
+      await expect(metrics.locator("dl")).toHaveCount(3);
+      await expect(metrics.locator("dd").first()).toHaveText("2");
+      await expect(currencySection(page, "EUR")).toContainText("1.234,56");
+      await expect(currencySection(page, "USD")).toContainText("900,00");
       const invoices = page.getByRole("table", {
         name: "Rechnungen",
         exact: true,
@@ -339,7 +356,7 @@ test("customer overview combines branding, contacts, offer history and editable 
     await expect(
       invoiceRow.getByRole("radio", { name: "Bezahlt", exact: true }),
     ).toBeChecked();
-    const open = section(page, "Umsatz · EUR")
+    const open = currencySection(page, "EUR")
       .locator(".oj-metric")
       .filter({ hasText: "Noch offen" });
     await expect(open.locator(".oj-metric-value")).toContainText("0,00");

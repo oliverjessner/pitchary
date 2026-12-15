@@ -328,7 +328,15 @@
   min-inline-size: 0;
   overflow-wrap: anywhere;
 }
+.finance-customer-currency {
+  border-block-start: 1px solid var(--oj-border);
+  padding-block-start: var(--oj-space-4);
+}
+.finance-customer-metrics dd {
+  margin: 0;
+}
 .finance-customer-metrics {
+  margin: 0;
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--oj-space-4);

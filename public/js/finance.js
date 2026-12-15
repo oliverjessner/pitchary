@@ -2004,36 +2004,14 @@ export function withFinanceRefresh(nodes, actions) {
 }
 
 export function customerFinanceSections(row, actions) {
-  return [
+  const figure = (label, value) =>
     el(
       "div",
-      { class: "finance-customer-metrics" },
-      metric(t("Rechnungen"), row.invoice_count || 0),
-      metric(t("Seit letzter Rechnung"), customerDays(row)),
-      metric(
-        t("Kundenbeziehung"),
-        row.invoice_count
-          ? row.active_months === 1
-            ? t("{count} Monat", { count: row.active_months })
-            : t("{count} Monate", { count: row.active_months })
-          : "–",
-      ),
-    ),
-    ...currencyMetrics(row).map((stat) =>
-      panel(
-        t("Umsatz · {currency}", { currency: stat.currency }),
-        el(
-          "div",
-          { class: "finance-customer-metrics" },
-          metric(t("Umsatz gesamt"), money(currencyTotal(stat), stat.currency)),
-          metric(
-            t("Pro aktivem Monat"),
-            money(currencyAverage(stat), stat.currency),
-          ),
-          metric(t("Noch offen"), money(stat.open_amount_minor, stat.currency)),
-        ),
-      ),
-    ),
+      { class: "oj-metric" },
+      el("dt", { class: "oj-metric-label" }, label),
+      el("dd", { class: "oj-metric-value" }, value),
+    );
+  return [
     panel(
       t("Rechnungsprofil"),
       button(
@@ -2069,6 +2047,50 @@ export function customerFinanceSections(row, actions) {
       ]),
     ),
     panel(t("Rechnungen"), invoiceTable(row.invoices || [], actions)),
+    panel(
+      t("Kennzahlen"),
+      el(
+        "dl",
+        { class: "finance-customer-metrics" },
+        figure(t("Rechnungen"), row.invoice_count || 0),
+        figure(t("Seit letzter Rechnung"), customerDays(row)),
+        figure(
+          t("Kundenbeziehung"),
+          row.invoice_count
+            ? row.active_months === 1
+              ? t("{count} Monat", { count: row.active_months })
+              : t("{count} Monate", { count: row.active_months })
+            : "–",
+        ),
+      ),
+      currencyMetrics(row).map((stat) =>
+        el(
+          "section",
+          { class: "finance-customer-currency oj-stack" },
+          el(
+            "h3",
+            { class: "oj-heading-4" },
+            t("Umsatz · {currency}", { currency: stat.currency }),
+          ),
+          el(
+            "dl",
+            { class: "finance-customer-metrics" },
+            figure(
+              t("Umsatz gesamt"),
+              money(currencyTotal(stat), stat.currency),
+            ),
+            figure(
+              t("Pro aktivem Monat"),
+              money(currencyAverage(stat), stat.currency),
+            ),
+            figure(
+              t("Noch offen"),
+              money(stat.open_amount_minor, stat.currency),
+            ),
+          ),
+        ),
+      ),
+    ),
   ];
 }
 

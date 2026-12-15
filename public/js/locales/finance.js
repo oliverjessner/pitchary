@@ -224,6 +224,7 @@ export default {
   Ergänzt: "Enriched",
   "Prüfung fehlgeschlagen": "Check failed",
   "Keine Angaben gefunden": "No details found",
+  Kennzahlen: "Key figures",
   Kundenbeziehung: "Customer relationship",
   "{count} Monat": "{count} month",
   "{count} Monate": "{count} months",
