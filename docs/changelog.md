@@ -1,3 +1,15 @@
+# 1.4.0
+
+- Show saved customer and billing details in the customer overview.
+- Edit customer details, billing information and tags in one form.
+- Group customer metrics in one card below the invoices.
+- Remove the global “New offer” bar and redundant form hints.
+- Read issued invoices directly from the database. Only scan folders for expenses.
+- Combine folder monitoring and invoice recognition in one settings tab.
+- Choose between Codex CLI and the OpenAI API for expense invoice recognition.
+- Use i18next for offline German and English translations and plural forms.
+- Fix a permissions error when copying Java files during desktop builds.
+
 # 1.3.0
 
 - Persist MCP tool actions, including reads, errors and partial batch outcomes, in a separate activity log with a filtered, paginated German/English table.
