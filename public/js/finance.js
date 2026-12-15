@@ -1,8 +1,6 @@
 import { api } from "./api.js";
 import { t, getLocale } from "./i18n.js";
-import { languagePreferences } from "./app-settings.js";
-import { appearancePreferences } from "./appearance.js";
-import { showAbout } from "./about.js";
+import { appSettings } from "./app-settings.js";
 import { showForm } from "./dialogs.js";
 import { toast, confirmDialog } from "../vendor/oj-designsystem/index.js";
 import {
@@ -2333,11 +2331,12 @@ export async function financeSettings(actions, params = new URLSearchParams()) {
       !row.openai_api_key_present &&
       !keyField.querySelector("input").value.trim();
   });
+  const general = appSettings(row.app_version);
   const sections = [
     {
       id: "general",
       label: t("Allgemein"),
-      content: [languagePreferences(), appearancePreferences()],
+      content: general.content,
     },
     {
       id: "company",
@@ -2393,6 +2392,8 @@ export async function financeSettings(actions, params = new URLSearchParams()) {
         id: "settings-panel-" + section.id,
         "aria-labelledby": "settings-tab-" + section.id,
       },
+      section.id !== "general" &&
+        el("h1", { class: "oj-sr-only" }, t("Einstellungen")),
       section.content,
     );
     tabs.append(content);
@@ -2409,27 +2410,10 @@ export async function financeSettings(actions, params = new URLSearchParams()) {
       "#/finance-settings" + (next.size ? "?" + next : ""),
     );
   });
-  const result = [
-    heading(
-      t("Einstellungen"),
-      t("Sprache, Rechnungsordner, Firmenangaben und automatische Erkennung."),
-    ),
-    tabs,
-    el(
-      "footer",
-      { class: "finance-app-version oj-cluster" },
-      el(
-        "span",
-        { class: "oj-small oj-muted" },
-        t("Version "),
-        window.pitcharyDesktop?.version ?? row.app_version ?? "–",
-      ),
-      button(t("Über Pitchary"), showAbout, {
-        compact: true,
-        iconName: "circle-info",
-      }),
-    ),
-  ];
-  result.dispose = creationSettings.dispose;
+  const result = [tabs];
+  result.dispose = () => {
+    general.dispose();
+    creationSettings.dispose();
+  };
   return result;
 }

@@ -102,6 +102,7 @@ test("the shipped browser assets match the installed design system and expose it
     "applyTheme",
     "createAboutPanel",
     "createAboutModal",
+    "createAppSettings",
     "openDialog",
     "closeDialog",
   ])

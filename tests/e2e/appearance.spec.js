@@ -8,8 +8,12 @@ import { buildApp } from "../../src/server/app.js";
 import { createScreenshotApp } from "../../scripts/screenshot-demo.js";
 
 const theme = (page) => page.locator("html");
-const toggle = (page) =>
-  page.getByRole("button", { name: "Dunkles Design", exact: true });
+const choice = (page, name) => page.getByRole("radio", { name, exact: true });
+const selectTheme = (page, name) =>
+  page
+    .getByRole("radiogroup", { name: "Darstellung" })
+    .getByText(name, { exact: true })
+    .click();
 async function ready(page) {
   await expect(page.locator("#main")).toHaveAttribute("aria-busy", "false");
   await expect(page.getByRole("heading", { level: 1 })).not.toHaveText(
@@ -43,7 +47,7 @@ async function fixture(selected = null) {
   return { app, origin: await app.listen({ host: "127.0.0.1", port: 0 }) };
 }
 
-test("the standard Appearance toggle follows the system, saves keyboard changes and restores the explicit preference", async ({
+test("shared appearance controls follow the system and persist keyboard choices", async ({
   page,
 }) => {
   const { app, origin } = await fixture();
@@ -52,13 +56,13 @@ test("the standard Appearance toggle follows the system, saves keyboard changes 
     await page.goto(origin + "/#/finance-settings");
     await ready(page);
     await expect(
-      page.getByRole("heading", { name: "Appearance", exact: true }),
+      page.getByRole("heading", { name: "Darstellung", exact: true }),
     ).toBeVisible();
-    await expect(toggle(page)).toHaveAttribute("aria-pressed", "true");
+    await expect(choice(page, "System")).toBeChecked();
     await page.emulateMedia({ colorScheme: "light" });
     await expect(theme(page)).toHaveAttribute("data-oj-theme", "light");
-    await expect(toggle(page)).toHaveAttribute("aria-pressed", "false");
-    await toggle(page).focus();
+    await expect(choice(page, "System")).toBeChecked();
+    await choice(page, "Dunkel").focus();
     const saved = page.waitForResponse(
       (response) =>
         response.url().endsWith("/api/settings/appearance") &&
@@ -67,19 +71,145 @@ test("the standard Appearance toggle follows the system, saves keyboard changes 
     await page.keyboard.press("Space");
     expect((await saved).ok()).toBe(true);
     await expect(theme(page)).toHaveAttribute("data-oj-theme", "dark");
-    await expect(toggle(page)).toBeFocused();
+    await expect(choice(page, "Dunkel")).toBeFocused();
     await page.reload();
     await ready(page);
     await expect(theme(page)).toHaveAttribute("data-oj-theme", "dark");
     expect(app.appSettings.appearance().theme).toBe("dark");
-    await page
-      .getByRole("button", { name: "Systemdesign verwenden", exact: true })
-      .click();
+    await selectTheme(page, "System");
     await expect(theme(page)).toHaveAttribute("data-oj-theme", "light");
     await expect.poll(() => app.appSettings.appearance().theme).toBe(null);
     await page.emulateMedia({ colorScheme: "dark" });
     await expect(theme(page)).toHaveAttribute("data-oj-theme", "dark");
     await check(page);
+  } finally {
+    await app.close();
+  }
+});
+
+test("choosing the current system color still saves the override and returning to System removes it", async ({
+  page,
+}) => {
+  const { app, origin } = await fixture();
+  try {
+    await page.emulateMedia({ colorScheme: "light" });
+    await page.goto(origin + "/#/finance-settings");
+    await ready(page);
+    await expect(choice(page, "System")).toBeChecked();
+    await selectTheme(page, "Hell");
+    await expect.poll(() => app.appSettings.appearance().theme).toBe("light");
+    expect(await page.evaluate(() => localStorage.getItem("oj-theme"))).toBe(
+      "light",
+    );
+    await page.reload();
+    await ready(page);
+    await expect(choice(page, "Hell")).toBeChecked();
+    await page.emulateMedia({ colorScheme: "dark" });
+    await expect(theme(page)).toHaveAttribute("data-oj-theme", "light");
+    await page.emulateMedia({ colorScheme: "light" });
+    await selectTheme(page, "System");
+    await expect.poll(() => app.appSettings.appearance().theme).toBe(null);
+    expect(
+      await page.evaluate(() => localStorage.getItem("oj-theme")),
+    ).toBeNull();
+    await page.emulateMedia({ colorScheme: "dark" });
+    await expect(theme(page)).toHaveAttribute("data-oj-theme", "dark");
+    await expect(choice(page, "System")).toBeChecked();
+  } finally {
+    await app.close();
+  }
+});
+
+test("shared language events use SQLite, allow retry and keep the theme and unrelated keys intact", async ({
+  page,
+}) => {
+  const { app, origin } = await fixture("dark");
+  try {
+    await page.goto(origin + "/#/dashboard");
+    await ready(page);
+    await page.evaluate(() => {
+      localStorage.setItem("oj-language", "en");
+      document.addEventListener("oj:languagechange", (event) => {
+        window.lastLanguage = event.detail.language;
+      });
+    });
+    await page.goto(origin + "/#/finance-settings");
+    await ready(page);
+    await expect(choice(page, "Deutsch")).toBeChecked();
+    await expect(choice(page, "Dunkel")).toBeChecked();
+    const requests = [];
+    await page.route("**/api/settings", (route) => {
+      if (route.request().method() !== "PATCH") return route.continue();
+      requests.push(route.request().postDataJSON());
+      if (requests.length === 1)
+        return route.fulfill({
+          status: 503,
+          json: { error: { message: "Unavailable" } },
+        });
+      return route.continue();
+    });
+    await page
+      .locator(".oj-app-settings")
+      .getByText("English", { exact: true })
+      .click();
+    await expect(page.getByRole("status")).toHaveText(
+      "Sprache konnte nicht gespeichert werden.",
+    );
+    expect(await page.evaluate(() => window.lastLanguage)).toBe("en");
+    expect(app.appSettings.get().language).toBe("de");
+    await page.getByRole("button", { name: "Erneut speichern" }).click();
+    await expect(page.locator("html")).toHaveAttribute("lang", "en");
+    await expect(
+      page.getByRole("navigation", { name: "Main navigation" }),
+    ).toBeVisible();
+    await expect(choice(page, "English")).toBeChecked();
+    await expect(choice(page, "Dark")).toBeChecked();
+    expect(requests).toEqual([{ language: "en" }, { language: "en" }]);
+    expect(app.appSettings.appearance().theme).toBe("dark");
+    await page
+      .locator(".oj-app-settings")
+      .getByText("Deutsch", { exact: true })
+      .click();
+    await expect(page.locator("html")).toHaveAttribute("lang", "de");
+    await expect(choice(page, "Deutsch")).toBeChecked();
+    expect(await page.evaluate(() => localStorage.getItem("oj-language"))).toBe(
+      "en",
+    );
+    expect(app.appSettings.get().language).toBe("de");
+  } finally {
+    await app.close();
+  }
+});
+
+test("leaving Settings releases shared controls without stopping the app theme", async ({
+  page,
+}) => {
+  const { app, origin } = await fixture();
+  try {
+    await page.emulateMedia({ colorScheme: "light" });
+    await page.goto(origin + "/#/finance-settings");
+    await ready(page);
+    await page.evaluate(() => {
+      window.previousSettings = document.querySelector(".oj-app-settings");
+      location.hash = "#/dashboard";
+    });
+    await expect(page.locator(".oj-app-settings")).toHaveCount(0);
+    await page.emulateMedia({ colorScheme: "dark" });
+    await expect(theme(page)).toHaveAttribute("data-oj-theme", "dark");
+    await page.evaluate(() => {
+      const old = window.previousSettings;
+      old
+        .querySelector('input[value="light"]')
+        .dispatchEvent(new Event("change", { bubbles: true }));
+      old.querySelector("button").click();
+      location.hash = "#/finance-settings";
+    });
+    await expect(page.locator(".oj-app-settings")).toHaveCount(1);
+    await expect(choice(page, "System")).toBeChecked();
+    await expect(page.locator(".oj-about-modal")).toHaveCount(0);
+    expect(app.appSettings.appearance().theme).toBeNull();
+    await selectTheme(page, "Hell");
+    await expect.poll(() => app.appSettings.appearance().theme).toBe("light");
   } finally {
     await app.close();
   }
@@ -98,7 +228,7 @@ test("saved theme is applied before styles and restored after a real restart on 
     await page.emulateMedia({ colorScheme: "dark" });
     await page.goto(first + "/#/finance-settings");
     await ready(page);
-    await toggle(page).click();
+    await selectTheme(page, "Hell");
     await expect.poll(() => app.appSettings.appearance().theme).toBe("light");
     const oldPort = Number(new URL(first).port);
     await app.close();
@@ -141,7 +271,7 @@ test("saved theme is applied before styles and restored after a real restart on 
     await ready(page);
     await page.waitForFunction(() => window.__firstThemeFrame !== null);
     expect(await page.evaluate(() => window.__firstThemeFrame)).toBe("light");
-    await expect(toggle(page)).toHaveAttribute("aria-pressed", "false");
+    await expect(choice(page, "Hell")).toBeChecked();
     await expect(theme(page)).toHaveAttribute("data-oj-theme", "light");
   } finally {
     gate.resolve();
@@ -178,7 +308,7 @@ test("themes remain usable with blocked browser storage and failed saves can be 
           })
         : route.continue(),
     );
-    await toggle(page).click();
+    await selectTheme(page, "Hell");
     await expect(theme(page)).toHaveAttribute("data-oj-theme", "light");
     await expect(page.getByRole("status")).toHaveText(
       "Design konnte nicht gespeichert werden.",
@@ -191,9 +321,7 @@ test("themes remain usable with blocked browser storage and failed saves can be 
     await page.reload();
     await ready(page);
     await expect(theme(page)).toHaveAttribute("data-oj-theme", "light");
-    await page
-      .getByRole("button", { name: "Systemdesign verwenden", exact: true })
-      .click();
+    await selectTheme(page, "System");
     await expect.poll(() => app.appSettings.appearance().theme).toBe(null);
     await page.emulateMedia({ colorScheme: "dark" });
     await expect(theme(page)).toHaveAttribute("data-oj-theme", "dark");

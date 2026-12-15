@@ -5,10 +5,10 @@ import { createActions } from "./dialogs.js";
 import * as views from "./views.js";
 import * as financeViews from "./finance.js";
 import { invoiceEditor } from "./invoice-editor.js";
-import { initAppearance } from "./appearance.js";
+import { initAppearance } from "./app-settings.js";
 import { initAbout } from "./about.js";
 import { mcpActivities } from "./mcp-activities.js";
-initAppearance();
+const cleanupTheme = initAppearance();
 initAbout();
 for (const node of document.querySelectorAll("[data-i18n]"))
   node.textContent = t(node.dataset.i18n);
@@ -172,10 +172,12 @@ async function render(focus = true) {
         a.setAttribute("aria-current", "page");
       else a.removeAttribute("aria-current");
     });
-    document.title =
-      (main.querySelector("h1")?.textContent ?? "CRM") + " · Pitchary";
-    if (focus) main.querySelector("h1")?.focus({ preventScroll: true });
-    else if (focusLabel) {
+    const title = main.querySelector("h1:not([hidden] *)");
+    document.title = (title?.textContent ?? "CRM") + " · Pitchary";
+    if (focus && title) {
+      title.tabIndex = -1;
+      title.focus({ preventScroll: true });
+    } else if (focusLabel) {
       [...main.querySelectorAll("button,a")]
         .find((n) => n.textContent === focusLabel)
         ?.focus({ preventScroll: true });
@@ -226,5 +228,10 @@ window.addEventListener("keydown", (event) => {
   search.select();
 });
 window.addEventListener("hashchange", () => render());
+window.addEventListener("pagehide", (event) => {
+  if (event.persisted) return;
+  cleanup();
+  cleanupTheme();
+});
 window.addEventListener("resize", () => revealPipelineNavigation(generation));
 await render();

@@ -42,11 +42,11 @@ Download the DMG from the [latest release](https://github.com/oliverjessner/pitc
 
 The app is currently not notarized. If macOS blocks the first launch, allow it under **System Settings → Privacy & Security → Open Anyway**.
 
-## Light and dark appearance
+## Appearance and language
 
-Choose your theme in **Settings → General → Appearance**, or follow your system preference. Your selection stays in place after restarting the app.
+Choose System, Light or Dark and switch between English and German in **Settings → General**. Pitchary remembers both choices after a restart.
 
-![Light appearance with the shared theme toggle in app settings](src-tauri/screenshots/appearance-light.png)
+![Light appearance in app settings](src-tauri/screenshots/appearance-light.png)
 
 Open **About Pitchary** in Settings or from the native app menu to view the app version, license and project links in the shared OJ dialog.
 

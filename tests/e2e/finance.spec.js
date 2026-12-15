@@ -827,9 +827,13 @@ test("finance settings preserve company data and mask keys without a migration c
     ).toBeVisible();
     await expect(page.locator(".finance-tabs")).toHaveCount(0);
     await expect(page.locator("body")).not.toContainText(/legacy/i);
-    await expect(page.locator(".finance-app-version > span")).toHaveText(
-      "Version " + version,
+    const identity = page.locator(".oj-app-settings-identity");
+    await expect(identity.getByRole("heading")).toHaveText("Pitchary");
+    await expect(identity.locator("img")).toHaveAttribute(
+      "src",
+      "/favicon.svg",
     );
+    await expect(identity.locator("p")).toHaveText(version);
     await expect(page.locator('[name="company_address"]')).toHaveCount(0);
     await expect(page.getByLabel("Firmenadresse", { exact: true })).toHaveCount(
       0,
@@ -854,7 +858,7 @@ test("finance settings preserve company data and mask keys without a migration c
     await expect(
       page
         .getByRole("tabpanel", { name: "Allgemein", exact: true })
-        .getByLabel("Sprache der Oberfläche", { exact: true }),
+        .getByRole("radiogroup", { name: "Sprache", exact: true }),
     ).toBeVisible();
     await expect(page.locator(".finance-settings-form")).toBeHidden();
     await expect(page.locator("form form")).toHaveCount(0);
@@ -1094,13 +1098,16 @@ test("general settings keep language and finance forms separate across tabs and 
         "true",
       );
       await expect(page.getByRole("tabpanel")).toHaveCount(1);
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+        "Einstellungen",
+      );
       await expect(page.getByRole("tabpanel")).toHaveAttribute(
         "id",
         `settings-panel-${active}`,
       );
       if (active === "general") {
         await expect(
-          general.getByLabel("Sprache der Oberfläche", { exact: true }),
+          general.getByRole("radiogroup", { name: "Sprache", exact: true }),
         ).toBeVisible();
         await expect(finance).toBeHidden();
       } else if (active === "company") {
@@ -1129,18 +1136,14 @@ test("general settings keep language and finance forms separate across tabs and 
     }
   }
   await expect(page.locator("form form")).toHaveCount(0);
+  const radios = general.locator('.oj-app-settings input[type="radio"]');
+  await expect(radios).toHaveCount(5);
   expect(
-    await general
-      .locator('[name="language"]')
-      .evaluate(
-        (control) =>
-          control.form !== null &&
-          control.form !== document.querySelector(".finance-settings-form"),
-      ),
+    await radios.evaluateAll((inputs) => inputs.every((input) => !input.form)),
   ).toBe(true);
   for (const id of ["company", "creation", "outgoing"])
     await expect(
-      page.locator(`#settings-panel-${id} [name="language"]`),
+      page.locator(`#settings-panel-${id} .oj-app-settings`),
     ).toHaveCount(0);
 
   const companyTab = page.locator("#settings-tab-company");
