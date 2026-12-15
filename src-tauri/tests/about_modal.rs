@@ -19,7 +19,9 @@ fn main() {
         thread,
         time::{Duration, Instant},
     };
-    use tauri::{Manager, WebviewWindow};
+    use tauri::{Manager, WebviewWindow, WindowEvent};
+
+    const TIMEOUT: Duration = Duration::from_secs(15);
 
     fn evaluate(window: &WebviewWindow, script: &str) -> Result<serde_json::Value, String> {
         let (tx, rx) = mpsc::channel();
@@ -33,27 +35,36 @@ fn main() {
             .map_err(|error| error.to_string())?;
         serde_json::from_str(&value).map_err(|error| error.to_string())
     }
-    fn wait_until(mut condition: impl FnMut() -> bool) -> Result<(), String> {
-        let deadline = Instant::now() + Duration::from_secs(15);
+    fn wait_until(description: &str, mut condition: impl FnMut() -> bool) -> Result<(), String> {
+        let deadline = Instant::now() + TIMEOUT;
         while Instant::now() < deadline {
             if condition() {
                 return Ok(());
             }
             thread::sleep(Duration::from_millis(100));
         }
-        Err("Timed out waiting for the native About modal".into())
+        Err(format!("Timed out waiting for {description}"))
     }
     fn wait_for(window: &WebviewWindow, script: &str) -> Result<(), String> {
-        wait_until(|| evaluate(window, script).ok() == Some(serde_json::json!(true))).map_err(
-            |error| {
-                format!(
-                    "{error}: {script}; {:?}",
-                    evaluate(
-                        window,
-                        "({url:location.href,text:document.body?.innerText})"
-                    )
-                )
-            },
+        wait_until(script, || {
+            evaluate(window, script).ok() == Some(serde_json::json!(true))
+        })
+        .map_err(|error| {
+            let state = evaluate(
+                window,
+                "({route:location.hash, ready:document.readyState,
+                   open:document.querySelector('.oj-about-modal')?.open,
+                   focus:document.activeElement?.className})",
+            );
+            format!("{error}, webview={state:?}")
+        })
+    }
+    fn window_state(window: &WebviewWindow) -> String {
+        format!(
+            "minimized={:?}, visible={:?}, focused={:?}",
+            window.is_minimized(),
+            window.is_visible(),
+            window.is_focused()
         )
     }
     fn about_menu(app: &tauri::AppHandle) -> Result<(), String> {
@@ -66,6 +77,37 @@ fn main() {
             let _: () = msg_send![submenu, performActionForItemAtIndex: 0_isize];
         })
         .map_err(|error| error.to_string())
+    }
+    fn check_reopen(window: &WebviewWindow) -> Result<(), String> {
+        window.minimize().map_err(|error| error.to_string())?;
+        wait_until("the main window to minimize and lose focus", || {
+            window.is_minimized().ok() == Some(true) && window.is_focused().ok() == Some(false)
+        })
+        .map_err(|error| format!("{error}, {}", window_state(window)))?;
+
+        // Capture focus as the window reopens. Another app can take it again
+        // before WebKit reports that the dialog is open.
+        let (focused, focus_event) = mpsc::channel();
+        window.on_window_event(move |event| {
+            if matches!(event, WindowEvent::Focused(true)) {
+                let _ = focused.send(());
+            }
+        });
+        about_menu(window.app_handle())?;
+        wait_for(
+            window,
+            "document.querySelector('.oj-about-modal')?.open === true",
+        )?;
+        focus_event.recv_timeout(TIMEOUT).map_err(|error| {
+            format!(
+                "No focus event after reopening the main window ({error}), {}",
+                window_state(window)
+            )
+        })?;
+        wait_until("the main window to be restored and visible", || {
+            window.is_minimized().ok() == Some(false) && window.is_visible().ok() == Some(true)
+        })
+        .map_err(|error| format!("{error}, {}", window_state(window)))
     }
 
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
@@ -115,7 +157,7 @@ fn main() {
                         return Err("Document-start metadata differs from native Tauri package info".into());
                     }
                     about_menu(&handle)?;
-                    wait_until(|| clicks.load(Ordering::SeqCst) == 1)?;
+                    wait_until("the first native About menu event", || clicks.load(Ordering::SeqCst) == 1)?;
                     wait_for(&main, "!document.querySelector('.oj-about-modal')?.open")?;
                     main.eval("fetch('/__native/release', {method:'POST'})").map_err(|e| e.to_string())?;
                     wait_for(&main, "document.querySelector('.oj-about-modal')?.open === true")?;
@@ -125,7 +167,8 @@ fn main() {
                     }
                     wait_for(&main, "document.querySelector('.oj-about-modal [autofocus]') === document.activeElement")?;
                     for _ in 0..5 { about_menu(&handle)?; }
-                    wait_until(|| clicks.load(Ordering::SeqCst) == 6)?;
+                    wait_until("five more native About menu events", || clicks.load(Ordering::SeqCst) == 6)
+                        .map_err(|error| format!("{error}, total received: {}", clicks.load(Ordering::SeqCst)))?;
                     wait_for(&main, "document.querySelectorAll('.oj-about-modal').length === 1 && document.documentElement.dataset.ojTheme === 'light'")?;
                     main.eval("document.querySelector('.oj-about-modal [autofocus]').click(); location.hash = '#/finance-settings'").map_err(|e| e.to_string())?;
                     wait_for(&main, "document.querySelector('.oj-app-settings button') !== null")?;
@@ -133,11 +176,7 @@ fn main() {
                     wait_for(&main, "document.querySelector('.oj-about-modal')?.open === true")?;
                     main.eval("document.querySelector('.oj-about-modal [autofocus]').click()").map_err(|e| e.to_string())?;
                     wait_for(&main, "!document.querySelector('.oj-about-modal')?.open && document.activeElement === document.querySelector('.oj-app-settings button')")?;
-                    main.minimize().map_err(|e| e.to_string())?;
-                    wait_until(|| main.is_minimized().ok() == Some(true))?;
-                    about_menu(&handle)?;
-                    wait_for(&main, "document.querySelector('.oj-about-modal')?.open === true")?;
-                    wait_until(|| main.is_minimized().ok() == Some(false) && main.is_visible().ok() == Some(true) && main.is_focused().ok() == Some(true))?;
+                    check_reopen(&main)?;
                     if handle.webview_windows().len() != 1 { return Err("About created a duplicate window".into()); }
                     println!("Native About: real AppKit menu, queued startup request, Tauri metadata, singleton modal, Settings trigger, focus restoration and minimized-window reopening passed.");
                     Ok(())
