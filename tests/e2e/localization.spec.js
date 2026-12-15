@@ -166,6 +166,12 @@ test("language selection persists and translates every screen and form without c
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(
       "Settings",
     );
+    await expect(page.getByRole("tab")).toHaveText([
+      "General",
+      "Company",
+      "Invoice creation",
+      "Outgoing invoice",
+    ]);
     await expect(
       page.getByRole("tab", { name: "General", exact: true }),
     ).toHaveAttribute("aria-selected", "true");

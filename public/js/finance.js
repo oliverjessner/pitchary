@@ -2257,12 +2257,12 @@ export async function financeSettings(actions, params = new URLSearchParams()) {
       label: t("Firma"),
       content: [creationSettings.companyNode],
     },
-    { id: "outgoing", label: t("Ausgangsrechnung"), content: [form] },
     {
       id: "creation",
       label: t("Rechnungserstellung"),
       content: [creationSettings.node],
     },
+    { id: "outgoing", label: t("Ausgangsrechnung"), content: [form] },
   ];
   const requested = params.get("tab");
   const active = ["recognition", "watcher"].includes(requested)

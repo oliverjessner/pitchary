@@ -843,7 +843,12 @@ test("finance settings preserve company data and mask keys without a migration c
       name: "Ausgangsrechnung",
       exact: true,
     });
-    await expect(page.getByRole("tab")).toHaveCount(4);
+    await expect(page.getByRole("tab")).toHaveText([
+      "Allgemein",
+      "Firma",
+      "Rechnungserstellung",
+      "Ausgangsrechnung",
+    ]);
     await expect(generalTab).toHaveAttribute("aria-selected", "true");
     await expect(page.getByRole("tabpanel")).toHaveCount(1);
     await expect(
@@ -870,6 +875,14 @@ test("finance settings preserve company data and mask keys without a migration c
       await expect(page.getByLabel(label, { exact: true })).toHaveValue("");
     await expect(page.locator(".finance-settings-form")).toBeHidden();
     await companyTab.press("ArrowRight");
+    const creationTab = page.getByRole("tab", {
+      name: "Rechnungserstellung",
+      exact: true,
+    });
+    await expect(creationTab).toBeFocused();
+    await expect(creationTab).toHaveAttribute("aria-selected", "true");
+    await expect(page.locator(".invoice-creation-settings")).toBeVisible();
+    await creationTab.press("ArrowRight");
     await expect(outgoingTab).toBeFocused();
     await expect(outgoingTab).toHaveAttribute("aria-selected", "true");
     await expect(page.locator("#settings-panel-outgoing")).toContainText(
@@ -892,7 +905,7 @@ test("finance settings preserve company data and mask keys without a migration c
     await expect(companyEmail).toBeFocused();
     await companyEmail.fill(initial.company_email || "");
     await companyTab.focus();
-    await companyTab.press("ArrowRight");
+    await companyTab.press("End");
     await expect(outgoingTab).toBeFocused();
     await expect(outgoingTab).toHaveAttribute("aria-selected", "true");
     await expect(page).toHaveURL(/tab=outgoing$/);
@@ -1150,7 +1163,12 @@ test("general settings keep language and finance forms separate across tabs and 
   await expect(generalTab).toBeFocused();
   await expect(generalTab).toHaveAttribute("aria-selected", "true");
   await expect(finance).toBeHidden();
-  await expect(page.getByRole("tab")).toHaveCount(4);
+  await expect(page.getByRole("tab")).toHaveText([
+    "Allgemein",
+    "Firma",
+    "Rechnungserstellung",
+    "Ausgangsrechnung",
+  ]);
   for (const tab of await page.getByRole("tab").all())
     await expect(tab).toBeVisible();
   await check(page);
