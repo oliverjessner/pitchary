@@ -62,9 +62,10 @@ export async function buildApp({
   app.decorate("invoiceCreation", invoiceCreation);
   app.decorate("invoiceProcessor", processor);
   app.addHook("onReady", async () => processor.start());
+  // Abort active CLI processes before Fastify waits for HTTP requests to drain.
+  app.addHook("preClose", async () => processor.close());
   app.addHook("onClose", async () => {
     customerLogos.close();
-    await processor.close();
     if (!db) database.close();
   });
   app.addHook("onRequest", async (request, reply) => {

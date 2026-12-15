@@ -366,6 +366,19 @@
 .finance-invoice-dialog .form-grid {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
+.finance-provider {
+  inline-size: fit-content;
+  max-inline-size: 100%;
+}
+.finance-provider-fields {
+  min-inline-size: 0;
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+.finance-provider-fields[hidden] {
+  display: none;
+}
 .finance-settings-tabs {
   max-inline-size: 60rem;
 }

@@ -384,7 +384,7 @@ export function createFinanceActions(refresh, navigate) {
             required: true,
             wide: true,
             helper: t(
-              "Die PDF wird lokal gespeichert. Ausgabenrechnungen können mit einem hinterlegten OpenAI-Schlüssel automatisch erkannt werden. Einnahmenrechnungen werden lokal gelesen und manuell ergänzt.",
+              "Die PDF wird lokal gespeichert. Für Ausgabenrechnungen kannst du die Erkennung über die OpenAI API oder Codex CLI einrichten. Einnahmenrechnungen werden lokal gelesen und manuell ergänzt.",
             ),
           }),
         ],
@@ -1568,7 +1568,7 @@ export async function invoiceDetail(id, actions) {
             : row.ingestion_status === "pending"
               ? row.category === "payable"
                 ? t(
-                    ". Ohne OpenAI-Schlüssel bleiben die lokal erkannten Angaben zur manuellen Bearbeitung verfügbar.",
+                    ". Du kannst die Daten manuell ergänzen oder die Erkennung in den Einstellungen einrichten.",
                   )
                 : t(
                     ". Bitte ergänze die Rechnungsdaten manuell. Die PDF bleibt lokal.",
@@ -2100,6 +2100,130 @@ export async function financeSettings(actions, params = new URLSearchParams()) {
     );
   }
   updateKeyStatus();
+  const provider = el(
+    "div",
+    {
+      class: "oj-segmented finance-provider",
+      role: "radiogroup",
+      "aria-label": t("Erkennungsdienst"),
+    },
+    [
+      ["api", "OpenAI API"],
+      ["codex_cli", "Codex CLI"],
+    ].map(([value, label]) =>
+      el(
+        "label",
+        {},
+        el("input", {
+          type: "radio",
+          name: "recognition_provider",
+          value,
+          checked: value === (row.recognition_provider ?? "api"),
+        }),
+        el("span", {}, label),
+      ),
+    ),
+  );
+  const apiFields = el(
+    "fieldset",
+    { class: "finance-provider-fields oj-stack", "aria-label": "OpenAI API" },
+    keyStatus,
+    keyField,
+    field(t("Erkennungsmodell"), "model", {
+      value: row.model || "gpt-4o-mini",
+      options: models.map(({ id, label }) => [id, label]),
+      helper: t(
+        "Wird ausschließlich für die automatische Erkennung von Ausgabenrechnungen verwendet.",
+      ),
+    }),
+    el(
+      "div",
+      { class: "finance-actions finance-key-actions" },
+      button(
+        t("Schlüssel prüfen"),
+        async (event) => {
+          const control = event.currentTarget;
+          control.disabled = true;
+          try {
+            await actions.financeKeyTest(
+              form.elements.namedItem("openai_api_key").value.trim(),
+              form.elements.namedItem("model").value,
+            );
+          } finally {
+            control.disabled = false;
+          }
+        },
+        {
+          iconName: "check",
+          disabled:
+            !row.openai_api_key_present &&
+            !keyField.querySelector("input").value,
+        },
+      ),
+      row.openai_api_key_present ? keyRemove() : null,
+    ),
+  );
+  const cliStatus = el("p", {
+    class: "oj-small",
+    role: "status",
+    hidden: true,
+  });
+  const cliTest = button(
+    t("Codex CLI prüfen"),
+    async () => {
+      cliTest.disabled = true;
+      cliStatus.hidden = false;
+      cliStatus.textContent = t("Installation und Anmeldung werden geprüft …");
+      try {
+        await api(financePath + "/settings/test-cli", {
+          method: "POST",
+          body: {},
+        });
+        cliStatus.textContent = t("Codex CLI ist installiert und angemeldet.");
+      } catch (err) {
+        cliStatus.textContent = err.message;
+      } finally {
+        cliTest.disabled = false;
+      }
+    },
+    { iconName: "check" },
+  );
+  const cliFields = el(
+    "div",
+    { class: "finance-provider-fields oj-stack" },
+    el(
+      "p",
+      { class: "oj-small" },
+      t(
+        "Codex CLI nutzt deine Anmeldung und das Standardmodell der CLI. Melde dich im Terminal mit „codex login“ an. Ein API-Schlüssel in Pitchary ist dafür nicht nötig.",
+      ),
+    ),
+    el("div", { class: "finance-actions" }, cliTest, cliStatus),
+  );
+  const scan = button(t("Ordner jetzt einlesen"), () => actions.financeScan(), {
+    iconName: "folder-open",
+  });
+  const scanHint = el(
+    "p",
+    { class: "oj-helper", hidden: true },
+    t("Speichere die Änderungen vor dem Scan."),
+  );
+  function updateProvider() {
+    const cli =
+      form.elements.namedItem("recognition_provider").value === "codex_cli";
+    apiFields.hidden = cli;
+    apiFields.disabled = cli;
+    cliFields.hidden = !cli;
+    const pending =
+      cli !== (row.recognition_provider === "codex_cli") ||
+      form.elements.namedItem("payable_folder").value !==
+        (row.payable_folder || "") ||
+      (!cli &&
+        (form.elements.namedItem("model").value !== row.model ||
+          Boolean(keyField.querySelector("input").value.trim())));
+    scan.disabled = pending;
+    scanHint.hidden = !pending;
+  }
   const watchStatus = el("div", { class: "oj-stack" });
   function updateWatchStatus() {
     const { watcher = {}, tools = {} } = row;
@@ -2157,6 +2281,9 @@ export async function financeSettings(actions, params = new URLSearchParams()) {
           keyActions.querySelector("button").disabled =
             !row.openai_api_key_present;
           updateWatchStatus();
+          form.elements.namedItem("payable_folder").value =
+            row.payable_folder || "";
+          updateProvider();
           notice(t("Finanz-Einstellungen gespeichert."));
         } catch (err) {
           error.textContent = err.message;
@@ -2187,64 +2314,31 @@ export async function financeSettings(actions, params = new URLSearchParams()) {
         }),
       ),
       watchStatus,
-      button(t("Ordner jetzt einlesen"), () => actions.financeScan(), {
-        iconName: "folder-open",
-      }),
+      el("div", { class: "finance-actions" }, scan, scanHint),
     ),
     panel(
       t("Automatische Erkennung"),
-      keyStatus,
-      keyField,
-      field(t("Erkennungsmodell"), "model", {
-        value: row.model || "gpt-4o-mini",
-        options: models.map(({ id, label }) => [id, label]),
-        helper: t(
-          "Wird ausschließlich für die automatische Erkennung von Ausgabenrechnungen verwendet.",
-        ),
-      }),
+      provider,
+      apiFields,
+      cliFields,
       el(
         "p",
         { class: "oj-small oj-muted" },
         t(
-          "Nur bei Ausgabenrechnungen wird der ausgelesene Text zur automatischen Erkennung an OpenAI gesendet. Einnahmenrechnungen bleiben lokal und werden manuell ergänzt.",
+          "Beide Verfahren senden den ausgelesenen Text von Ausgabenrechnungen an OpenAI. Die PDF bleibt auf deinem Rechner.",
         ),
-      ),
-      el(
-        "div",
-        { class: "finance-actions finance-key-actions" },
-        button(
-          t("Schlüssel prüfen"),
-          async (event) => {
-            const control = event.currentTarget;
-            control.disabled = true;
-            try {
-              await actions.financeKeyTest(
-                form.elements.namedItem("openai_api_key").value.trim(),
-                form.elements.namedItem("model").value,
-              );
-            } finally {
-              control.disabled = false;
-            }
-          },
-          {
-            iconName: "check",
-            disabled:
-              !row.openai_api_key_present &&
-              !keyField.querySelector("input").value,
-          },
-        ),
-        row.openai_api_key_present ? keyRemove() : null,
       ),
     ),
     error,
     el("div", { class: "finance-actions" }, save),
   );
+  form.addEventListener("input", updateProvider);
+  form.addEventListener("change", updateProvider);
+  updateProvider();
   keyField.querySelector("input").addEventListener("input", () => {
-    const test = keyField.parentNode.querySelector("button");
-    if (test)
-      test.disabled =
-        !row.openai_api_key_present &&
-        !keyField.querySelector("input").value.trim();
+    apiFields.querySelector(".finance-key-actions button").disabled =
+      !row.openai_api_key_present &&
+      !keyField.querySelector("input").value.trim();
   });
   const sections = [
     {

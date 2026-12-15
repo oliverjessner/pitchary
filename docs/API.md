@@ -14,6 +14,14 @@ OpenAI darf ausschließlich Ausgabenrechnungen (`category = payable`) automatisc
 
 Kundenangaben werden ausschließlich über die Kunden- und Rechnungsprofil-Endpunkte gepflegt. Der bisherige Endpunkt `POST /finance/customers/:id/enrich` liefert für vorhandene Kunden **422** mit `code = customer_enrichment_disabled` und der Meldung `Kundendaten werden ausschließlich im Kundenprofil gepflegt.`; dabei wird weder ein Schlüssel entschlüsselt noch ein KI-Aufruf ausgeführt oder das Profil verändert. Die ausdrückliche Schlüsselprüfung in den Einstellungen bleibt verfügbar und überträgt keine Rechnungsdaten.
 
+### Erkennung über API oder Codex CLI
+
+`GET /api/finance/settings` liefert `recognition_provider`. Mit `PATCH /api/finance/settings` speicherst du `{"recognition_provider":"api"}` (Standard) oder `{"recognition_provider":"codex_cli"}`. Die Auswahl gilt für importierte und erneut eingelesene Ausgabenrechnungen. Beide Varianten übertragen den lokal ausgelesenen und um die hinterlegten Firmenangaben bereinigten Text an OpenAI. Die PDF bleibt auf dem Rechner. Bei einem Fehler wechselt Pitchary nie automatisch zum anderen Verfahren.
+
+- Die API verwendet den in Pitchary gespeicherten Schlüssel und das gewählte Modell. Ohne Schlüssel bleibt die Rechnung zur manuellen Bearbeitung verfügbar.
+- Codex CLI benötigt eine aktuelle Installation im Suchpfad und eine eigene Anmeldung mit `codex login`. Pitchary übergibt den Text über die Standardeingabe an `codex exec`. Die CLI nutzt ihr Standardmodell und lädt für die Erkennung keine benutzerspezifische `config.toml`. Der API-Schlüssel und die Modellauswahl in Pitchary bleiben gespeichert.
+- `POST /api/finance/settings/test-cli` mit `{}` prüft lokal die benötigten CLI-Optionen und den Anmeldestatus. Bei Erfolg liefert der Endpunkt `{"ok":true}`, bei fehlender Installation oder Anmeldung **422**. Die Prüfung sendet keine Rechnungsdaten und startet keine Modellanfrage.
+
 ## App-Einstellungen
 
 `GET /api/app-info` liefert die öffentlichen App-Informationen für den About-Dialog: `appName`, `version`, `description`, `author`, `license`, `website` und `sourceCode`. Im Desktop-Fenster stammen Name und Version stattdessen aus Tauris nativen `package_info`-Metadaten (derselben Quelle wie `getName`/`getVersion`); ein beim Dokumentstart gesetztes Objekt übergibt sie ohne zusätzliche IPC-Berechtigungen. Das native About-Menü und der Settings-Button öffnen denselben OJ-Dialog. Website und Repository werden an den vorhandenen Tauri-Popup-/Link-Handler übergeben.

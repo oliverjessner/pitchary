@@ -100,7 +100,7 @@ test("PDF import, corrections, payment status, category tags and deletion work i
     exact: true,
   });
   await expect(dialog).toContainText(
-    "Ausgabenrechnungen können mit einem hinterlegten OpenAI-Schlüssel automatisch erkannt werden.",
+    "Für Ausgabenrechnungen kannst du die Erkennung über die OpenAI API oder Codex CLI einrichten.",
   );
   await expect(dialog).toContainText(
     "Einnahmenrechnungen werden lokal gelesen und manuell ergänzt.",
@@ -889,7 +889,7 @@ test("finance settings preserve company data and mask keys without a migration c
       "Wird ausschließlich für die automatische Erkennung von Ausgabenrechnungen verwendet.",
     );
     await expect(page.locator("#settings-panel-outgoing")).toContainText(
-      "Nur bei Ausgabenrechnungen wird der ausgelesene Text zur automatischen Erkennung an OpenAI gesendet.",
+      "Beide Verfahren senden den ausgelesenen Text von Ausgabenrechnungen an OpenAI.",
     );
     await outgoingTab.press("Home");
     await expect(generalTab).toBeFocused();
@@ -1173,4 +1173,98 @@ test("general settings keep language and finance forms separate across tabs and 
     await expect(tab).toBeVisible();
   await check(page);
   expect(errors).toEqual([]);
+});
+
+test("recognition switches between API and Codex CLI without sharing keys or triggering a scan", async ({
+  page,
+  request,
+}, testInfo) => {
+  const path = "/api/finance/settings";
+  const initial = await (await request.get(path)).json();
+  const apiMode = page.getByRole("radio", { name: "OpenAI API", exact: true });
+  const cliMode = page.getByRole("radio", { name: "Codex CLI", exact: true });
+  const key = page.getByLabel("Neuer OpenAI-Schlüssel", { exact: true });
+  const model = page.getByLabel("Erkennungsmodell", { exact: true });
+  const testCLI = page.getByRole("button", {
+    name: "Codex CLI prüfen",
+    exact: true,
+  });
+  const scan = page.getByRole("button", {
+    name: "Ordner jetzt einlesen",
+    exact: true,
+  });
+  const save = page.getByRole("button", {
+    name: "Einstellungen speichern",
+    exact: true,
+  });
+  let checks = 0;
+  await page.route("**/api/finance/settings/test-cli", async (route) => {
+    expect(route.request().postDataJSON()).toEqual({});
+    if (++checks === 1)
+      return route.fulfill({
+        status: 422,
+        json: {
+          error: {
+            message: "Bitte zuerst im Terminal mit „codex login“ anmelden.",
+          },
+        },
+      });
+    await route.fulfill({ json: { ok: true } });
+  });
+  try {
+    await page.goto("/#/finance-settings?tab=outgoing");
+    await expect(apiMode).toBeChecked();
+    await expect(testCLI).toBeHidden();
+    await key.fill("sk-unsaved-fixture-7890");
+    await cliMode.check();
+    await expect(scan).toBeDisabled();
+    await expect(key).toBeDisabled();
+    await expect(key).toBeHidden();
+    await expect(model).toBeHidden();
+    await expect(
+      page.getByRole("button", { name: "Schlüssel prüfen", exact: true }),
+    ).toHaveCount(0);
+    await testCLI.click();
+    await expect(
+      page.getByText("Bitte zuerst im Terminal mit „codex login“ anmelden."),
+    ).toBeVisible();
+    await testCLI.click();
+    await expect(
+      page.getByText("Codex CLI ist installiert und angemeldet."),
+    ).toBeVisible();
+    expect(checks).toBe(2);
+    const patch = page.waitForRequest(
+      (r) => r.method() === "PATCH" && r.url().endsWith(path),
+    );
+    await save.click();
+    expect((await patch).postDataJSON()).toEqual({
+      payable_folder: initial.payable_folder || "",
+      recognition_provider: "codex_cli",
+    });
+    await expect(scan).toBeEnabled();
+    await page.reload();
+    await expect(cliMode).toBeChecked();
+    await expect(testCLI).toBeVisible();
+    expect(checks).toBe(2);
+    for (const width of [1440, 320]) {
+      await page.setViewportSize({ width, height: 900 });
+      await check(page);
+      await screenshot(page, testInfo, "cli", width);
+    }
+    await cliMode.press("ArrowLeft");
+    await expect(apiMode).toBeChecked();
+    await expect(model).toHaveValue(initial.model);
+    await expect(key).toHaveValue("");
+    await save.click();
+    await expect(scan).toBeEnabled();
+    await page.reload();
+    await expect(apiMode).toBeChecked();
+    expect(
+      (await (await request.get(path)).json()).openai_api_key_present,
+    ).toBe(initial.openai_api_key_present);
+  } finally {
+    await request.patch(path, {
+      data: { recognition_provider: initial.recognition_provider },
+    });
+  }
 });

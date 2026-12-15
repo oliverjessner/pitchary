@@ -12,6 +12,9 @@ import {
   recognitionModelIds,
 } from "../config/recognition-models.js";
 
+const providerChoice = (value) =>
+  choice(value, ["api", "codex_cli"], "recognition_provider");
+
 export function normalizeKey(value) {
   if (typeof value !== "string")
     invalid(
@@ -40,6 +43,7 @@ export function createFinanceSettings(
   };
   const read = (key) => repo.setting(key);
   const write = (key, value) => repo.saveSetting(key, value, now());
+  const provider = () => providerChoice(read("recognition_provider") || "api");
   const model = () =>
     choice(
       read("recognition_model") || defaultRecognitionModel,
@@ -140,6 +144,7 @@ export function createFinanceSettings(
       };
     },
     model,
+    provider,
     getKey,
     read,
     write,
@@ -159,6 +164,7 @@ export function createFinanceSettings(
         openai_api_key_present: present,
         openai_api_key_last4: last4,
         openai_api_key_error: keyError,
+        recognition_provider: provider(),
         model: model(),
         models: recognitionModels.map(({ id, label }) => ({ id, label })),
         tools: await tools(),
@@ -173,9 +179,12 @@ export function createFinanceSettings(
         "company_email",
         "company_address",
         "openai_api_key",
+        "recognition_provider",
         "model",
       ]);
       const patch = {};
+      if (Object.hasOwn(input, "recognition_provider"))
+        patch.recognition_provider = providerChoice(input.recognition_provider);
       if (Object.hasOwn(input, "model"))
         patch.recognition_model = choice(
           input.model,

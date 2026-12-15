@@ -40,6 +40,10 @@ export async function registerFinanceProcessingAPI(
       request.body?.model,
     );
   });
+  app.post("/api/finance/settings/test-cli", objectBody, async (request) => {
+    allowedKeys(request.body ?? {}, []);
+    return processor.testCLI();
+  });
   app.post("/api/finance/scan", async () => processor.scan({ settle: true }));
   app.post(
     "/api/finance/import",

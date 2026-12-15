@@ -9,11 +9,9 @@ async function create(request, resource, data) {
 }
 const table = (page, name) => page.getByRole("table", { name, exact: true });
 const customerPanel = (page) =>
-  page
-    .locator("#main > section")
-    .filter({
-      has: page.getByRole("heading", { name: "Kundendaten", exact: true }),
-    });
+  page.locator("#main > section").filter({
+    has: page.getByRole("heading", { name: "Kundendaten", exact: true }),
+  });
 
 async function layout(page, name, testInfo) {
   mkdirSync("artifacts/screenshots", { recursive: true });

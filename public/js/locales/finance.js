@@ -50,8 +50,8 @@ export default {
   "PDF importieren": "Import PDF",
   Art: "Type",
   "PDF-Datei": "PDF file",
-  "Die PDF wird lokal gespeichert. Ausgabenrechnungen können mit einem hinterlegten OpenAI-Schlüssel automatisch erkannt werden. Einnahmenrechnungen werden lokal gelesen und manuell ergänzt.":
-    "The PDF is saved locally. Expense invoices can be recognised automatically with a configured OpenAI key. Revenue invoices are read locally and completed manually.",
+  "Die PDF wird lokal gespeichert. Für Ausgabenrechnungen kannst du die Erkennung über die OpenAI API oder Codex CLI einrichten. Einnahmenrechnungen werden lokal gelesen und manuell ergänzt.":
+    "The PDF is saved locally. You can set up expense invoice recognition with the OpenAI API or Codex CLI. Revenue invoices are read locally and completed manually.",
   "Bitte eine PDF-Datei auswählen.": "Please select a PDF file.",
   "Die PDF darf maximal 20 MiB groß sein.": "The PDF must not exceed 20 MiB.",
   Importieren: "Import",
@@ -171,8 +171,8 @@ export default {
   "← Alle Rechnungen": "← All invoices",
   ". Du kannst die Werte manuell bearbeiten oder die Verarbeitung erneut starten.":
     ". You can edit the values manually or restart processing.",
-  ". Ohne OpenAI-Schlüssel bleiben die lokal erkannten Angaben zur manuellen Bearbeitung verfügbar.":
-    ". Without an OpenAI key, locally recognised details remain available for manual editing.",
+  ". Du kannst die Daten manuell ergänzen oder die Erkennung in den Einstellungen einrichten.":
+    ". You can enter details manually or set up recognition in Settings.",
   ". Bitte ergänze die Rechnungsdaten manuell. Die PDF bleibt lokal.":
     ". Please complete the invoice details manually. The PDF stays local.",
   "Einnahmenrechnungen werden ausschließlich lokal verarbeitet. Rechnungsdaten und Kundenangaben pflegst du manuell.":
@@ -260,8 +260,17 @@ export default {
   Erkennungsmodell: "Recognition model",
   "Wird ausschließlich für die automatische Erkennung von Ausgabenrechnungen verwendet.":
     "Used exclusively for automatic recognition of expense invoices.",
-  "Nur bei Ausgabenrechnungen wird der ausgelesene Text zur automatischen Erkennung an OpenAI gesendet. Einnahmenrechnungen bleiben lokal und werden manuell ergänzt.":
-    "Only text from expense invoices is sent to OpenAI for automatic recognition. Revenue invoices stay local and are completed manually.",
+  "Beide Verfahren senden den ausgelesenen Text von Ausgabenrechnungen an OpenAI. Die PDF bleibt auf deinem Rechner.":
+    "Both methods send the extracted text of expense invoices to OpenAI. The PDF stays on your computer.",
+  Erkennungsdienst: "Recognition provider",
+  "Codex CLI prüfen": "Check Codex CLI",
+  "Installation und Anmeldung werden geprüft …":
+    "Checking installation and sign-in…",
+  "Codex CLI ist installiert und angemeldet.":
+    "Codex CLI is installed and signed in.",
+  "Codex CLI nutzt deine Anmeldung und das Standardmodell der CLI. Melde dich im Terminal mit „codex login“ an. Ein API-Schlüssel in Pitchary ist dafür nicht nötig.":
+    "Codex CLI uses your sign-in and the CLI default model. Run “codex login” in your terminal to sign in. You can leave the API key in Pitchary empty.",
+  "Speichere die Änderungen vor dem Scan.": "Save changes before scanning.",
   "Schlüssel prüfen": "Check key",
   "Schlüssel entfernen": "Remove key",
   Ordnerüberwachung: "Folder monitoring",

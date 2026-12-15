@@ -74,13 +74,15 @@ The invoice number is assigned when you issue the invoice. Download its PDF and 
 
 ## Invoice imports and payment tracking
 
-Import income and expense invoice PDFs, review their details and mark them as paid. Text extraction and OCR run locally. Income invoices stay local and their details are entered manually. Optional automatic recognition with your own OpenAI API key sends extracted text from expense invoices only. Customer details are maintained manually in the customer profile.
+Import income and expense invoice PDFs, review their details and mark them as paid. Text extraction and OCR run locally. Income invoices stay local and their details are entered manually. Optional recognition sends extracted expense invoice text to OpenAI through the provider you choose. Customer details are maintained manually in the customer profile.
 
 ![Income invoices with dates, customers, amounts, payment controls and links to the original PDFs](src-tauri/screenshots/invoices.png)
 
 ## Expense folder imports
 
-Choose an expense folder in Settings. Pitchary scans its PDFs on startup and when files change. You can also start a scan from Settings or the expenses list.
+Choose an expense folder in **Settings → Outgoing invoice**. Pitchary scans its PDFs on startup and when files change. You can also start a scan from Settings or the expenses list.
+
+Select **OpenAI API** (default) to use the key and model configured in Pitchary. Select **Codex CLI** to use an installed Codex CLI and its default model. Run `codex login` in your terminal, check the installation and sign-in in Pitchary, then save. Both options require internet access for recognition. The CLI check runs locally. Pitchary keeps the API settings when switching and never switches providers automatically.
 
 Invoices issued in Pitchary appear directly in income from the local database. Pitchary ignores previously configured income folders and keeps existing invoices and saved PDFs.
 

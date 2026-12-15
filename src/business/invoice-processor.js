@@ -9,6 +9,7 @@ import {
   redactProfile,
   validatePDF,
 } from "./finance-extraction.js";
+import { createCodexExtractor } from "./codex-extraction.js";
 import { createFinanceProcessingRepository } from "../database/finance-processing-repository.js";
 import { recognitionModelIds } from "../config/recognition-models.js";
 
@@ -19,6 +20,7 @@ export function createInvoiceProcessor(
   {
     extractText = extractPDF,
     extractor,
+    codexCommand,
     clock = () => new Date(),
     watchEnabled = true,
     pollMs = 10000,
@@ -30,6 +32,10 @@ export function createInvoiceProcessor(
   const sourceFiles = { readdir, stat, readFile, ...fileOperations };
   const controller = new AbortController();
   const ai = extractor ?? createOpenAIExtractor({ signal: controller.signal });
+  const cli = createCodexExtractor({
+    signal: controller.signal,
+    command: codexCommand,
+  });
   let queue = Promise.resolve(),
     closed = false,
     timer,
@@ -171,10 +177,12 @@ export function createInvoiceProcessor(
       };
       if (finance.get(invoice.id).category !== "payable")
         return finishRevenue();
-      const key = await settings.getKey();
+      const key =
+        settings.provider() === "api" ? await settings.getKey() : null;
+      const useCLI = settings.provider() === "codex_cli";
       if (finance.get(invoice.id).category !== "payable")
         return finishRevenue();
-      if (!key) {
+      if (!useCLI && !key) {
         invoice = finance.record({
           id: invoice.id,
           extraction_notes:
@@ -188,9 +196,11 @@ export function createInvoiceProcessor(
         );
         return { invoice, skipped: false };
       }
-      const resultAI = await ai.invoice(key, sanitized, "payable", {
-        model: settings.model(),
-      });
+      const resultAI = useCLI
+        ? await cli.invoice(sanitized, "payable")
+        : await ai.invoice(key, sanitized, "payable", {
+            model: settings.model(),
+          });
       if (finance.get(invoice.id).category !== "payable")
         return finishRevenue(true);
       invoice = finance.record({
@@ -308,6 +318,7 @@ export function createInvoiceProcessor(
             existing?.file_modified_at === mtime &&
             existing.ingestion_status === "pending" &&
             finance.get(existing.id).category === "payable" &&
+            settings.provider() === "api" &&
             !(await settings.getKey())
           ) {
             result.skipped++;
@@ -480,6 +491,9 @@ export function createInvoiceProcessor(
           })
         ).invoice;
       });
+    },
+    testCLI() {
+      return cli.test();
     },
     async testKey(input, model = settings.model()) {
       choice(model, recognitionModelIds, "model");

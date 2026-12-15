@@ -265,6 +265,16 @@ export default {
     "The OpenAI request failed (HTTP {status}). Check the API key and quota.",
   "OpenAI konnte keine vollständigen Rechnungsdaten liefern.":
     "OpenAI could not provide complete invoice data.",
+  "Codex CLI konnte die Rechnung nicht auslesen. Installation und Anmeldung prüfen.":
+    "Codex CLI could not read the invoice. Check the installation and sign-in.",
+  "Codex CLI hat nicht rechtzeitig geantwortet. Bitte erneut versuchen.":
+    "Codex CLI timed out. Please try again.",
+  "Codex CLI ist nicht verfügbar. Bitte installieren und den Suchpfad prüfen.":
+    "Codex CLI is unavailable. Install it and check your PATH.",
+  "Bitte zuerst im Terminal mit „codex login“ anmelden.":
+    "Sign in first by running “codex login” in your terminal.",
+  "Bitte Codex CLI auf eine aktuelle Version aktualisieren.":
+    "Update Codex CLI to a recent version.",
   "OpenAI hat ungültige Rechnungsdaten geliefert.":
     "OpenAI returned invalid invoice data.",
   "Die erkannten Rechnungsdaten sind unvollständig.":
