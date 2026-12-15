@@ -407,7 +407,7 @@ export async function invoiceEditor(id, params, actions) {
     saving = false,
     dirty = false;
   const error = alertBox();
-  const form = el("form", { class: "invoice-editor oj-stack" });
+  const form = el("form", { class: "invoice-editor" });
   const status = el("p", {
     class: "oj-helper",
     role: "status",
@@ -668,6 +668,7 @@ export async function invoiceEditor(id, params, actions) {
       ),
     );
     offerSelect.disabled = !state.customer_id || !options.offers?.length;
+    offerPicker.hidden = offerSelect.disabled;
     contactSelect.replaceChildren(
       el("option", { value: "" }, t("Kein Ansprechpartner")),
       ...(options.employees || []).map((person) =>
@@ -765,7 +766,7 @@ export async function invoiceEditor(id, params, actions) {
   const recipientSection = el(
     "section",
     {
-      class: "invoice-recipient oj-panel",
+      class: "invoice-recipient",
       "aria-label": t("Kunde und Empfänger"),
     },
     el(
@@ -950,9 +951,70 @@ export async function invoiceEditor(id, params, actions) {
     event.preventDefault();
     saveDraft();
   });
-  form.append(
+  const offerPicker = el(
+    "div",
+    { class: "invoice-offer-picker oj-cluster" },
+    offerField,
+    button(
+      t("Angebot übernehmen"),
+      () => {
+        const offer = options.offers?.find(
+          (item) => item.id === offerSelect.value,
+        );
+        if (!offer) return;
+        const replacesPlaceholder =
+          state.items.length === 1 &&
+          state.items[0] === placeholderLine &&
+          !editedItems.has(placeholderLine);
+        if (
+          !replacesPlaceholder &&
+          ((state.items.some((item) => item.customer_service_id) &&
+            state.currency !== offer.currency) ||
+            (state.items.some(
+              (item) => item.name || item.unit_price !== "0.00",
+            ) &&
+              state.currency !== offer.currency))
+        ) {
+          error.show(
+            new Error(
+              t(
+                "Alle übernommenen Angebote müssen dieselbe Währung wie die Rechnung haben.",
+              ),
+            ),
+            form,
+          );
+          return;
+        }
+        if (
+          replacesPlaceholder ||
+          (state.items.length === 1 &&
+            !state.items[0].name &&
+            state.items[0].unit_price === "0.00" &&
+            !editedItems.has(state.items[0]))
+        )
+          state.items = [];
+        state.currency = offer.currency;
+        form.elements.namedItem("currency").value = state.currency;
+        state.items.push(newLine(offer));
+        renderRecipient();
+        changed(true);
+        lines.render();
+      },
+      { iconName: "plus" },
+    ),
+  );
+  const section = (title, ...children) =>
+    el(
+      "section",
+      { class: "invoice-section" },
+      el("h2", {}, title),
+      ...children,
+    );
+  const sheet = el(
+    "div",
+    { class: "invoice-sheet oj-panel" },
     recipientSection,
-    panel(
+    section(
       t("Rechnungsdaten"),
       el(
         "div",
@@ -1006,84 +1068,42 @@ export async function invoiceEditor(id, params, actions) {
         }),
       ),
     ),
-    panel(
+    section(
       t("Rechnungspositionen"),
-      el(
-        "div",
-        { class: "invoice-offer-picker oj-cluster" },
-        offerField,
-        button(
-          t("Angebot übernehmen"),
-          () => {
-            const offer = options.offers?.find(
-              (item) => item.id === offerSelect.value,
-            );
-            if (!offer) return;
-            const replacesPlaceholder =
-              state.items.length === 1 &&
-              state.items[0] === placeholderLine &&
-              !editedItems.has(placeholderLine);
-            if (
-              !replacesPlaceholder &&
-              ((state.items.some((item) => item.customer_service_id) &&
-                state.currency !== offer.currency) ||
-                (state.items.some(
-                  (item) => item.name || item.unit_price !== "0.00",
-                ) &&
-                  state.currency !== offer.currency))
-            ) {
-              error.show(
-                new Error(
-                  t(
-                    "Alle übernommenen Angebote müssen dieselbe Währung wie die Rechnung haben.",
-                  ),
-                ),
-                form,
-              );
-              return;
-            }
-            if (
-              replacesPlaceholder ||
-              (state.items.length === 1 &&
-                !state.items[0].name &&
-                state.items[0].unit_price === "0.00" &&
-                !editedItems.has(state.items[0]))
-            )
-              state.items = [];
-            state.currency = offer.currency;
-            form.elements.namedItem("currency").value = state.currency;
-            state.items.push(newLine(offer));
-            renderRecipient();
-            changed(true);
-            lines.render();
-          },
-          { iconName: "plus" },
-        ),
-      ),
-      el(
-        "p",
-        { class: "oj-helper" },
-        t(
-          "Angebote liefern überprüfbare Netto-Preisvorschläge. Menge und Leistungszeitraum werden nicht automatisch aus dem Abrechnungsmodell abgeleitet.",
-        ),
-      ),
+      offerPicker,
       lines.node,
       button(t("Freie Position hinzufügen"), () => lines.insert(), {
         iconName: "plus",
       }),
-      totals,
     ),
-    panel(
-      t("Hinweise und E-Rechnung"),
-      control(t("Bemerkungen"), "note", { type: "textarea", maxlength: 10000 }),
-      control(t("Zahlungstext"), "payment_text", {
-        type: "textarea",
-        maxlength: 4000,
-      }),
-      control(t("Steuerhinweis"), "tax_text", {
-        type: "textarea",
-        maxlength: 4000,
-      }),
+    section(
+      t("Hinweise"),
+      el(
+        "div",
+        { class: "finance-form-grid invoice-form-grid-three" },
+        control(t("Bemerkungen"), "note", {
+          type: "textarea",
+          maxlength: 10000,
+        }),
+        control(t("Zahlungstext"), "payment_text", {
+          type: "textarea",
+          maxlength: 4000,
+        }),
+        control(t("Steuerhinweis"), "tax_text", {
+          type: "textarea",
+          maxlength: 4000,
+        }),
+      ),
+    ),
+  );
+  const sidebar = el(
+    "aside",
+    { class: "invoice-sidebar oj-panel", "aria-label": t("Zusammenfassung") },
+    el("h2", {}, t("Zusammenfassung")),
+    totals,
+    el(
+      "div",
+      { class: "invoice-electronic" },
       el(
         "label",
         { class: "oj-check" },
@@ -1099,16 +1119,17 @@ export async function invoiceEditor(id, params, actions) {
       ),
     ),
     error.node,
-    status,
     el(
       "div",
-      { class: "invoice-editor-actions oj-cluster" },
+      { class: "invoice-editor-actions" },
+      status,
       saveButton,
       previewButton,
       finalizeButton,
       removeButton,
     ),
   );
+  form.append(sheet, sidebar);
   const beforeUnload = (event) => {
     if (dirty) {
       event.preventDefault();
@@ -1127,17 +1148,15 @@ export async function invoiceEditor(id, params, actions) {
   const result = [
     heading(
       saved ? t("Rechnungsentwurf bearbeiten") : t("Neue Rechnung"),
-      t(
-        "Kunde auswählen, Positionen prüfen und als Entwurf speichern oder verbindlich erstellen.",
-      ),
+      null,
       [
+        link(t("← Alle Rechnungen"), "#/invoices"),
         actionLink(
           t("Rechnungseinstellungen"),
           "#/finance-settings?tab=creation",
         ),
       ],
     ),
-    link(t("← Alle Rechnungen"), "#/invoices"),
     form,
   ];
   result.dispose = () => {

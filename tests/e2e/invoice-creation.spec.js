@@ -987,3 +987,41 @@ test("the compact recipient shows only relevant warnings and edits the customer 
     section.getByLabel("Ansprechpartner", { exact: true }),
   ).toHaveValue(person.id);
 });
+
+test("invoice layout keeps compact rows alongside totals and stacks on small screens", async ({
+  page,
+  request,
+}) => {
+  await request.patch("/api/settings", { data: { language: "de" } });
+  await page.setViewportSize({ width: 1920, height: 1000 });
+  await page.goto("/#/invoice-editor");
+  const editor = page.locator(".invoice-editor");
+  const sheet = editor.locator(".invoice-sheet");
+  const sidebar = editor.locator(".invoice-sidebar");
+  const total = sidebar.locator(".invoice-totals strong");
+  await expect(total).toBeVisible();
+  await expect(editor).toHaveCSS("max-width", "1600px");
+  await expect(editor).toHaveCSS("column-gap", "24px");
+  await expect(total).toHaveCSS("font-size", "30px");
+  await expect(total).toHaveCSS("font-weight", "600");
+  await expect(sheet.locator('[name="subject"]')).toHaveCSS("height", "36px");
+  await expect(sheet.locator(".oj-panel")).toHaveCount(0);
+  for (const width of [1920, 1440, 1280, 1024, 768, 375, 320]) {
+    await page.setViewportSize({ width, height: 960 });
+    const main = await sheet.boundingBox();
+    const side = await sidebar.boundingBox();
+    if (width >= 1280) {
+      expect(side.width).toBe(320);
+      expect(Math.abs(side.x - main.x - main.width - 24)).toBeLessThan(1);
+      expect(Math.abs(side.y - main.y)).toBeLessThan(1);
+    } else expect(side.y).toBeGreaterThan(main.y + main.height);
+    if (width >= 1024) {
+      const size = await page.locator(".invoice-line-main").boundingBox();
+      expect(size.height).toBeGreaterThanOrEqual(48);
+      expect(size.height).toBeLessThanOrEqual(56);
+    }
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBeLessThanOrEqual(width + 1);
+  }
+});

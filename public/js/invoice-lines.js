@@ -18,6 +18,11 @@ const numberText = (value) =>
   getLocale().startsWith("de")
     ? String(value).replace(".", ",")
     : String(value).replace(",", ".");
+function priceText(value) {
+  if (!/^\d+(?:[.,]\d{1,4})?$/.test(value)) return value;
+  const [whole, fraction = ""] = String(value).split(/[.,]/);
+  return numberText(whole + "." + fraction.padEnd(2, "0"));
+}
 const iconButton = (label, glyph, attrs) =>
   el(
     "button",
@@ -170,7 +175,8 @@ export function invoiceLines({
   function row(item, index) {
     const numeric = { inputmode: "decimal", required: true, maxlength: 20 };
     const amountField = field(t("Gesamt"), "line_total", {
-      ...numeric,
+      inputmode: "decimal",
+      maxlength: 16,
       value: invalidTotals.get(item) ?? "",
     });
     const amount = amountField.querySelector("input");
@@ -190,11 +196,14 @@ export function invoiceLines({
     const priceField = control(
       t("Netto-Einzelpreis"),
       "unit_price",
-      { ...numeric, value: numberText(item.unit_price) },
+      { ...numeric, value: priceText(item.unit_price) },
       item,
       resetTotal,
     );
     const price = priceField.querySelector("input");
+    price.addEventListener("blur", () => {
+      price.value = priceText(price.value);
+    });
     const invalidMessage = t(
       "Bitte Menge und Gesamtbetrag prüfen. Der Einzelpreis darf höchstens vier Nachkommastellen haben.",
     );

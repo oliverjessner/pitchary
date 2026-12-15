@@ -93,15 +93,12 @@ export default {
   "Anschrift im Kundenprofil speichern": "Save address to customer profile",
   "Verwende die vom Empfänger genannte Referenz. Eine Käuferreferenz ist nicht automatisch eine Leitweg-ID.":
     "Use the reference supplied by the recipient. A buyer reference is not necessarily a Leitweg ID.",
-  "Zusatzangaben werden nur für die gewählte E-Rechnung benötigt. Verkäuferdaten kommen aus den Rechnungseinstellungen.":
-    "Additional fields are required only for the selected e-invoice. Seller details come from your invoice settings.",
   "Rechnungskunde wechseln?": "Change the invoice customer?",
   "Empfängerangaben und Angebotspositionen werden für den neuen Kunden übernommen. Freie Positionen bleiben erhalten.":
     "Recipient details and offer lines will be updated for the new customer. Custom lines are preserved.",
   "Kunde wechseln": "Change customer",
   Rechnungskunde: "Invoice customer",
   "Weiteres Angebot übernehmen": "Add another offer",
-  "Zusätzliche E-Rechnungsangaben": "Additional e-invoice details",
   Fälligkeitsdatum: "Due date",
   "Entwurf speichern": "Save draft",
   "Vorschau ansehen": "View preview",
@@ -136,10 +133,9 @@ export default {
   "Angebot übernehmen": "Add offer",
   "Alle übernommenen Angebote müssen dieselbe Währung wie die Rechnung haben.":
     "All selected offers must use the same currency as the invoice.",
-  "Angebote liefern überprüfbare Netto-Preisvorschläge. Menge und Leistungszeitraum werden nicht automatisch aus dem Abrechnungsmodell abgeleitet.":
-    "Offers provide net price suggestions for review. Quantities and service periods are not derived automatically from the billing model.",
   "Freie Position hinzufügen": "Add custom line",
-  "Hinweise und E-Rechnung": "Notes and e-invoice",
+  Hinweise: "Notes",
+  Zusammenfassung: "Summary",
   Bemerkungen: "Remarks",
   Zahlungstext: "Payment text",
   Steuerhinweis: "Tax note",
@@ -150,8 +146,6 @@ export default {
     "The invoice number is assigned only when the invoice is issued.",
   "Rechnungsentwurf bearbeiten": "Edit invoice draft",
   "Neue Rechnung": "New invoice",
-  "Kunde auswählen, Positionen prüfen und als Entwurf speichern oder verbindlich erstellen.":
-    "Select a customer, review the lines and save a draft or issue the invoice.",
   Rechnungseinstellungen: "Invoice settings",
   Rechnungserstellung: "Invoice creation",
   "Rechnung erstellen": "Create invoice",
