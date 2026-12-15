@@ -1,7 +1,32 @@
 import { test, expect } from "@playwright/test";
 import { randomUUID } from "node:crypto";
-import { mkdirSync } from "node:fs";
+import { mkdirSync, realpathSync } from "node:fs";
 import { logoFormats } from "../fixtures/logo-formats.js";
+
+test("the invoice PDF folder can be set and cleared", async ({
+  page,
+  request,
+}, testInfo) => {
+  const folder = testInfo.outputPath("issued");
+  mkdirSync(folder, { recursive: true });
+  await request.patch("/api/settings", { data: { language: "de" } });
+  await page.goto("/#/finance-settings?tab=creation");
+  const input = page.locator('.invoice-creation-settings [name="pdf_folder"]');
+  for (const path of [folder, ""]) {
+    await input.fill(path);
+    await page
+      .getByRole("button", {
+        name: "Rechnungseinstellungen speichern",
+        exact: true,
+      })
+      .click();
+    await expect(
+      page.getByText("Rechnungseinstellungen gespeichert.", { exact: true }),
+    ).toBeVisible();
+    await page.reload();
+    await expect(input).toHaveValue(path ? realpathSync(path) : "");
+  }
+});
 
 test("invoice subjects follow the month and document language until edited", async ({
   page,

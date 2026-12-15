@@ -262,6 +262,17 @@ export async function invoiceCreationSettings({ onSaved } = {}) {
     t("Rechnungseinstellungen speichern"),
   );
   form.append(
+    panel(
+      t("PDF-Ablage"),
+      field(t("PDF-Ordner"), "pdf_folder", {
+        value: settings.pdf_folder,
+        maxlength: 4000,
+        placeholder: "~/Documents/Rechnungen",
+        helper: t(
+          "Optionaler Ordner für Kopien ausgestellter Rechnungen. Leer lassen, um PDFs nur in Pitchary zu speichern.",
+        ),
+      }),
+    ),
     panel(t("Bankverbindung"), banking),
     panel(t("Zahlung und Steuer"), defaults),
     panel(t("Rechnungsnummern"), numbering, numberPreview),
@@ -282,6 +293,7 @@ export async function invoiceCreationSettings({ onSaved } = {}) {
         method: "PATCH",
         body: data,
       });
+      form.elements.namedItem("pdf_folder").value = result.pdf_folder;
       numberPreview.textContent = t("Nächste Rechnungsnummer: {number}", {
         number: result.next_invoice_number || "–",
       });

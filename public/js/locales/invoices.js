@@ -1,4 +1,8 @@
 export default {
+  "PDF-Ablage": "PDF storage",
+  "PDF-Ordner": "PDF folder",
+  "Optionaler Ordner für Kopien ausgestellter Rechnungen. Leer lassen, um PDFs nur in Pitchary zu speichern.":
+    "Optional folder for copies of issued invoices. Leave blank to store PDFs only in Pitchary.",
   Stück: "Item",
   Stunde: "Hour",
   Kilogramm: "Kilogram",

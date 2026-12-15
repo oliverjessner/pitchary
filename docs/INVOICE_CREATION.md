@@ -14,6 +14,8 @@ Drafts live outside `finance_invoices`. They consume no number, do not affect fi
 
 ## Finalization and persistence
 
+**Settings → Invoice creation → PDF folder** accepts an existing writable folder (absolute path or `~/…`). Leave it blank for database-only storage. Issuing an invoice also saves its PDF there using the invoice number. Existing files are preserved with a numeric suffix on the new copy. A write failure leaves the draft and counter unchanged. Previews never write to this folder.
+
 Documents are generated before the synchronous SQLite commit. The commit checks the draft version, issuer and recipient data and number availability, inserts exactly one regular revenue invoice, freezes the snapshot and validation report, and advances the counter together. Concurrent number allocation retries; changed draft, customer or issuer content rejects a stale request. Repeating finalization returns the same document. Existing effective imported revenue numbers are skipped; payable numbering keeps its existing behavior.
 
 Issued PDF/XML bytes are stored in SQLite and reused. The frozen snapshot includes issuer, recipient, contact, bank, logo, language, lines, tax groups, service dates and terms. Later CRM/settings changes never regenerate it. Existing editing, reset, deletion and reprocessing cannot change an authored issued invoice. Payment status and payment date remain editable. Imported invoices retain their correction workflow.

@@ -1,4 +1,6 @@
 export default {
+  "Das Rechnungs-PDF konnte nicht gespeichert werden. Bitte den PDF-Ordner in den Einstellungen prüfen.":
+    "Could not save the invoice PDF. Check the PDF folder in Settings.",
   "Kundendaten werden ausschließlich im Kundenprofil gepflegt.":
     "Customer details are maintained only in the customer profile.",
   "Die automatische KI-Erkennung ist nur für Ausgabenrechnungen verfügbar.":

@@ -1,7 +1,7 @@
 import { randomBytes, createCipheriv, createDecipheriv } from "node:crypto";
-import { readFile, writeFile, mkdir, realpath, stat } from "node:fs/promises";
+import { readFile, writeFile, mkdir } from "node:fs/promises";
 import path from "node:path";
-import { homedir } from "node:os";
+import { financeFolder } from "./finance-folder.js";
 import { AppError, allowedKeys, text, invalid, choice } from "./validation.js";
 import { extractionTools } from "./finance-extraction.js";
 import { createFinanceProcessingRepository } from "../database/finance-processing-repository.js";
@@ -94,23 +94,6 @@ export function createFinanceSettings(
       );
     }
   }
-  async function folder(value, field) {
-    const supplied = text(value, field, { max: 4000 });
-    if (!supplied) return "";
-    const expanded = supplied.startsWith("~/")
-      ? path.join(homedir(), supplied.slice(2))
-      : supplied;
-    if (!path.isAbsolute(expanded))
-      invalid("Bitte einen absoluten Ordnerpfad eingeben.", field);
-    try {
-      const resolved = await realpath(expanded);
-      if (!(await stat(resolved)).isDirectory())
-        throw new Error("not directory");
-      return resolved;
-    } catch {
-      invalid("Dieser Ordner ist nicht erreichbar.", field);
-    }
-  }
   const values = () => {
     const config = Object.fromEntries(
       [
@@ -192,7 +175,7 @@ export function createFinanceSettings(
           "model",
         );
       if (Object.hasOwn(input, "payable_folder"))
-        patch.payable_folder = await folder(
+        patch.payable_folder = await financeFolder(
           input.payable_folder,
           "payable_folder",
         );

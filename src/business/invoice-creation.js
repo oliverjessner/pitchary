@@ -1,5 +1,7 @@
 import { randomUUID, createHash } from "node:crypto";
 import sharp from "sharp";
+import { financeFolder } from "./finance-folder.js";
+import { commitInvoice } from "./invoice-output.js";
 import { transaction } from "../database/database.js";
 import { logo as validateLogo } from "./customer-branding.js";
 import {
@@ -21,6 +23,7 @@ import {
 
 export { invoiceProfileFields } from "./customer-billing.js";
 const settingDefaults = {
+  pdf_folder: "",
   company_name: "",
   company_email: "",
   company_address: "",
@@ -241,7 +244,9 @@ export function createInvoiceCreation(
             invalid("Das Logo konnte nicht gelesen werden.", "logo");
           }
         }
-      } else if (key === "payment_days")
+      } else if (key === "pdf_folder")
+        patch[key] = await financeFolder(value, key, { writable: true });
+      else if (key === "payment_days")
         patch[key] = integer(value, key, 0, 3650);
       else if (key === "number_digits") patch[key] = integer(value, key, 1, 12);
       else if (key === "next_number")
@@ -900,7 +905,7 @@ export function createInvoiceCreation(
           "pdf_generation_failed",
           "Das Rechnungs-PDF konnte nicht erstellt werden.",
         );
-      const committed = finance.importTransaction(() => {
+      const committed = commitInvoice(finance, config.pdf_folder, (copy) => {
         const current = rowFor(id);
         if (current.state === "issued") return true;
         if (current.version !== row.version)
@@ -938,6 +943,8 @@ export function createInvoiceCreation(
         }
         if (numberExists(next.invoice_number)) return false;
         const at = now();
+        const filename =
+          snapshot.invoice_number.replace(/[^\p{L}\p{N}._-]/gu, "_") + ".pdf";
         finance.record({
           id,
           category: "revenue",
@@ -955,8 +962,7 @@ export function createInvoiceCreation(
           currency: snapshot.currency,
           document_language: snapshot.language,
           status: "open",
-          file_name:
-            snapshot.invoice_number.replace(/[^\p{L}\p{N}._-]/gu, "_") + ".pdf",
+          file_name: filename,
           pdf_data: pdf,
           file_hash: createHash("sha256").update(pdf).digest("hex"),
           ingestion_status: "processed",
@@ -981,6 +987,7 @@ export function createInvoiceCreation(
           String(next.number + 1),
           at,
         );
+        copy(filename, pdf);
         return true;
       });
       if (committed) return get(id);

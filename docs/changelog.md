@@ -1,3 +1,7 @@
+# 2.0.0
+
+- Save copies of issued invoice PDFs in a folder of your choice.
+
 # 1.4.0
 
 - Show saved customer and billing details in the customer overview.
