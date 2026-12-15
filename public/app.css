@@ -73,22 +73,6 @@
   block-size: 100dvh;
   min-block-size: 0;
 }
-.app-content:has(> .view-pipeline) > .app-topbar {
-  flex-shrink: 0;
-}
-.app-topbar {
-  position: sticky;
-  top: 0;
-  z-index: var(--oj-z-sticky);
-  background: var(--oj-bg);
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--oj-space-3);
-  border-block-end: 1px solid var(--oj-border);
-  padding: var(--oj-space-4) var(--oj-space-6);
-}
 .view {
   max-width: 1600px;
   padding: var(--oj-space-6);
@@ -912,8 +896,7 @@ th[aria-sort] .table-sort i {
   .sidebar-footer {
     display: none;
   }
-  .view,
-  .app-topbar {
+  .view {
     padding: var(--oj-space-4);
   }
   .form-grid {
@@ -961,11 +944,7 @@ th[aria-sort] .table-sort i {
     padding-block: var(--oj-space-2);
     gap: var(--oj-space-2);
   }
-  .app-shell:has(.view-pipeline) .brand-subtitle,
-  .app-content:has(> .view-pipeline) > .app-topbar > span {
+  .app-shell:has(.view-pipeline) .brand-subtitle {
     display: none;
-  }
-  .app-content:has(> .view-pipeline) > .app-topbar {
-    padding-block: var(--oj-space-2);
   }
 }

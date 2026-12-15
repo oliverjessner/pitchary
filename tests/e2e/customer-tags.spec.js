@@ -27,19 +27,11 @@ async function layout(page, name, testInfo) {
       await page.evaluate(() => {
         const panel = document.querySelector(".oj-multiselect-panel");
         const popup = panel.getBoundingClientRect();
-        const header = document
-          .querySelector(".app-topbar")
-          .getBoundingClientRect();
-        const left = Math.max(popup.left, header.left);
-        const right = Math.min(popup.right, header.right);
-        const top = Math.max(popup.top, header.top);
-        const bottom = Math.min(popup.bottom, header.bottom);
-        return (
-          right <= left ||
-          bottom <= top ||
-          panel.contains(
-            document.elementFromPoint((left + right) / 2, (top + bottom) / 2),
-          )
+        return panel.contains(
+          document.elementFromPoint(
+            popup.left + popup.width / 2,
+            popup.top + popup.height / 2,
+          ),
         );
       }),
     ).toBe(true);

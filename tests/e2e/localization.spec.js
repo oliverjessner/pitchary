@@ -310,7 +310,8 @@ test("language selection persists and translates every screen and form without c
     ).toHaveAttribute("href", employee.linkedin);
     await expect(page.locator(".timeline")).toContainText("Abgelehnt");
 
-    await page.getByRole("link", { name: "New offer", exact: true }).click();
+    await page.goto("/#/pipeline");
+    await page.getByRole("button", { name: "New offer", exact: true }).click();
     dialog = page.getByRole("dialog", { name: "New offer", exact: true });
     for (const label of [
       "Service",

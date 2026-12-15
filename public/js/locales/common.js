@@ -52,8 +52,6 @@ export default {
   Einstellungen: "Settings",
   Hauptnavigation: "Main navigation",
   "Lokal auf deinem Rechner": "Local on your computer",
-  "Kunden. Angebote. Finanzen.": "Customers. Offers. Finances.",
-  "Neues Angebot": "New offer",
   "Pitchary – Kunden, Angebote und Finanzen lokal verwalten.":
     "Pitchary – manage customers, offers and finances locally.",
   Sprache: "Language",

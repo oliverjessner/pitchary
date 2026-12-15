@@ -120,7 +120,7 @@ test("ghosted pipeline status, filter, history, analytics and resumption", async
   expect(errors).toEqual([]);
 });
 
-test("desktop navigation and header stay visible while content scrolls", async ({
+test("desktop navigation stays visible while content scrolls", async ({
   page,
 }, testInfo) => {
   await page.setViewportSize({ width: 1440, height: 800 });
@@ -128,7 +128,9 @@ test("desktop navigation and header stay visible while content scrolls", async (
   await expect(page.locator("#main")).toHaveAttribute("aria-busy", "false");
   await page.evaluate(() => document.fonts.ready);
   const sidebar = page.locator(".app-sidebar");
-  const header = page.locator(".app-topbar");
+  await expect(page.locator(".app-topbar, a[href='#/new-offer']")).toHaveCount(
+    0,
+  );
   const navigation = page.getByRole("navigation", { name: "Hauptnavigation" });
   await expect(navigation.getByRole("link")).toHaveCount(9);
   await expect(
@@ -140,11 +142,6 @@ test("desktop navigation and header stay visible while content scrolls", async (
   await expect(
     navigation.getByRole("link", { name: "Aktivitäten", exact: true }),
   ).toHaveCount(0);
-  let headerBounds = await header.boundingBox();
-  // WebKit on Linux can report subpixel offsets for sticky elements.
-  // Stay within half a CSS pixel while still detecting actual scrolling.
-  expect(headerBounds.y).toBeCloseTo(0, 0);
-  const headerHeight = headerBounds.height;
   let bounds = await sidebar.boundingBox();
   expect(bounds.y).toBeCloseTo(0, 0);
   expect(bounds.height).toBe(800);
@@ -152,12 +149,6 @@ test("desktop navigation and header stay visible while content scrolls", async (
     window.scrollTo(0, document.documentElement.scrollHeight),
   );
   expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(300);
-  headerBounds = await header.boundingBox();
-  expect(headerBounds.y).toBeCloseTo(0, 0);
-  expect(headerBounds.height).toBe(headerHeight);
-  await expect(
-    header.getByRole("link", { name: "Neues Angebot", exact: true }),
-  ).toBeInViewport();
   bounds = await sidebar.boundingBox();
   expect(bounds.y).toBeCloseTo(0, 0);
   expect(bounds.height).toBe(800);
@@ -204,14 +195,11 @@ test("desktop navigation and header stay visible while content scrolls", async (
   await page.evaluate(() =>
     window.scrollTo(0, document.documentElement.scrollHeight),
   );
-  await expect
-    .poll(async () => (await header.boundingBox()).y)
-    .toBeCloseTo(0, 0);
-  await expect(
-    header.getByRole("link", { name: "Neues Angebot", exact: true }),
-  ).toBeInViewport();
+  await expect(page.locator(".app-topbar, a[href='#/new-offer']")).toHaveCount(
+    0,
+  );
   await page.screenshot({
-    path: `artifacts/screenshots/${testInfo.project.name}-390-header-scrolled.png`,
+    path: `artifacts/screenshots/${testInfo.project.name}-390-dashboard-scrolled.png`,
   });
 });
 
@@ -273,7 +261,7 @@ test("pipeline heading, filters and toolbar stay fixed while the board scrolls",
     expect(boardBounds.height).toBeGreaterThan(72);
     expect(boardBounds.y + boardBounds.height).toBeLessThanOrEqual(height);
     const fixed = page.locator(
-      ".app-topbar, .pipeline-controls > .oj-section-header, .pipeline-controls > .filters, .pipeline-toolbar",
+      ".pipeline-controls > .oj-section-header, .pipeline-controls > .filters, .pipeline-toolbar",
     );
     const before = await fixed.evaluateAll((nodes) =>
       nodes.map((node) => node.getBoundingClientRect().y),
