@@ -751,6 +751,10 @@ test("create a collective invoice from offers, preview, issue PDF/XML and record
       .click();
   }
   await expect(page.locator(".invoice-line")).toHaveCount(2);
+  const items = page.getByRole("table", { name: "Rechnungspositionen" });
+  await expect(items.locator("tbody tr")).toHaveCount(2);
+  await expect(items.locator("tbody a")).toHaveCount(0);
+  await expect(items).not.toContainText("Preisvorschlag");
   await page
     .locator(".invoice-line")
     .first()
@@ -907,7 +911,7 @@ test("create a collective invoice from offers, preview, issue PDF/XML and record
   await request.patch("/api/settings", { data: { language: "de" } });
 });
 
-test("compact invoice lines support keyboard entry, totals, details, menus and drag sorting", async ({
+test("invoice lines stay in one row with keyboard entry, totals, menus and drag sorting", async ({
   page,
   request,
 }, testInfo) => {
@@ -934,11 +938,13 @@ test("compact invoice lines support keyboard entry, totals, details, menus and d
   await byName(first, "line_total").fill("100,00");
   await expect(byName(first, "unit_price")).toHaveValue("33,3333");
   await expect(page.locator(".invoice-totals")).toContainText("100,00");
-  await first.getByRole("button", { name: "Positionsdetails" }).click();
-  await byName(first, "description").fill("Details der Leistung");
-  await byName(first, "tax_reason").fill("Reverse Charge");
-  await first.getByRole("button", { name: "Positionsdetails" }).click();
-  await expect(byName(first, "tax_reason")).toBeHidden();
+  await expect(first.locator("tr")).toHaveCount(1);
+  await expect(
+    first.getByRole("button", { name: "Positionsdetails" }),
+  ).toHaveCount(0);
+  await expect(
+    first.locator('[name="description"], [name="tax_reason"]'),
+  ).toHaveCount(0);
   await title.press("Enter");
   await expect(rows).toHaveCount(2);
   const second = rows.nth(1);
@@ -955,9 +961,8 @@ test("compact invoice lines support keyboard entry, totals, details, menus and d
   await expect(menu(first)).toBeFocused();
   await action(first, "Position duplizieren");
   await expect(rows).toHaveCount(3);
-  await expect(byName(second, "description")).toHaveValue(
-    "Details der Leistung",
-  );
+  await expect(byName(second, "name")).toHaveValue("Redaktion");
+  await expect(byName(second, "tax_category")).toHaveValue("AE");
   await action(second, "Position nach unten");
   await expect(byName(second, "name")).toHaveValue("Recherche");
   await action(second, "Position nach oben");
@@ -974,6 +979,7 @@ test("compact invoice lines support keyboard entry, totals, details, menus and d
   await expect(byName(second, "name")).toHaveValue("Recherche");
   for (let i = 2; i < 10; i++) await action(first, "Position duplizieren");
   await expect(rows).toHaveCount(10);
+  await expect(items.locator("tbody tr")).toHaveCount(10);
   const heights = await rows.evaluateAll((elements) =>
     elements.map((node) => node.getBoundingClientRect().height),
   );
@@ -990,6 +996,71 @@ test("compact invoice lines support keyboard entry, totals, details, menus and d
   );
   await byName(first, "unit_price").fill("1");
   await expect(byName(first, "line_total")).toHaveValue("1000,00");
+});
+
+test("exempt lines share a required reason outside the table and keep existing draft descriptions", async ({
+  page,
+  request,
+}) => {
+  await request.patch("/api/settings", { data: { language: "de" } });
+  const customer = await (
+    await request.post("/api/customers", {
+      data: { name: "Befreiung " + randomUUID() },
+    })
+  ).json();
+  const item = {
+    name: "Redaktion",
+    description: "Bestehende Beschreibung",
+    unit_price: "100.00",
+    tax_category: "E",
+    tax_reason: "Bisheriger Grund\nZweite Zeile",
+  };
+  const created = await request.post("/api/finance/creation/drafts", {
+    data: { customer_id: customer.id, items: [item] },
+  });
+  expect(created.status(), await created.text()).toBe(201);
+  const draft = await created.json();
+  await page.goto("/#/invoice-editor/" + draft.id);
+  const table = page.getByRole("table", { name: "Rechnungspositionen" });
+  const category = table.getByLabel("Steuerbehandlung");
+  const reason = page.getByLabel("Grund für die Steuerbefreiung");
+  await expect(reason).toHaveValue(item.tax_reason);
+  await expect(reason).toHaveJSProperty("required", true);
+  await reason.fill("");
+  await expect(page.locator(".invoice-totals")).toContainText(
+    "Bitte einen Grund für die Steuerbefreiung angeben.",
+  );
+  await category.selectOption("AE");
+  await expect(reason).toBeHidden();
+  await expect(reason).toBeDisabled();
+  await expect(page.locator(".invoice-totals strong")).toContainText("100,00");
+  await category.selectOption("E");
+  await expect(reason).toBeVisible();
+  await table.getByRole("button", { name: "Positionsmenü" }).click();
+  await table.getByRole("menuitem", { name: "Position duplizieren" }).click();
+  await expect(table.locator("tbody tr")).toHaveCount(2);
+  await expect(table.locator('[name="tax_reason"]')).toHaveCount(0);
+  await reason.fill("Gemeinsamer Grund");
+  await expect(page.locator(".invoice-totals strong")).toContainText("200,00");
+  const saved = page.waitForResponse(
+    (response) =>
+      response.request().method() === "PATCH" &&
+      response.url().endsWith("/drafts/" + draft.id),
+  );
+  await page.getByRole("button", { name: "Entwurf speichern" }).click();
+  const updated = await (await saved).json();
+  expect(updated.items).toHaveLength(2);
+  for (const line of updated.items) {
+    expect(line.description).toBe(item.description);
+    expect(line.tax_reason).toBe("Gemeinsamer Grund");
+  }
+  await category.last().selectOption("S");
+  await expect(reason).toBeVisible();
+  const first = table.locator(".invoice-line").first();
+  await first.getByRole("button", { name: "Positionsmenü" }).click();
+  await first.getByRole("menuitem", { name: "Position entfernen" }).click();
+  await expect(reason).toBeHidden();
+  await expect(reason).toBeDisabled();
 });
 
 test("the compact recipient shows only relevant warnings and edits the customer without losing lines", async ({

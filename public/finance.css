@@ -673,8 +673,8 @@
   font-weight: 500;
   color: var(--oj-text-muted);
 }
-.invoice-items th:nth-child(1) {
-  width: 56px;
+.invoice-items th:first-child {
+  width: 28px;
 }
 .invoice-items th:not(:first-child, :last-child) {
   padding-inline: 11px;
@@ -746,10 +746,6 @@
   min-width: 0;
   padding: 0;
 }
-.invoice-line-main [aria-expanded="true"] .fa-chevron-right {
-  transform: rotate(90deg);
-}
-.invoice-line-controls,
 .invoice-line-tax {
   display: flex;
   align-items: center;
@@ -762,6 +758,9 @@
   flex: 1 1 50px;
 }
 .invoice-grip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
   color: var(--oj-text-muted);
   cursor: grab;
   padding: 6px 2px;
@@ -771,11 +770,10 @@
 .invoice-grip i {
   pointer-events: none;
 }
-.invoice-line[data-drop="after"] tr:not([hidden]):last-child td,
-.invoice-line[data-drop="after"] tr:has(+ tr[hidden]) td {
+.invoice-line[data-drop="after"] td {
   box-shadow: inset 0 -2px var(--oj-accent);
 }
-.invoice-line[data-drop="before"] tr:first-child td {
+.invoice-line[data-drop="before"] td {
   box-shadow: inset 0 2px var(--oj-accent);
 }
 .invoice-amount {
@@ -796,18 +794,9 @@
 .invoice-amount [name="line_total"] {
   font-weight: 600;
 }
-.invoice-line-details > td {
-  padding: 12px 4px 16px;
-}
-.invoice-line-details .finance-form-grid {
-  align-items: start;
-}
 @container (min-width:620px) and (max-width:860px) {
   .invoice-items th:not(:first-child, :last-child) {
     padding-inline: 6px;
-  }
-  .invoice-items th:nth-child(1) {
-    width: 48px;
   }
   .invoice-items th:nth-child(3) {
     width: 9%;
@@ -840,9 +829,6 @@
   .invoice-line-tax .oj-field:first-child {
     flex-basis: 42px;
   }
-  .invoice-line-controls {
-    gap: 0;
-  }
   .invoice-amount input.oj-input {
     padding-inline-end: 20px;
   }
@@ -863,7 +849,6 @@
 @container (max-width: 619.99px) {
   .invoice-items,
   .invoice-line,
-  .invoice-line-details:not([hidden]),
   .invoice-line td {
     display: block;
     min-width: 0;
@@ -908,12 +893,6 @@
   .invoice-line-tax {
     align-items: end;
     gap: 8px;
-  }
-  .invoice-line-details > td {
-    margin-top: 12px;
-  }
-  .invoice-line-details .finance-form-grid {
-    grid-template-columns: 1fr;
   }
 }
 @container (max-width: 300px) {

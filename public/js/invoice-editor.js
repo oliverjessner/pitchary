@@ -481,20 +481,44 @@ export async function invoiceEditor(id, params, actions) {
     class: "invoice-totals oj-stack",
     "aria-live": "polite",
   });
+  // All exempt lines share one reason in the invoice's tax breakdown.
+  const exemption = field(t("Grund für die Steuerbefreiung"), "tax_reason", {
+    type: "textarea",
+    rows: 2,
+    value:
+      state.items.find((item) => item.tax_category === "E")?.tax_reason ??
+      taxDefaults("E").tax_reason,
+    maxlength: 1000,
+    required: true,
+    oninput: () => changed(true),
+  });
+  const exemptionInput = exemption.querySelector("textarea");
   const lines = invoiceLines({
     state,
     control,
     newLine,
+    taxDefaults,
     changed,
     scheduleCalculation,
-    defaultRate: () =>
-      options.settings?.tax_category === "S" ? options.settings.tax_rate : "20",
-    onTaxChange: renderRecipient,
+    onTaxChange: () => {
+      exemption.hidden = exemptionInput.disabled = !state.items.some(
+        (item) => item.tax_category === "E",
+      );
+      renderRecipient();
+    },
   });
   let customerSelect, contactSelect, offerSelect;
 
+  function taxDefaults(category = options.settings?.tax_category || "S") {
+    const settings =
+      category === options.settings?.tax_category ? options.settings : {};
+    return {
+      tax_category: category,
+      tax_rate: category === "S" ? settings.tax_rate || "20" : "0",
+      tax_reason: settings.tax_reason || "",
+    };
+  }
   function newLine(offer) {
-    const settings = options?.settings || {};
     return {
       name: offer?.service_name || "",
       description: "",
@@ -505,12 +529,7 @@ export async function invoiceEditor(id, params, actions) {
             offer.accepted_price_minor ?? offer.current_offered_price_minor,
           )
         : "0.00",
-      tax_category: settings.tax_category || "S",
-      tax_rate:
-        settings.tax_category && settings.tax_category !== "S"
-          ? "0"
-          : settings.tax_rate || "20",
-      tax_reason: settings.tax_reason || "",
+      ...taxDefaults(),
       customer_service_id: offer?.id || null,
       ...(offer
         ? {
@@ -546,6 +565,10 @@ export async function invoiceEditor(id, params, actions) {
         key === "items"
           ? state.items.map((item) => ({
               ...item,
+              tax_reason:
+                item.tax_category === "E"
+                  ? exemptionInput.value
+                  : item.tax_reason,
               ...Object.fromEntries(
                 ["quantity", "unit_price", "tax_rate"].map((name) => [
                   name,
@@ -774,7 +797,6 @@ export async function invoiceEditor(id, params, actions) {
         state.items.push(newLine());
         placeholderLine = state.items[0];
       }
-      renderRecipient();
       renderOffers();
       lines.render();
       changed(true);
@@ -1060,7 +1082,6 @@ export async function invoiceEditor(id, params, actions) {
         state.currency = offer.currency;
         form.elements.namedItem("currency").value = state.currency;
         state.items.push(newLine(offer));
-        renderRecipient();
         changed(true);
         lines.render();
       },
@@ -1158,6 +1179,7 @@ export async function invoiceEditor(id, params, actions) {
           maxlength: 4000,
         }),
       ),
+      exemption,
     ),
   );
   const sidebar = el(
@@ -1201,7 +1223,6 @@ export async function invoiceEditor(id, params, actions) {
     }
   };
   window.addEventListener("beforeunload", beforeUnload);
-  renderRecipient();
   renderOffers();
   lines.render();
   status.textContent = saved

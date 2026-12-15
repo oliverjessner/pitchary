@@ -11,7 +11,6 @@ export default {
   Gesamt: "Total",
   Frei: "Exempt",
   Positionsmenü: "Line menu",
-  Positionsdetails: "Line details",
   "Position duplizieren": "Duplicate line",
   "Zum Sortieren ziehen": "Drag to reorder",
   "Bitte Menge und Gesamtbetrag prüfen. Der Einzelpreis darf höchstens vier Nachkommastellen haben.":
@@ -82,15 +81,12 @@ export default {
   "Position nach oben": "Move line up",
   "Position nach unten": "Move line down",
   "Position entfernen": "Remove line",
-  "Preisvorschlag als Netto-Einzelpreis: {source}. Menge und Leistung bitte prüfen.":
-    "Suggested net unit price from {source}. Please check the quantity and service.",
-  "vereinbarter Preis": "the agreed price",
   Bezeichnung: "Item name",
   Menge: "Quantity",
   Einheit: "Unit",
   "Netto-Einzelpreis": "Net unit price",
   "Steuersatz (%)": "Tax rate (%)",
-  Steuergrund: "Tax reason",
+  "Grund für die Steuerbefreiung": "Reason for tax exemption",
   Empfängername: "Recipient name",
   "Rechnungsanschrift (Freitext)": "Billing address (free text)",
   "Adressänderungen gelten zunächst nur für diese Rechnung.":

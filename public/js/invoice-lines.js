@@ -1,4 +1,4 @@
-import { el, field, icon, link } from "./dom.js";
+import { el, field, icon } from "./dom.js";
 import { t, getLocale } from "./i18n.js";
 import { initDropdowns } from "../vendor/oj-designsystem/index.js";
 import { priceForTotal } from "./invoice-price.js";
@@ -40,12 +40,11 @@ export function invoiceLines({
   state,
   control,
   newLine,
+  taxDefaults,
   changed,
   scheduleCalculation,
-  defaultRate,
   onTaxChange,
 }) {
-  const expanded = new WeakSet();
   const invalidTotals = new WeakMap();
   const amounts = new Map();
   let dragged, cleanup;
@@ -84,7 +83,6 @@ export function invoiceLines({
   function refresh(index) {
     changed();
     render();
-    onTaxChange();
     table.tBodies[Math.min(index, state.items.length - 1)]
       .querySelector('[name="name"]')
       .focus();
@@ -230,68 +228,6 @@ export function invoiceLines({
     });
     amounts.set(item, amount);
 
-    const reason = control(
-      t("Steuergrund"),
-      "tax_reason",
-      { maxlength: 1000, required: item.tax_category === "E" },
-      item,
-    );
-    const reasonInput = reason.querySelector("input");
-    const details = el(
-      "tr",
-      {
-        class: "invoice-line-details",
-        id: "line-details-" + index,
-        hidden: !expanded.has(item),
-      },
-      el(
-        "td",
-        { colspan: 8 },
-        el(
-          "div",
-          { class: "finance-form-grid" },
-          control(
-            t("Beschreibung"),
-            "description",
-            { type: "textarea", maxlength: 10000 },
-            item,
-          ),
-          reason,
-        ),
-        item.customer_service_id
-          ? el(
-              "p",
-              { class: "oj-helper" },
-              t(
-                "Preisvorschlag als Netto-Einzelpreis: {source}. Menge und Leistung bitte prüfen.",
-                {
-                  source:
-                    item.price_source === "accepted"
-                      ? t("vereinbarter Preis")
-                      : t("Angebotspreis"),
-                },
-              ),
-              " ",
-              link(
-                t("Angebot öffnen"),
-                "#/relationships/" + item.customer_service_id,
-              ),
-            )
-          : null,
-      ),
-    );
-    const toggle = iconButton(t("Positionsdetails"), "chevron-right", {
-      "aria-controls": details.id,
-      "aria-expanded": String(!details.hidden),
-      onclick: () => showDetails(details.hidden),
-    });
-    function showDetails(open) {
-      if (open) expanded.add(item);
-      else expanded.delete(item);
-      details.hidden = !open;
-      toggle.setAttribute("aria-expanded", String(open));
-    }
-    reasonInput.addEventListener("invalid", () => showDetails(true));
     const rate = control(
       t("Steuersatz (%)"),
       "tax_rate",
@@ -313,12 +249,8 @@ export function invoiceLines({
       item,
       (value) => {
         rate.hidden = rateInput.disabled = value !== "S";
-        item.tax_rate = value === "S" ? defaultRate() : "0";
+        Object.assign(item, taxDefaults(value));
         rateInput.value = numberText(item.tax_rate);
-        if (item.tax_reason === "Reverse Charge" && value !== "AE")
-          item.tax_reason = reasonInput.value = "";
-        reasonInput.required = value === "E";
-        if (reasonInput.required && !item.tax_reason) showDetails(true);
         onTaxChange();
       },
     );
@@ -355,7 +287,7 @@ export function invoiceLines({
           }
         },
         oncontextmenu(event) {
-          if (event.target.closest("input,textarea,select")) return;
+          if (event.target.closest("input,select")) return;
           event.preventDefault();
           menu.querySelector("button").click();
         },
@@ -380,14 +312,7 @@ export function invoiceLines({
       el(
         "tr",
         { class: "invoice-line-main" },
-        cell(
-          el(
-            "div",
-            { class: "invoice-line-controls" },
-            dragHandle(index),
-            toggle,
-          ),
-        ),
+        cell(dragHandle(index)),
         cell(
           control(
             t("Bezeichnung"),
@@ -403,7 +328,6 @@ export function invoiceLines({
         cell(moneyField(amountField)),
         cell(menu),
       ),
-      details,
     );
   }
   function updateCurrency() {
@@ -422,6 +346,7 @@ export function invoiceLines({
     table.replaceChildren(header, ...state.items.map(row));
     cleanup = initDropdowns(table);
     updateCurrency();
+    onTaxChange();
     scheduleCalculation();
   }
   function updateAmounts(items) {
