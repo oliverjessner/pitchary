@@ -59,9 +59,9 @@ async function setup(t, options = {}) {
     rmSync(folder, { recursive: true, force: true });
   });
   await app.financeSettings.save({ openai_api_key: "sk-fixture-not-real" });
-  const source = path.join(folder, "revenue");
+  const source = path.join(folder, "payable");
   mkdirSync(source);
-  await app.financeSettings.save({ revenue_folder: source });
+  await app.financeSettings.save({ payable_folder: source });
   return { app, source: realpathSync(source) };
 }
 test("customer enrichment is disabled before key access or AI and never changes existing profile data", async (t) => {
@@ -104,10 +104,10 @@ test("reprocessing a moved category preserves watcher identity and a deleted sou
   writeFileSync(path.join(source, "invoice.pdf"), invoicePDF());
   await app.invoiceProcessor.scan();
   const first = app.finance.list()[0];
-  app.finance.update(first.id, { category: "payable" });
+  app.finance.update(first.id, { category: "revenue" });
   const result = await app.invoiceProcessor.reprocess(first.id);
-  assert.equal(result.category, "payable");
-  assert.equal(result.original.category, "revenue");
+  assert.equal(result.category, "revenue");
+  assert.equal(result.original.category, "payable");
   await app.invoiceProcessor.scan();
   assert.equal(app.finance.list().length, 1);
   app.finance.remove(first.id);
@@ -196,7 +196,7 @@ test("queued folder imports recheck deletion marks instead of resurrecting a del
     filename = path.join(source, "watched.pdf");
   writeFileSync(filename, bytes);
   const watched = app.finance.record({
-    category: "revenue",
+    category: "payable",
     ...fields,
     pdf_data: bytes,
     file_name: "watched.pdf",
@@ -258,11 +258,14 @@ test("closing during a folder listing never marks existing revenue or payable PD
       },
     },
   });
-  const payable = path.join(path.dirname(source), "payable");
-  mkdirSync(payable);
-  await app.financeSettings.save({ payable_folder: payable });
-  writeFileSync(path.join(source, "revenue.pdf"), invoicePDF("REVENUE"));
-  writeFileSync(path.join(payable, "payable.pdf"), invoicePDF("PAYABLE"));
+  app.finance.record({
+    category: "revenue",
+    file_name: "revenue.pdf",
+    file_path: path.join(source, "revenue.pdf"),
+    pdf_data: invoicePDF("REVENUE"),
+    ingestion_status: "processed",
+  });
+  writeFileSync(path.join(source, "payable.pdf"), invoicePDF("PAYABLE"));
   await app.invoiceProcessor.scan();
   const before = app.finance.list();
   assert.equal(before.length, 2);
@@ -347,7 +350,7 @@ test("unchanged returning PDFs restore their prior processing state without OCR 
       assert.equal(scan.skipped, 1);
       assert.equal(scan.missing, 0);
       assert.equal(extractions, 1);
-      assert.equal(aiCalls, 0);
+      assert.equal(aiCalls, 1);
       assert.deepEqual(app.finance.get(invoice.id), before);
       assert.deepEqual(app.finance.file(invoice.id).data, bytes);
       assert.equal(
@@ -387,6 +390,14 @@ test("the real folder watcher imports startup and new PDFs and stops on app clos
     pollMs: 50,
     stabilityMs: 20,
   });
+  const oldFolder = path.join(path.dirname(source), "revenue");
+  mkdirSync(oldFolder);
+  app.financeSettings.write("revenue_folder", oldFolder);
+  await app.financeSettings.save({ payable_folder: "" });
+  writeFileSync(path.join(oldFolder, "ignored.pdf"), invoicePDF("IGNORED"));
+  app.invoiceProcessor.start();
+  assert.equal(app.invoiceProcessor.state.running, false);
+  await app.financeSettings.save({ payable_folder: source });
   writeFileSync(path.join(source, "startup.pdf"), invoicePDF("STARTUP"));
   await app.ready();
   async function untilCount(count) {
@@ -398,6 +409,9 @@ test("the real folder watcher imports startup and new PDFs and stops on app clos
   await untilCount(1);
   writeFileSync(path.join(source, "new.pdf"), invoicePDF("NEW"));
   await untilCount(2);
+  assert.ok(
+    app.finance.list().every((invoice) => invoice.category === "payable"),
+  );
   assert.equal(app.invoiceProcessor.state.running, true);
   await app.close();
   assert.equal(app.invoiceProcessor.state.running, false);

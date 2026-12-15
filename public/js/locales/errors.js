@@ -245,8 +245,6 @@ export default {
   "Dieser Ordner ist nicht erreichbar.": "This folder cannot be accessed.",
   "Einstellungen müssen als Objekt angegeben werden.":
     "Settings must be provided as an object.",
-  "Einnahmen und Ausgaben brauchen getrennte Ordner.":
-    "Income and expenses require separate folders.",
   "Bitte eine gültige E-Mail-Adresse eingeben.":
     "Please enter a valid email address.",
   "Ungültiger Schlüssel.": "Invalid key.",
@@ -295,8 +293,8 @@ export default {
     "A source file could not be checked. Check paths and permissions.",
   "Die Quelldatei ist nicht mehr im überwachten Ordner. Die gespeicherte PDF-Kopie bleibt verfügbar.":
     "The source file is no longer in the watched folder. The stored PDF copy remains available.",
-  "Ordner konnten nicht gelesen werden. Pfade und Berechtigungen prüfen.":
-    "The folders could not be read. Check paths and permissions.",
+  "Der Ausgaben-Ordner konnte nicht gelesen werden. Pfad und Berechtigungen prüfen.":
+    "The expenses folder could not be read. Check the path and permissions.",
   "Ordnerbeobachtung unterbrochen; der regelmäßige Scan bleibt aktiv.":
     "Folder watching was interrupted; the periodic scan remains active.",
   "Bitte zuerst einen OpenAI-Schlüssel eingeben.":

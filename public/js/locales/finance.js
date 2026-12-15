@@ -118,8 +118,8 @@ export default {
   "Noch keine Rechnungen": "No invoices yet",
   "Deine gespeicherten Rechnungen findest du in der Rechnungsverwaltung.":
     "You can find your saved invoices in invoice management.",
-  "Importiere eine PDF oder hinterlege deine Rechnungsordner in den Finanz-Einstellungen.":
-    "Import a PDF or configure your invoice folders in finance settings.",
+  "Erstelle eine Rechnung oder importiere eine PDF.":
+    "Create an invoice or import a PDF.",
   "Rechnungen öffnen": "Open invoices",
   "Monatsentwicklung · {currency}": "Monthly trends · {currency}",
   "Überfällige Einnahmen": "Overdue revenue",
@@ -140,7 +140,7 @@ export default {
   Rechnungsart: "Invoice type",
   "PDFs, Zahlungsstatus und erkannte Rechnungsdaten.":
     "PDFs, payment statuses and recognised invoice details.",
-  "Ordner einlesen": "Scan folders",
+  "Ordner einlesen": "Scan folder",
   "Rechnungen für diesen Vorgang": "Invoices for this record",
   "Rechnungen für diesen Kunden": "Invoices for this customer",
   "Zuordnungsfilter entfernen": "Clear assignment filter",
@@ -239,11 +239,9 @@ export default {
   "Gespeicherten Schlüssel ersetzen": "Replace saved key",
   "Der Schlüssel bleibt auf deinem Rechner und wird nicht an den Browser zurückgegeben.":
     "The key stays on your computer and is never returned to the browser.",
-  Rechnungsordner: "Invoice folders",
-  "Absolute Ordnerpfade auf diesem Rechner. PDFs werden beim Start und bei Änderungen eingelesen, bis zu zwei Unterordner tief.":
-    "Absolute folder paths on this computer. PDFs are scanned at startup and when files change, up to two subfolder levels deep.",
-  "Einnahmen-Ordner": "Revenue folder",
-  "/Users/…/Rechnungen/Einnahmen": "/Users/…/Invoices/Revenue",
+  Rechnungsordner: "Invoice folder",
+  "Gib den absoluten Pfad zum Ausgaben-Ordner an. Pitchary liest PDFs beim Start und bei Änderungen bis zu zwei Unterordner tief ein.":
+    "Enter the absolute path to the expenses folder. Pitchary scans PDFs at startup and when files change, up to two subfolder levels deep.",
   "Ausgaben-Ordner": "Expenses folder",
   "/Users/…/Rechnungen/Ausgaben": "/Users/…/Invoices/Expenses",
   "Eigene Firma": "Your company",
@@ -268,16 +266,16 @@ export default {
   "Schlüssel entfernen": "Remove key",
   Ordnerüberwachung: "Folder monitoring",
   Aktiv: "Active",
-  "Keine Ordner aktiv": "No active folders",
+  "Kein Ordner aktiv": "No active folder",
   "Letzter Scan": "Last scan",
   "Noch kein Scan": "No scan yet",
   "PDF-Text": "PDF text",
   Verfügbar: "Available",
   "Nicht verfügbar": "Unavailable",
   OCR: "OCR",
-  "Ordner jetzt einlesen": "Scan folders now",
+  "Ordner jetzt einlesen": "Scan folder now",
   Einstellungen: "Settings",
   "Sprache, Rechnungsordner, Firmenangaben und automatische Erkennung.":
-    "Language, invoice folders, company details and automatic recognition.",
+    "Language, invoice folder, company details and automatic recognition.",
   "Version ": "Version ",
 };

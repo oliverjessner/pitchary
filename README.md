@@ -22,7 +22,7 @@ Add your customers and contacts, define your services and create an offer for ea
 - Keep a history of conversations, status changes and price negotiations.
 - Create outgoing invoices from offers or free line items, with PDF and optional XRechnung XML.
 - Import invoice PDFs, read scanned text locally with OCR and optionally recognize expense invoice details with AI.
-- Monitor invoice folders and track open, paid and overdue invoices.
+- Monitor the expense invoice folder and track open, paid and overdue invoices.
 - Review income, expenses, customer revenue and sales win rates.
 - [Connect an MCP client](docs/MCP.md) to find and add customers, contacts and services, and edit people's contact details.
 
@@ -78,11 +78,11 @@ Import income and expense invoice PDFs, review their details and mark them as pa
 
 ![Income invoices with dates, customers, amounts, payment controls and links to the original PDFs](src-tauri/screenshots/invoices.png)
 
-## Automatic invoice folder imports
+## Expense folder imports
 
-Choose separate folders for income and expense invoices to import PDFs when Pitchary starts and when files change while it is running. Check the monitoring status or scan the folders manually from Settings.
+Choose an expense folder in Settings. Pitchary scans its PDFs on startup and when files change. You can also start a scan from Settings or the expenses list.
 
-![Invoice folder settings with separate income and expense paths, monitoring status and a manual scan button](src-tauri/screenshots/finance-settings-watcher.png)
+Invoices issued in Pitchary appear directly in income from the local database. Pitchary ignores previously configured income folders and keeps existing invoices and saved PDFs.
 
 ## Customer revenue and expenses
 

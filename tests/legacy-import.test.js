@@ -181,6 +181,7 @@ function fixture(t, { invalidDate = false } = {}) {
   const setting = legacy.prepare("INSERT INTO settings VALUES (?,?,?)");
   setting.run("company_name", "Own company", time);
   setting.run("revenue_folder", folder, time);
+  setting.run("payable_folder", path.join(folder, "expenses"), time);
   setting.run("openai_api_key", secret, time);
   setting.run("google_refresh_token", "GOOGLE-SECRET-NEVER-COPY", time);
   setting.run("email_signature", mailCanary, time);
@@ -419,7 +420,7 @@ test("Legacy inspection and default import are read-only, sanitized and do not n
     oversize: 0,
   });
   assert.deepEqual(inspected.available_settings, [
-    "revenue_folder",
+    "payable_folder",
     "company_name",
   ]);
   const result = importLegacy(source.databasePath);

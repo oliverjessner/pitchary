@@ -98,7 +98,7 @@ test("screenshot data stays in memory and ignores configured user databases and 
       app.financeSettings.values().company_email,
       "office@feld-form.example",
     );
-    assert.equal(app.financeSettings.values().revenue_folder || "", "");
+    assert.ok(!Object.hasOwn(app.financeSettings.values(), "revenue_folder"));
     assert.equal(app.financeSettings.values().payable_folder || "", "");
     assert.equal(app.invoiceProcessor.state.running, false);
     assert.equal(

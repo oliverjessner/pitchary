@@ -110,7 +110,6 @@ export function createFinanceSettings(
   const values = () => {
     const config = Object.fromEntries(
       [
-        "revenue_folder",
         "payable_folder",
         "company_name",
         "company_email",
@@ -169,7 +168,6 @@ export function createFinanceSettings(
       if (input === null || typeof input !== "object" || Array.isArray(input))
         invalid("Einstellungen müssen als Objekt angegeben werden.");
       allowedKeys(input, [
-        "revenue_folder",
         "payable_folder",
         "company_name",
         "company_email",
@@ -184,22 +182,9 @@ export function createFinanceSettings(
           recognitionModelIds,
           "model",
         );
-      for (const field of ["revenue_folder", "payable_folder"])
-        if (field in input) patch[field] = await folder(input[field], field);
-      const combined = { ...values(), ...patch };
-      if (
-        combined.revenue_folder &&
-        combined.payable_folder &&
-        (combined.revenue_folder === combined.payable_folder ||
-          combined.revenue_folder.startsWith(
-            combined.payable_folder + path.sep,
-          ) ||
-          combined.payable_folder.startsWith(
-            combined.revenue_folder + path.sep,
-          ))
-      )
-        invalid(
-          "Einnahmen und Ausgaben brauchen getrennte Ordner.",
+      if (Object.hasOwn(input, "payable_folder"))
+        patch.payable_folder = await folder(
+          input.payable_folder,
           "payable_folder",
         );
       for (const field of ["company_name", "company_email", "company_address"])

@@ -9,7 +9,6 @@ const readableTables = new Set([
   "processing_logs",
 ]);
 const nonSecretSettingKeys = [
-  "revenue_folder",
   "payable_folder",
   "company_name",
   "company_address",

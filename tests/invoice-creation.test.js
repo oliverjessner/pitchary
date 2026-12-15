@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { backup } from "node:sqlite";
@@ -140,6 +140,33 @@ test("drafts do not consume numbers, revenue or customer classification; multipl
   );
   assert.equal(crm.entity("customers", customer.id).customer_type, "customer");
   assert.deepEqual(crm.relationship(first.id), before);
+});
+
+test("issued revenue comes directly from SQLite and a PDF copy in the expense folder is skipped", async (t) => {
+  const { db, finance, creation, customer, draft } = await fixture(t);
+  const issued = await creation.finalize(draft().id);
+  const list = () =>
+    finance.list({ category: "revenue", customer_id: customer.id });
+  const saved = list();
+  assert.deepEqual(
+    saved.map(({ id }) => id),
+    [issued.id],
+  );
+  assert.equal(saved[0].is_generated, true);
+  const folder = mkdtempSync(path.join(tmpdir(), "pitchary-expense-copy-"));
+  t.after(() => rmSync(folder, { recursive: true, force: true }));
+  writeFileSync(path.join(folder, "copy.pdf"), finance.file(issued.id).data);
+  const settings = createFinanceSettings(db, { tools: async () => ({}) });
+  await settings.save({ payable_folder: folder });
+  const processor = createInvoiceProcessor(db, finance, settings, {
+    watchEnabled: false,
+    stabilityMs: 0,
+    extractText: () => assert.fail("Issued PDFs must not be reprocessed"),
+  });
+  t.after(() => processor.close());
+  assert.equal((await processor.scan()).skipped, 1);
+  assert.deepEqual(list(), saved);
+  assert.equal(finance.list({ category: "payable" }).length, 0);
 });
 
 test("offers of other customers or currencies are rejected; preview and deletion leave number untouched", async (t) => {

@@ -8,7 +8,9 @@ Die eigene Rechnungserstellung mit Entwürfen, Nummernkreis, Sammelrechnungen, P
 
 ## Rechnungsverarbeitung und KI
 
-OpenAI darf ausschließlich Ausgabenrechnungen (`category = payable`) automatisch erkennen. Bei PDF-Import, Ordnerüberwachung und erneutem Verarbeiten werden Einnahmenrechnungen (`revenue`) ausschließlich lokal als Text beziehungsweise per OCR gelesen; ihre fachlichen Angaben werden manuell gepflegt. Eine Umklassifizierung zur Einnahmenrechnung sperrt die KI-Verarbeitung auch beim erneuten Verarbeiten. Eigene Rechnungsentwürfe, Berechnung, Nummernvergabe, PDF und XRechnung-XML verwenden nur lokale CRM-/SQLite-Daten und benötigen keinen OpenAI-Schlüssel.
+Die Ordnerüberwachung und `POST /api/finance/scan` lesen ausschließlich den Ausgaben-Ordner (`payable_folder`). `GET /api/finance/settings` ignoriert alte Werte für `revenue_folder`, und `PATCH` lehnt das Feld mit **422** ab. Ausgestellte Rechnungen erscheinen direkt aus SQLite als Einnahmen. Bereits importierte Rechnungen und gespeicherte PDFs bleiben erhalten.
+
+OpenAI darf ausschließlich Ausgabenrechnungen (`category = payable`) automatisch erkennen. Beim manuellen PDF-Import und erneuten Verarbeiten werden Einnahmenrechnungen (`revenue`) ausschließlich lokal als Text beziehungsweise per OCR gelesen; ihre fachlichen Angaben werden manuell gepflegt. Eine Umklassifizierung zur Einnahmenrechnung sperrt die KI-Verarbeitung auch beim erneuten Verarbeiten. Eigene Rechnungsentwürfe, Berechnung, Nummernvergabe, PDF und XRechnung-XML verwenden nur lokale CRM-/SQLite-Daten und benötigen keinen OpenAI-Schlüssel.
 
 Kundenangaben werden ausschließlich über die Kunden- und Rechnungsprofil-Endpunkte gepflegt. Der bisherige Endpunkt `POST /finance/customers/:id/enrich` liefert für vorhandene Kunden **422** mit `code = customer_enrichment_disabled` und der Meldung `Kundendaten werden ausschließlich im Kundenprofil gepflegt.`; dabei wird weder ein Schlüssel entschlüsselt noch ein KI-Aufruf ausgeführt oder das Profil verändert. Die ausdrückliche Schlüsselprüfung in den Einstellungen bleibt verfügbar und überträgt keine Rechnungsdaten.
 

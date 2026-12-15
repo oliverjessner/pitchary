@@ -257,8 +257,7 @@ test("unconfigured/failed extraction remains recoverable and invalid uploads nev
 });
 test("folder scans handle nested PDFs, duplicate moves, deletion, retained snapshots and ignored deleted records", async (t) => {
   const { app, folder, calls } = await fixture(t);
-  const source = path.join(folder, "revenue");
-  const { mkdirSync } = await import("node:fs");
+  const source = path.join(folder, "payable");
   mkdirSync(path.join(source, "nested", "deeper", "too-deep"), {
     recursive: true,
   });
@@ -268,7 +267,7 @@ test("folder scans handle nested PDFs, duplicate moves, deletion, retained snaps
     path.join(source, "nested", "deeper", "too-deep", "skip.pdf"),
     invoicePDF("SKIP"),
   );
-  await app.financeSettings.save({ revenue_folder: source });
+  await app.financeSettings.save({ payable_folder: source });
   assert.equal((await app.invoiceProcessor.scan()).imported, 1);
   assert.equal(app.finance.list().length, 1);
   assert.equal((await app.invoiceProcessor.scan()).skipped, 1);
@@ -277,7 +276,8 @@ test("folder scans handle nested PDFs, duplicate moves, deletion, retained snaps
   renameSync(original, moved);
   await app.invoiceProcessor.scan();
   assert.equal(app.finance.get(invoice.id).file_path, realpathSync(moved));
-  assert.equal(calls(), 0);
+  assert.equal(invoice.category, "payable");
+  assert.equal(calls(), 1);
   unlinkSync(moved);
   assert.equal((await app.invoiceProcessor.scan()).missing, 1);
   assert.deepEqual(app.finance.file(invoice.id).data, invoicePDF());
@@ -290,8 +290,8 @@ test("folder scans handle nested PDFs, duplicate moves, deletion, retained snaps
   await app.invoiceProcessor.scan();
   assert.equal(app.finance.list().length, 1);
 });
-test("revenue import, reprocessing and pending watcher files stay local before any key access", async (t) => {
-  const { app, folder, upload, calls } = await fixture(t);
+test("manual revenue import and reprocessing stay local before any key access", async (t) => {
+  const { app, upload, calls } = await fixture(t);
   let keyReads = 0;
   app.financeSettings.getKey = async () => {
     keyReads++;
@@ -315,12 +315,27 @@ test("revenue import, reprocessing and pending watcher files stay local before a
     app.finance.file(imported.id).data,
     invoicePDF("LOCAL-REVENUE"),
   );
+  assert.equal(keyReads, 0);
+  assert.equal(calls(), 0);
+});
+
+test("obsolete revenue folders are ignored by settings and scans, preserving stored PDFs and their status", async (t) => {
+  const { app, folder, calls } = await fixture(t);
   const source = path.join(folder, "local-revenue");
   mkdirSync(source);
   const filename = path.join(realpathSync(source), "pending.pdf");
   const data = invoicePDF("PENDING-LOCAL");
   writeFileSync(filename, data);
-  await app.financeSettings.save({ revenue_folder: source });
+  app.financeSettings.write("revenue_folder", source);
+  const settings = await app.inject("/api/finance/settings");
+  assert.equal(settings.statusCode, 200);
+  assert.ok(!Object.hasOwn(settings.json(), "revenue_folder"));
+  const rejected = await app.inject({
+    method: "PATCH",
+    url: "/api/finance/settings",
+    payload: { revenue_folder: source },
+  });
+  assert.equal(rejected.statusCode, 422);
   const pending = app.finance.record({
     category: "revenue",
     file_name: "pending.pdf",
@@ -329,9 +344,40 @@ test("revenue import, reprocessing and pending watcher files stay local before a
     pdf_data: data,
     ingestion_status: "pending",
   });
-  await app.invoiceProcessor.scan();
-  assert.equal(app.finance.get(pending.id).ingestion_status, "processed");
-  assert.equal(keyReads, 0);
+  writeFileSync(path.join(source, "new.pdf"), invoicePDF("UNRELATED"));
+  for (const missing of [false, true]) {
+    if (missing) unlinkSync(filename);
+    const scan = await app.inject({ method: "POST", url: "/api/finance/scan" });
+    assert.equal(scan.statusCode, 200);
+    assert.deepEqual(scan.json(), {
+      imported: 0,
+      skipped: 0,
+      failed: 0,
+      missing: 0,
+      pending: 0,
+    });
+    assert.equal(app.finance.list().length, 1);
+    assert.deepEqual(app.finance.get(pending.id), pending);
+    assert.deepEqual(app.finance.file(pending.id).data, data);
+  }
+  assert.equal(calls(), 0);
+});
+
+test("scans skip previously imported income PDFs copied to the expenses folder", async (t) => {
+  const { app, folder, upload, calls } = await fixture(t);
+  const bytes = invoicePDF("PRIOR-REVENUE");
+  const original = (await upload(bytes, "revenue")).json().invoice;
+  const source = path.join(folder, "expenses");
+  mkdirSync(source);
+  writeFileSync(path.join(source, "copy.pdf"), bytes);
+  await app.financeSettings.save({ payable_folder: source });
+  const result = await app.invoiceProcessor.scan();
+  assert.equal(result.skipped, 1);
+  assert.equal(result.imported, 0);
+  assert.deepEqual(
+    app.finance.list().map((row) => row.id),
+    [original.id],
+  );
   assert.equal(calls(), 0);
 });
 

@@ -920,9 +920,7 @@ export async function financeDashboard(
             ? t(
                 "Deine gespeicherten Rechnungen findest du in der Rechnungsverwaltung.",
               )
-            : t(
-                "Importiere eine PDF oder hinterlege deine Rechnungsordner in den Finanz-Einstellungen.",
-              ),
+            : t("Erstelle eine Rechnung oder importiere eine PDF."),
           link(t("Rechnungen öffnen"), "#/invoices"),
         )
       : null,
@@ -1111,9 +1109,11 @@ export async function invoiceList(actions, params = new URLSearchParams()) {
             primary: category !== "revenue",
             iconName: "file-arrow-up",
           }),
-          button(t("Ordner einlesen"), () => actions.financeScan(), {
-            iconName: "folder-open",
-          }),
+          category === "payable"
+            ? button(t("Ordner einlesen"), () => actions.financeScan(), {
+                iconName: "folder-open",
+              })
+            : null,
         ],
       ),
       query.customer_id || query.customer_service_id
@@ -2135,7 +2135,7 @@ export async function financeSettings(actions, params = new URLSearchParams()) {
           const watcherValues = new Map([
             [
               t("Status"),
-              result.watcher?.running ? t("Aktiv") : t("Keine Ordner aktiv"),
+              result.watcher?.running ? t("Aktiv") : t("Kein Ordner aktiv"),
             ],
             [
               t("Letzter Scan"),
@@ -2173,17 +2173,12 @@ export async function financeSettings(actions, params = new URLSearchParams()) {
         "p",
         { class: "oj-small oj-muted" },
         t(
-          "Absolute Ordnerpfade auf diesem Rechner. PDFs werden beim Start und bei Änderungen eingelesen, bis zu zwei Unterordner tief.",
+          "Gib den absoluten Pfad zum Ausgaben-Ordner an. Pitchary liest PDFs beim Start und bei Änderungen bis zu zwei Unterordner tief ein.",
         ),
       ),
       el(
         "div",
         { class: "finance-form-grid" },
-        field(t("Einnahmen-Ordner"), "revenue_folder", {
-          value: row.revenue_folder || "",
-          placeholder: t("/Users/…/Rechnungen/Einnahmen"),
-          wide: true,
-        }),
         field(t("Ausgaben-Ordner"), "payable_folder", {
           value: row.payable_folder || "",
           placeholder: t("/Users/…/Rechnungen/Ausgaben"),
@@ -2251,7 +2246,7 @@ export async function financeSettings(actions, params = new URLSearchParams()) {
   const watcherStatus = panel(
     t("Ordnerüberwachung"),
     facts([
-      [t("Status"), watcher.running ? t("Aktiv") : t("Keine Ordner aktiv")],
+      [t("Status"), watcher.running ? t("Aktiv") : t("Kein Ordner aktiv")],
       [
         t("Letzter Scan"),
         watcher.last_scan ? datetime(watcher.last_scan) : t("Noch kein Scan"),

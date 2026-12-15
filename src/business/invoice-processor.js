@@ -35,7 +35,7 @@ export function createInvoiceProcessor(
     timer,
     pendingScan,
     activeScan,
-    watchers = [];
+    watcher;
   const observed = new Map();
   const state = { running: false, last_scan: null, error: null };
   const now = () => new Date(clock()).toISOString();
@@ -259,12 +259,10 @@ export function createInvoiceProcessor(
       missing: 0,
       pending: 0,
     };
-    const config = settings.values();
-    const tombstones = ignored();
-    for (const category of ["revenue", "payable"]) {
-      ensureOpen();
-      const folder = config[category + "_folder"];
-      if (!folder) continue;
+    const folder = settings.values().payable_folder;
+    if (folder) {
+      const category = "payable";
+      const tombstones = ignored();
       const found = await files(folder);
       ensureOpen();
       const foundSet = new Set(found);
@@ -329,6 +327,8 @@ export function createInvoiceProcessor(
             continue;
           }
           const processed = await enqueue(() => {
+            // A copied income PDF must never be recognized as a new expense.
+            if (repo.findByHash(hash, "revenue")) return { skipped: true };
             // Deletion can happen while this scan waits for another document.
             // Read the current marks in the queue, immediately before creating
             // or updating an invoice, rather than trusting the scan snapshot.
@@ -416,7 +416,7 @@ export function createInvoiceProcessor(
         state.error =
           error instanceof AppError
             ? error.message
-            : "Ordner konnten nicht gelesen werden. Pfade und Berechtigungen prüfen.";
+            : "Der Ausgaben-Ordner konnte nicht gelesen werden. Pfad und Berechtigungen prüfen.";
         throw new AppError(422, "scan_failed", state.error);
       })
       .finally(() => {
@@ -434,36 +434,29 @@ export function createInvoiceProcessor(
   function stopWatching() {
     clearInterval(timer);
     clearTimeout(pendingScan);
-    for (const watcher of watchers) watcher.close();
-    watchers = [];
+    watcher?.close();
+    watcher = undefined;
     state.running = false;
   }
   function start() {
     stopWatching();
     if (!watchEnabled || closed) return;
-    const folders = [
-      settings.values().revenue_folder,
-      settings.values().payable_folder,
-    ].filter(Boolean);
-    for (const folder of folders) {
-      try {
-        const watcher = watch(folder, { recursive: true }, requestScan);
-        watcher.on("error", () => {
-          state.error =
-            "Ordnerbeobachtung unterbrochen; der regelmäßige Scan bleibt aktiv.";
-        });
-        watcher.unref();
-        watchers.push(watcher);
-      } catch {
-        /* Periodic scan handles platforms without recursive fs.watch. */
-      }
+    const folder = settings.values().payable_folder;
+    if (!folder) return;
+    try {
+      watcher = watch(folder, { recursive: true }, requestScan);
+      watcher.on("error", () => {
+        state.error =
+          "Ordnerbeobachtung unterbrochen; der regelmäßige Scan bleibt aktiv.";
+      });
+      watcher.unref();
+    } catch {
+      /* Periodic scan handles platforms without recursive fs.watch. */
     }
-    if (folders.length) {
-      state.running = true;
-      timer = setInterval(() => scan().catch(() => {}), pollMs);
-      timer.unref();
-      requestScan();
-    }
+    state.running = true;
+    timer = setInterval(() => scan().catch(() => {}), pollMs);
+    timer.unref();
+    requestScan();
   }
   return {
     state,

@@ -70,6 +70,20 @@ async function invoice(request, label, patch = {}) {
   return updated.json();
 }
 
+test("folder scans are only offered for expenses", async ({ page }) => {
+  const scan = page.getByRole("button", {
+    name: "Ordner einlesen",
+    exact: true,
+  });
+  await page.goto("/#/invoices?category=payable");
+  await expect(scan).toBeVisible();
+  await page.goto("/#/invoices?category=revenue");
+  await expect(
+    page.getByRole("link", { name: "Neue Rechnung", exact: true }),
+  ).toBeVisible();
+  await expect(scan).toHaveCount(0);
+});
+
 test("PDF import, corrections, payment status, category tags and deletion work in the UI", async ({
   page,
   request,
@@ -896,8 +910,9 @@ test("finance settings preserve company data and mask keys without a migration c
     await expect(watcherTab).toHaveAttribute("aria-selected", "true");
     await check(page);
     await screenshot(page, testInfo, "settings-watcher", 1440);
-    const revenueFolder = page.getByLabel("Einnahmen-Ordner", { exact: true });
-    await revenueFolder.fill("/pitchary-missing-fixture-folder");
+    await expect(page.locator('[name="revenue_folder"]')).toHaveCount(0);
+    const payableFolder = page.getByLabel("Ausgaben-Ordner", { exact: true });
+    await payableFolder.fill("/pitchary-missing-fixture-folder");
     await recognitionTab.click();
     await page
       .getByRole("button", { name: "Einstellungen speichern", exact: true })
@@ -908,8 +923,8 @@ test("finance settings preserve company data and mask keys without a migration c
         .filter({ hasText: "Dieser Ordner ist nicht erreichbar." }),
     ).toBeVisible();
     await expect(watcherTab).toHaveAttribute("aria-selected", "true");
-    await expect(revenueFolder).toHaveValue("/pitchary-missing-fixture-folder");
-    await revenueFolder.fill(initial.revenue_folder || "");
+    await expect(payableFolder).toHaveValue("/pitchary-missing-fixture-folder");
+    await payableFolder.fill(initial.payable_folder || "");
     await expect(
       page.getByRole("heading", {
         name: "Daten in Pitchary übernehmen",
