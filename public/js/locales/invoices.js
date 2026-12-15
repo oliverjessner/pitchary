@@ -19,8 +19,6 @@ export default {
   "Zusätzliche Namenszeile": "Additional name line",
   "E-Mail für Rechnungen": "Invoice email",
   "Käuferreferenz (BT-10)": "Buyer reference (BT-10)",
-  "Rechnungsprofil speichern": "Save billing profile",
-  "Rechnungsprofil gespeichert.": "Billing profile saved.",
   "Eigenes Rechnungslogo hochladen": "Upload your invoice logo",
   "Vorschau des eigenen Rechnungslogos": "Your invoice logo preview",
   "Nächste Rechnungsnummer: {number}": "Next invoice number: {number}",
@@ -147,7 +145,6 @@ export default {
   "Rechnungsinhalt und Dokumente sind unveränderlich. Zahlungsstatus und Zahlungsdatum bleiben bearbeitbar.":
     "The invoice content and documents are immutable. Payment status and payment date remain editable.",
   "Verknüpfte Angebote": "Linked offers",
-  "Rechnungsprofil ergänzen": "Complete billing profile",
   "Erstellte Dokumente": "Generated documents",
   "XRechnung lokal geprüft": "XRechnung validated locally",
   "Zahlungsdatum ändern": "Change payment date",

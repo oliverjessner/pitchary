@@ -672,6 +672,15 @@ export async function customerDetail(id, actions) {
       t("Kundendaten"),
       facts([
         [t("Kundennummer"), row.customer_number || "–"],
+        ...(row.general_email
+          ? [
+              [
+                t("Haupt-E-Mail"),
+                link(row.general_email, "mailto:" + row.general_email),
+              ],
+            ]
+          : []),
+        ...(row.tags?.length ? [[t("Tags"), tagList(row.tags)]] : []),
         [
           t("Rechnungsadresse"),
           el("span", { class: "note-text" }, billingAddress(row) || "–"),
@@ -681,18 +690,6 @@ export async function customerDetail(id, actions) {
     row.note
       ? panel(t("Notiz"), el("p", { class: "note-text" }, row.note))
       : null,
-    panel(
-      t("Tags"),
-      !row.archived_at
-        ? button(
-            t("Tags bearbeiten"),
-            () => actions.assignTags(row, "customers"),
-            { iconName: "tags" },
-          )
-        : null,
-      tagList(row.tags) ??
-        el("p", { class: "oj-muted" }, t("Noch keine Tags zugewiesen.")),
-    ),
     panel(
       t("Mitarbeiter"),
       !row.archived_at

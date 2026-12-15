@@ -2,6 +2,14 @@ import { el, icon, link, button } from "./dom.js";
 import { api } from "./api.js";
 import { t } from "./i18n.js";
 let editorNumber = 0;
+export const invoiceContactFields = () => [
+  ["invoice_email", t("E-Mail für Rechnungen")],
+  ["vat_id", t("UID / USt-IdNr.")],
+  ["tax_id", t("Weitere Steuerkennung")],
+  ["endpoint_id", t("Elektronische Adresse")],
+  ["endpoint_scheme", t("Adressschema")],
+  ["buyer_reference", t("Käuferreferenz (BT-10)")],
+];
 export function billingAddress(row = {}) {
   return row.street
     ? [

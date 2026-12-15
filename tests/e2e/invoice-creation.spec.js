@@ -575,10 +575,8 @@ test("create a collective invoice from offers, preview, issue PDF/XML and record
     offers.push(offer);
   }
   await page.goto("/#/customers/" + customer.id);
-  await page
-    .getByRole("button", { name: "Rechnungsprofil ergänzen", exact: true })
-    .click();
-  const profile = page.locator(".invoice-profile-editor");
+  await page.getByRole("button", { name: "Bearbeiten", exact: true }).click();
+  const profile = page.getByRole("dialog", { name: "Bearbeiten", exact: true });
   await expect(profile.locator('[name="billing_address"]')).toHaveCount(0);
   for (const [label, value] of Object.entries({
     Kundennummer: "K-UI-" + testInfo.project.name,
@@ -596,11 +594,9 @@ test("create a collective invoice from offers, preview, issue PDF/XML and record
   const profileSaveRequest = page.waitForRequest(
     (request) =>
       request.method() === "PATCH" &&
-      request.url().endsWith(`/api/finance/creation/profiles/${customer.id}`),
+      request.url().endsWith(`/api/customers/${customer.id}`),
   );
-  await profile
-    .getByRole("button", { name: "Rechnungsprofil speichern", exact: true })
-    .click();
+  await profile.getByRole("button", { name: "Speichern", exact: true }).click();
   expect((await profileSaveRequest).postDataJSON()).not.toHaveProperty(
     "billing_address",
   );

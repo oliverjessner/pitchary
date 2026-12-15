@@ -8,7 +8,7 @@ import {
 import { api } from "./api.js";
 import { t } from "./i18n.js";
 import { el, button, field, options, labels, minor, decimal } from "./dom.js";
-import { logoEditor } from "./customer-branding.js";
+import { logoEditor, invoiceContactFields } from "./customer-branding.js";
 import { createOfferForm } from "./offer-form.js";
 import { tagPicker } from "./service-tags.js";
 let modalNumber = 0;
@@ -255,6 +255,13 @@ export function createActions(refresh, navigate) {
                 maxlength: name === "country_code" ? 2 : 500,
               }),
             ),
+            ...invoiceContactFields().map(([name, label]) =>
+              field(label, name, {
+                value: row?.[name] ?? "",
+                type: name === "invoice_email" ? "email" : "text",
+                maxlength: 500,
+              }),
+            ),
             branding.node,
           ]
         : []),
@@ -325,6 +332,8 @@ export function createActions(refresh, navigate) {
         });
       },
       {
+        pinnedFooter: customer,
+        dialogClass: customer ? "customer-dialog" : "",
         onSaved: async (result) => {
           if (!row?.id && !employee) navigate(`/${type}/${result.id}`);
           else await refresh();
@@ -365,7 +374,7 @@ export function createActions(refresh, navigate) {
       { onSaved: refresh },
     );
   }
-  async function assignTags(row, type = "services") {
+  async function assignTags(row) {
     const picker = tagPicker(
       await api("/service-tags"),
       (row.tags ?? []).map((tag) => tag.id),
@@ -374,7 +383,7 @@ export function createActions(refresh, navigate) {
       t("Tags zuweisen"),
       [picker.node],
       () =>
-        api("/" + type + "/" + row.id, {
+        api("/services/" + row.id, {
           method: "PATCH",
           body: { tag_ids: picker.value() },
         }),

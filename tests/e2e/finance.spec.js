@@ -463,13 +463,16 @@ test("dashboard combines CRM and finance, keeps EUR metrics and shows open invoi
     page.getByText("Automatische Ergänzung", { exact: true }),
   ).toHaveCount(0);
   await expect(
-    page.getByRole("button", { name: "Rechnungsprofil ergänzen", exact: true }),
-  ).toBeVisible();
+    page.getByRole("button", {
+      name: /Rechnungsprofil ergänzen|Rechnungsdaten bearbeiten|Tags bearbeiten/,
+    }),
+  ).toHaveCount(0);
   await page
-    .getByRole("button", { name: "Rechnungsdaten bearbeiten", exact: true })
+    .locator("#main > header")
+    .getByRole("button", { name: "Bearbeiten", exact: true })
     .click();
   let dialog = page.getByRole("dialog", {
-    name: "Rechnungsdaten des Kunden",
+    name: "Bearbeiten",
     exact: true,
   });
   await dialog
@@ -487,7 +490,7 @@ test("dashboard combines CRM and finance, keeps EUR metrics and shows open invoi
   const profileSaveRequest = page.waitForRequest(
     (request) =>
       request.method() === "PATCH" &&
-      request.url().endsWith(`/api/finance/customers/${customer.id}`),
+      request.url().endsWith(`/api/customers/${customer.id}`),
   );
   await dialog.getByRole("button", { name: "Speichern", exact: true }).click();
   const profileSaveBody = (await profileSaveRequest).postDataJSON();

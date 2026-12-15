@@ -70,7 +70,6 @@ export default {
     "“{invoice}” will be deleted from Pitchary along with its corrections and processing logs. The original PDF in the monitored folder will be preserved.",
   Löschen: "Delete",
   "Rechnung gelöscht.": "Invoice deleted.",
-  "Rechnungsdaten des Kunden": "Customer invoice details",
   Kundenname: "Customer name",
   "Haupt-E-Mail": "Main email",
   Rechnungsadresse: "Billing address",
@@ -231,8 +230,6 @@ export default {
   "Umsatz · {currency}": "Revenue · {currency}",
   "Pro aktivem Monat": "Per active month",
   "Noch offen": "Outstanding",
-  Rechnungsprofil: "Billing profile",
-  "Rechnungsdaten bearbeiten": "Edit billing details",
   "Automatische Ergänzung": "Automatic enrichment",
   "Angaben aus Rechnung ergänzen": "Enrich details from invoice",
   "Ergänzt fehlende Adresse und E-Mail aus der letzten Rechnung. Vorhandene Angaben bleiben erhalten.":

@@ -100,62 +100,6 @@ const addressFields = () => [
   ["city", t("Ort")],
   ["country_code", t("Ländercode")],
 ];
-const electronicFields = () => [
-  ["vat_id", t("UID / USt-IdNr.")],
-  ["tax_id", t("Weitere Steuerkennung")],
-  ["endpoint_id", t("Elektronische Adresse")],
-  ["endpoint_scheme", t("Adressschema")],
-];
-
-export async function invoiceProfileEditor(customerId, refresh) {
-  const profile = await api(`${base}/profiles/${customerId}`);
-  const data = { ...profile };
-  const error = alertBox();
-  const form = el("form", { class: "oj-stack invoice-profile-editor" });
-  const grid = el("div", { class: "finance-form-grid" });
-  const fields = [
-    ["customer_number", t("Kundennummer")],
-    ["additional_name", t("Zusätzliche Namenszeile")],
-    ...addressFields(),
-    ["general_email", t("Haupt-E-Mail")],
-    ["invoice_email", t("E-Mail für Rechnungen")],
-    ...electronicFields(),
-    ["buyer_reference", t("Käuferreferenz (BT-10)")],
-  ];
-  for (const [name, label] of fields)
-    grid.append(
-      field(label, name, {
-        value: data[name] || "",
-        maxlength: name === "country_code" ? 2 : 500,
-        type: name.endsWith("email") ? "email" : "text",
-      }),
-    );
-  const save = el(
-    "button",
-    { type: "submit", class: "oj-button oj-button-primary" },
-    t("Rechnungsprofil speichern"),
-  );
-  form.append(grid, error.node, save);
-  form.addEventListener("submit", async (event) => {
-    event.preventDefault();
-    save.disabled = true;
-    error.clear();
-    try {
-      await api(`${base}/profiles/${customerId}`, {
-        method: "PATCH",
-        body: Object.fromEntries(new FormData(form)),
-      });
-      tell(t("Rechnungsprofil gespeichert."));
-      await refresh?.();
-    } catch (err) {
-      error.show(err, form);
-    } finally {
-      save.disabled = false;
-    }
-  });
-  return form;
-}
-
 export async function invoiceCreationSettings({ onSaved } = {}) {
   const settings = await api(`${base}/settings`);
   const error = alertBox();
@@ -804,9 +748,8 @@ export async function invoiceEditor(id, params = new URLSearchParams()) {
     electronicContainer.replaceChildren(
       facts([
         [t("Käuferreferenz (BT-10)"), state.buyer_reference || "–"],
-        ...electronicFields()
-          .slice(2)
-          .map(([name, label]) => [label, state.recipient[name] || "–"]),
+        [t("Elektronische Adresse"), state.recipient.endpoint_id || "–"],
+        [t("Adressschema"), state.recipient.endpoint_scheme || "–"],
       ]),
       el(
         "p",

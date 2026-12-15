@@ -8,10 +8,12 @@ async function create(request, resource, data) {
   return response.json();
 }
 const table = (page, name) => page.getByRole("table", { name, exact: true });
-const tagPanel = (page) =>
+const customerPanel = (page) =>
   page
     .locator("#main > section")
-    .filter({ has: page.getByRole("heading", { name: "Tags", exact: true }) });
+    .filter({
+      has: page.getByRole("heading", { name: "Kundendaten", exact: true }),
+    });
 
 async function layout(page, name, testInfo) {
   mkdirSync("artifacts/screenshots", { recursive: true });
@@ -93,21 +95,25 @@ test("company tags can be created, assigned, edited, removed and shared with ser
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
     customerName,
   );
-  await expect(tagPanel(page).getByText(name, { exact: true })).toBeVisible();
+  await expect(
+    customerPanel(page).getByText(name, { exact: true }),
+  ).toBeVisible();
   const id = page.url().split("/customers/")[1];
   await page.reload();
-  await expect(tagPanel(page).getByText(name, { exact: true })).toBeVisible();
+  await expect(
+    customerPanel(page).getByText(name, { exact: true }),
+  ).toBeVisible();
   const customer = await (await request.get("/api/customers/" + id)).json();
   const service = await create(request, "services", {
     name: "Gemeinsame Tags " + testInfo.project.name,
     tag_ids: [customer.tags[0].id],
   });
-  await page
-    .getByRole("button", { name: "Tags bearbeiten", exact: true })
-    .click();
+  await page.getByRole("button", { name: "Bearbeiten", exact: true }).click();
   await dialog.getByRole("checkbox", { name, exact: true }).uncheck();
   await dialog.getByRole("button", { name: "Abbrechen", exact: true }).click();
-  await expect(tagPanel(page).getByText(name, { exact: true })).toBeVisible();
+  await expect(
+    customerPanel(page).getByText(name, { exact: true }),
+  ).toBeVisible();
   await page.getByRole("button", { name: "Bearbeiten", exact: true }).click();
   await expect(
     dialog.getByRole("checkbox", { name, exact: true }),
@@ -126,20 +132,16 @@ test("company tags can be created, assigned, edited, removed and shared with ser
   ).toBeVisible();
   await page.goto("/#/customers/" + id);
   await expect(
-    tagPanel(page).getByText(renamed, { exact: true }),
+    customerPanel(page).getByText(renamed, { exact: true }),
   ).toBeVisible();
-  await page
-    .getByRole("button", { name: "Tags bearbeiten", exact: true })
-    .click();
+  await page.getByRole("button", { name: "Bearbeiten", exact: true }).click();
   await dialog.getByRole("checkbox", { name: renamed, exact: true }).uncheck();
   await dialog.getByRole("button", { name: "Speichern", exact: true }).click();
-  await expect(tagPanel(page)).toContainText("Noch keine Tags zugewiesen.");
+  await expect(customerPanel(page).locator(".service-tag")).toHaveCount(0);
   expect(
     (await (await request.get("/api/services/" + service.id)).json()).tags,
   ).toHaveLength(1);
-  await page
-    .getByRole("button", { name: "Tags bearbeiten", exact: true })
-    .click();
+  await page.getByRole("button", { name: "Bearbeiten", exact: true }).click();
   await dialog.getByRole("checkbox", { name: renamed, exact: true }).check();
   await dialog.getByRole("button", { name: "Speichern", exact: true }).click();
   await page.goto("/#/customers/tags");

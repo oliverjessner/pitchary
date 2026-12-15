@@ -155,6 +155,9 @@ test("customer overview combines branding, contacts, offer history and editable 
       );
       await expect(section(page, "Notiz")).toContainText(customer.note);
       await expect(
+        page.getByRole("heading", { name: /^(Tags|Rechnungsprofil)$/ }),
+      ).toHaveCount(0);
+      await expect(
         page.getByRole("table", { name: "Mitarbeiter", exact: true }),
       ).toHaveCount(1);
       const contactsTable = page.getByRole("table", {
@@ -204,10 +207,10 @@ test("customer overview combines branding, contacts, offer history and editable 
           exact: true,
         }),
       ).toBeVisible();
-      await expect(section(page, "Rechnungsprofil")).toContainText(
+      await expect(section(page, "Kundendaten")).toContainText(
         "office@example.test",
       );
-      await expect(section(page, "Rechnungsprofil")).toContainText(
+      await expect(section(page, "Kundendaten")).toContainText(
         "Beispielgasse 7",
       );
       const metrics = page.locator(
@@ -247,10 +250,11 @@ test("customer overview combines branding, contacts, offer history and editable 
     }
 
     await page
-      .getByRole("button", { name: "Rechnungsdaten bearbeiten", exact: true })
+      .locator("#main > header")
+      .getByRole("button", { name: "Bearbeiten", exact: true })
       .click();
     let dialog = page.getByRole("dialog", {
-      name: "Rechnungsdaten des Kunden",
+      name: "Bearbeiten",
       exact: true,
     });
     await dialog
@@ -267,7 +271,7 @@ test("customer overview combines branding, contacts, offer history and editable 
     const profileSaveRequest = page.waitForRequest(
       (request) =>
         request.method() === "PATCH" &&
-        request.url().endsWith(`/api/finance/customers/${customer.id}`),
+        request.url().endsWith(`/api/customers/${customer.id}`),
     );
     await dialog
       .getByRole("button", { name: "Speichern", exact: true })
@@ -275,12 +279,10 @@ test("customer overview combines branding, contacts, offer history and editable 
     expect((await profileSaveRequest).postDataJSON()).not.toHaveProperty(
       "billing_address",
     );
-    await expect(section(page, "Rechnungsprofil")).toContainText(
+    await expect(section(page, "Kundendaten")).toContainText(
       "billing@example.test",
     );
-    await expect(section(page, "Rechnungsprofil")).toContainText(
-      "Neue Gasse 9",
-    );
+    await expect(section(page, "Kundendaten")).toContainText("Neue Gasse 9");
     const savedProfile = await (
       await request.get("/api/finance/customers/" + customer.id)
     ).json();
@@ -388,7 +390,7 @@ test("customer overview combines branding, contacts, offer history and editable 
     await expect(page).toHaveURL(
       new RegExp("#/customers/" + customer.id + "$"),
     );
-    await expect(section(page, "Rechnungsprofil")).toContainText(
+    await expect(section(page, "Kundendaten")).toContainText(
       "billing@example.test",
     );
     await check(page);
@@ -412,7 +414,7 @@ test("customers without invoices and archived customer history remain accessible
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
     customer.name,
   );
-  await expect(section(page, "Rechnungsprofil")).toBeVisible();
+  await expect(section(page, "Kundendaten")).toBeVisible();
   await expect(
     page.getByRole("table", { name: "Rechnungen", exact: true }),
   ).toContainText("Keine Einträge.");
@@ -438,7 +440,7 @@ test("customers without invoices and archived customer history remain accessible
   await expect(
     page.getByRole("button", { name: "Mitarbeiter anlegen", exact: true }),
   ).toHaveCount(0);
-  await expect(section(page, "Rechnungsprofil")).toBeVisible();
+  await expect(section(page, "Kundendaten")).toBeVisible();
   await expect(section(page, "Notiz")).toContainText(customer.note);
   await page
     .locator("#main > header")

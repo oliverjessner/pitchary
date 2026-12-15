@@ -23,11 +23,7 @@ import {
 } from "./dom.js";
 import { customerLogo, billingAddress } from "./customer-branding.js";
 import { restoreParams, saveFilters } from "./filter-state.js";
-import {
-  invoiceCreationSettings,
-  invoiceDrafts,
-  invoiceProfileEditor,
-} from "./invoice-editor.js";
+import { invoiceCreationSettings, invoiceDrafts } from "./invoice-editor.js";
 
 const categories = () => ({ revenue: t("Einnahmen"), payable: t("Ausgaben") });
 const states = () => ({ open: t("Offen"), paid: t("Bezahlt") });
@@ -463,37 +459,6 @@ export function createFinanceActions(refresh, navigate) {
       notice(t("Rechnung gelöscht."));
       navigate("/invoices");
     },
-    financeProfile: (row) =>
-      showForm(
-        t("Rechnungsdaten des Kunden"),
-        [
-          field(t("Kundenname"), "name", {
-            value: row.name,
-            required: true,
-            maxlength: 200,
-          }),
-          field(t("Haupt-E-Mail"), "general_email", {
-            type: "email",
-            value: row.general_email || "",
-            maxlength: 500,
-          }),
-          ...[
-            ["additional_name", t("Zusätzliche Namenszeile")],
-            ["street", t("Straße und Hausnummer")],
-            ["postal_code", t("Postleitzahl")],
-            ["city", t("Ort")],
-            ["country_code", t("Ländercode")],
-          ].map(([name, label]) =>
-            field(label, name, {
-              value: row[name] || "",
-              maxlength: name === "country_code" ? 2 : 500,
-            }),
-          ),
-        ],
-        (body) =>
-          api(financePath + "/customers/" + row.id, { method: "PATCH", body }),
-        { onSaved: refresh },
-      ),
     financeContact: (customerId, row) =>
       showForm(
         row ? t("Ansprechpartner bearbeiten") : t("Ansprechpartner hinzufügen"),
@@ -2012,40 +1977,6 @@ export function customerFinanceSections(row, actions) {
       el("dd", { class: "oj-metric-value" }, value),
     );
   return [
-    panel(
-      t("Rechnungsprofil"),
-      button(
-        t("Rechnungsdaten bearbeiten"),
-        () => actions.financeProfile(row),
-        {
-          iconName: "pen",
-        },
-      ),
-      button(t("Rechnungsprofil ergänzen"), async () => {
-        const editor = await invoiceProfileEditor(row.id, () =>
-          actions.financeRefresh(),
-        );
-        const container = el(
-          "section",
-          { class: "oj-panel oj-stack invoice-profile-panel" },
-          el("h3", { class: "oj-heading-3" }, t("Rechnungsprofil ergänzen")),
-          editor,
-        );
-        document.querySelector(".invoice-profile-panel")?.remove();
-        document.querySelector("#main").append(container);
-        editor.querySelector("input")?.focus();
-        container.scrollIntoView({ block: "start" });
-      }),
-      facts([
-        [
-          t("Rechnungsadresse"),
-          el("span", { class: "note-text" }, billingAddress(row) || "–"),
-        ],
-        [t("Haupt-E-Mail"), row.general_email || "–"],
-        [t("Erste Rechnung"), dateLabel(row.first_invoice_date)],
-        [t("Letzte Rechnung"), dateLabel(row.last_invoice_date)],
-      ]),
-    ),
     panel(t("Rechnungen"), invoiceTable(row.invoices || [], actions)),
     panel(
       t("Kennzahlen"),
