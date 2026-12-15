@@ -53,8 +53,5 @@ export default {
   "Pitchary – Kunden, Angebote und Finanzen lokal verwalten.":
     "Pitchary – manage customers, offers and finances locally.",
   Sprache: "Language",
-  "Sprache der Oberfläche": "Interface language",
-  "Die Sprache bleibt nach einem Neustart erhalten.":
-    "The language is retained after restarting the app.",
-  "Sprache speichern": "Save language",
+  "Sprache konnte nicht gespeichert werden.": "Could not save the language.",
 };

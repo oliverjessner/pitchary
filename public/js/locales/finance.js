@@ -276,7 +276,4 @@ export default {
   OCR: "OCR",
   "Ordner jetzt einlesen": "Scan folder now",
   Einstellungen: "Settings",
-  "Sprache, Rechnungsordner, Firmenangaben und automatische Erkennung.":
-    "Language, invoice folder, company details and automatic recognition.",
-  "Version ": "Version ",
 };

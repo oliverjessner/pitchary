@@ -128,11 +128,11 @@ fn main() {
                     wait_until(|| clicks.load(Ordering::SeqCst) == 6)?;
                     wait_for(&main, "document.querySelectorAll('.oj-about-modal').length === 1 && document.documentElement.dataset.ojTheme === 'light'")?;
                     main.eval("document.querySelector('.oj-about-modal [autofocus]').click(); location.hash = '#/finance-settings'").map_err(|e| e.to_string())?;
-                    wait_for(&main, "document.querySelector('.finance-app-version button') !== null")?;
-                    main.eval("document.querySelector('.finance-app-version button').click()").map_err(|e| e.to_string())?;
+                    wait_for(&main, "document.querySelector('.oj-app-settings button') !== null")?;
+                    main.eval("document.querySelector('.oj-app-settings button').click()").map_err(|e| e.to_string())?;
                     wait_for(&main, "document.querySelector('.oj-about-modal')?.open === true")?;
                     main.eval("document.querySelector('.oj-about-modal [autofocus]').click()").map_err(|e| e.to_string())?;
-                    wait_for(&main, "!document.querySelector('.oj-about-modal')?.open && document.activeElement === document.querySelector('.finance-app-version button')")?;
+                    wait_for(&main, "!document.querySelector('.oj-about-modal')?.open && document.activeElement === document.querySelector('.oj-app-settings button')")?;
                     main.minimize().map_err(|e| e.to_string())?;
                     wait_until(|| main.is_minimized().ok() == Some(true))?;
                     about_menu(&handle)?;

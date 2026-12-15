@@ -87,8 +87,9 @@ export async function generateScreenshots() {
     );
     const ready = async () => {
       await expect(page.locator("#main")).toHaveAttribute("aria-busy", "false");
-      await expect(page.locator("#main h1")).toBeVisible();
-      await expect(page.locator("#main h1")).not.toHaveText(
+      const title = page.locator("#main h1:visible");
+      await expect(title).toBeVisible();
+      await expect(title).not.toHaveText(
         /Ansicht konnte nicht geladen werden|Seite nicht gefunden/,
       );
       await page.evaluate(async () => {

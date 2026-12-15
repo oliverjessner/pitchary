@@ -65,7 +65,7 @@ for (const scheme of ["light", "dark"]) {
           .evaluate((image) => image.complete && image.naturalWidth > 0),
       ).toBe(true);
       const close = modal(page).getByRole("button", {
-        name: "Close",
+        name: "Schließen",
         exact: true,
       });
       await expect(close).toBeFocused();
@@ -122,7 +122,7 @@ for (const scheme of ["light", "dark"]) {
       });
       await expect(modal(page)).toHaveCount(1);
       await modal(page)
-        .getByRole("button", { name: "Close", exact: true })
+        .getByRole("button", { name: "Schließen", exact: true })
         .click();
       await expect(modal(page)).not.toBeVisible();
       await expect(trigger(page)).toBeFocused();
@@ -134,7 +134,7 @@ for (const scheme of ["light", "dark"]) {
         path: `artifacts/screenshots/${testInfo.project.name}-about-${scheme}-mobile.png`,
       });
       await modal(page)
-        .getByRole("button", { name: "Close", exact: true })
+        .getByRole("button", { name: "Schließen", exact: true })
         .click();
       await expect(trigger(page)).toBeFocused();
     } finally {
@@ -178,7 +178,7 @@ test("About uses native runtime metadata, coalesces early requests and sends lit
       "9.8.7-native",
     );
     await expect(modal(page).locator("pitchary")).toHaveCount(0);
-    await expect(page.locator(".finance-app-version")).toContainText(
+    await expect(page.locator(".oj-app-settings-identity")).toContainText(
       "9.8.7-native",
     );
     await page.evaluate(() => {
@@ -240,7 +240,7 @@ test("a failed metadata request allows About to be retried without leaving a dia
     await trigger(page).click();
     await expect(modal(page)).toBeVisible();
     await modal(page)
-      .getByRole("button", { name: "Close", exact: true })
+      .getByRole("button", { name: "Schließen", exact: true })
       .click();
     await expect(trigger(page)).toBeFocused();
   } finally {
@@ -263,8 +263,8 @@ for (const size of [
       await expect(modal(page)).toBeVisible();
       await expect(modal(page).getByRole("button")).toHaveText([
         "Website",
-        "Source code",
-        "Close",
+        "Quellcode",
+        "Schließen",
       ]);
       expect(
         await modal(page).evaluate((node) => {
@@ -286,7 +286,7 @@ for (const size of [
           : "Tab",
       );
       await expect(
-        modal(page).getByRole("button", { name: "Source code", exact: true }),
+        modal(page).getByRole("button", { name: "Quellcode", exact: true }),
       ).toBeFocused();
       // Safari on macOS uses Option-Tab to include native buttons.
       await page.keyboard.press(
@@ -295,7 +295,7 @@ for (const size of [
           : "Tab",
       );
       await expect(
-        modal(page).getByRole("button", { name: "Close", exact: true }),
+        modal(page).getByRole("button", { name: "Schließen", exact: true }),
       ).toBeFocused();
       await page.keyboard.press("Enter");
       await expect(modal(page)).not.toBeVisible();

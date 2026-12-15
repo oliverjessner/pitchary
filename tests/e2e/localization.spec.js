@@ -15,13 +15,13 @@ async function setLanguage(request, language) {
   expect(response.ok(), await response.text()).toBe(true);
 }
 
-async function saveLanguage(page, language, label, button) {
+async function saveLanguage(page, language) {
   const general = page.locator("#settings-panel-general");
   await expect(general).toBeVisible();
-  await general.getByLabel(label, { exact: true }).selectOption(language);
+  const label = language === "en" ? "English" : "Deutsch";
   await Promise.all([
     page.waitForEvent("load"),
-    general.getByRole("button", { name: button, exact: true }).click(),
+    general.getByText(label, { exact: true }).click(),
   ]);
   await expect(page.locator("html")).toHaveAttribute("lang", language);
 }
@@ -187,28 +187,17 @@ test("language selection persists and translates every screen and form without c
     await expect(
       page
         .getByRole("tabpanel", { name: "Allgemein", exact: true })
-        .getByLabel("Sprache der Oberfläche", { exact: true }),
-    ).toHaveValue("de");
-    await expect(page.locator("form form")).toHaveCount(0);
-    expect(
-      await page
-        .getByLabel("Sprache der Oberfläche", { exact: true })
-        .evaluate(
-          (control) =>
-            control.form !== null &&
-            control.form !== document.querySelector(".finance-settings-form"),
-        ),
-    ).toBe(true);
+        .getByRole("radio", { name: "Deutsch" }),
+    ).toBeChecked();
+    await expect(page.locator(".oj-app-settings")).toHaveCount(1);
+    await expect(page.locator("form form, .oj-app-settings form")).toHaveCount(
+      0,
+    );
     for (const id of ["company", "creation", "outgoing"])
       await expect(
-        page.locator(`#settings-panel-${id} [name="language"]`),
+        page.locator(`#settings-panel-${id} .oj-app-settings`),
       ).toHaveCount(0);
-    await saveLanguage(
-      page,
-      "en",
-      "Sprache der Oberfläche",
-      "Sprache speichern",
-    );
+    await saveLanguage(page, "en");
     await expect(page).toHaveURL(/#\/finance-settings$/);
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(
       "Settings",
@@ -225,8 +214,8 @@ test("language selection persists and translates every screen and form without c
     await expect(
       page
         .getByRole("tabpanel", { name: "General", exact: true })
-        .getByLabel("Interface language", { exact: true }),
-    ).toHaveValue("en");
+        .getByRole("radio", { name: "English" }),
+    ).toBeChecked();
     expect(await (await request.get("/api/settings")).json()).toEqual({
       language: "en",
     });
@@ -449,7 +438,7 @@ test("language selection persists and translates every screen and form without c
       path: `artifacts/screenshots/${testInfo.project.name}-320-settings-english.png`,
       fullPage: true,
     });
-    await saveLanguage(page, "de", "Interface language", "Save language");
+    await saveLanguage(page, "de");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(
       "Einstellungen",
     );

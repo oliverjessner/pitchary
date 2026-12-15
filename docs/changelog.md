@@ -1,5 +1,6 @@
 # 2.0.0
 
+- Choose your theme and language and open About from the shared app settings.
 - Choose a folder for issued invoice PDFs in the native folder picker.
 - Open the draft PDF directly with one click on Preview.
 - Label contact and bank details in the PDF footer and show the VAT ID with the recipient.

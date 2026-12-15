@@ -1,14 +1,21 @@
 import { createAboutModal, toast } from "../vendor/oj-designsystem/index.js";
 import { api } from "./api.js";
-import { t } from "./i18n.js";
+import { getLanguage, t } from "./i18n.js";
 
 let about;
 let opening;
 let initialized = false;
 let generation = 0;
 
-export function showAbout(event) {
-  const trigger = event?.currentTarget ?? document.activeElement;
+export function appIdentity({ appName = "Pitchary", version }) {
+  return {
+    appName: window.pitcharyDesktop?.appName ?? appName,
+    version: window.pitcharyDesktop?.version ?? version,
+    logo: "/favicon.svg",
+  };
+}
+
+export function showAbout(trigger = document.activeElement) {
   if (about) return Promise.resolve(about.open(trigger));
   if (opening) return opening;
   const token = generation;
@@ -18,9 +25,8 @@ export function showAbout(event) {
     const scope = document.querySelector("#dialogs");
     about = createAboutModal({
       ...info,
-      appName: window.pitcharyDesktop?.appName ?? info.appName,
-      version: window.pitcharyDesktop?.version ?? info.version,
-      logo: "/favicon.svg",
+      ...appIdentity(info),
+      language: getLanguage(),
       description: t(info.description),
       accent: getComputedStyle(scope).getPropertyValue("--oj-accent").trim(),
       // Keep the existing Tauri on_new_window / OS-opener policy.

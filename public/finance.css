@@ -380,7 +380,9 @@
   display: none;
 }
 .finance-settings-tabs {
+  inline-size: 100%;
   max-inline-size: 60rem;
+  margin-inline: auto;
 }
 .finance-settings-tab-list {
   flex-wrap: wrap;
