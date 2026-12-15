@@ -144,6 +144,7 @@ export async function renderInvoicePDF(snapshot, { draft = false } = {}) {
         s.seller.country_code,
       ].filter(Boolean)
     : (s.seller.billing_address || "").split(/\r?\n/).filter(Boolean);
+  const labeled = (key, value) => value && `${t(key)}: ${value}`;
   const footer = [
     {
       heading: s.seller.name,
@@ -155,15 +156,21 @@ export async function renderInvoicePDF(snapshot, { draft = false } = {}) {
       ],
     },
     {
-      heading: t("contact"),
-      entries: [s.seller.email, s.seller.phone, s.seller.website],
+      entries: [
+        labeled("email", s.seller.email),
+        labeled("phone", s.seller.phone),
+        labeled("website", s.seller.website),
+      ],
     },
     {
-      heading: t("bank_details"),
-      entries: [s.bank.name, s.bank.account_holder, s.bank.iban, s.bank.bic],
+      entries: [
+        labeled("bank", s.bank.name),
+        labeled("iban", s.bank.iban),
+        labeled("bic", s.bank.bic),
+      ],
     },
   ].map(({ heading, entries }) => ({
-    heading: lines(heading, 155, 8, true),
+    heading: heading ? lines(heading, 155, 8, true) : [],
     body: entries.filter(Boolean).flatMap((entry) => lines(entry, 155, 7)),
   }));
   footerTop = Math.min(
@@ -227,7 +234,12 @@ export async function renderInvoicePDF(snapshot, { draft = false } = {}) {
   if (s.contact?.name) paragraph(s.contact.name, { width: 310 });
   if (s.recipient.additional_name)
     paragraph(s.recipient.additional_name, { width: 310 });
-  paragraph(recipientAddress, { width: 310 });
+  paragraph(
+    [recipientAddress, labeled("recipient_vat", s.recipient.vat_id)]
+      .filter(Boolean)
+      .join("\n"),
+    { width: 310 },
+  );
   y = Math.max(y + 16, 248);
   if (s.subject) paragraph(s.subject, { bold: true, size: 11 });
   const service = s.service_date
@@ -239,7 +251,6 @@ export async function renderInvoicePDF(snapshot, { draft = false } = {}) {
     [t("number"), s.invoice_number || t("draft")],
     [t("date"), date(s.invoice_date)],
     [t("customer"), s.recipient.customer_number],
-    [t("recipient_vat"), s.recipient.vat_id],
     [t("reference"), s.buyer_reference || s.recipient.buyer_reference],
     [t("service"), service],
     [t("due"), date(s.due_date)],
@@ -425,7 +436,7 @@ export async function renderInvoicePDF(snapshot, { draft = false } = {}) {
         });
         top += 11;
       }
-      top += 4;
+      if (entries.heading.length) top += 4;
       for (const line of entries.body) {
         text(line, left + column * 175, top, {
           size: 7,

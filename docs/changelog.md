@@ -2,6 +2,7 @@
 
 - Save copies of issued invoice PDFs in a folder of your choice.
 - Open the draft PDF directly with one click on Preview.
+- Label contact and bank details in the PDF footer and show the VAT ID with the recipient.
 
 # 1.4.0
 

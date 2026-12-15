@@ -83,6 +83,7 @@ test("A4 PDF paginates long descriptions, repeats headers and preserves all rows
   const directory = await mkdtemp(path.join(tmpdir(), "pitchary-pdf-test-"));
   t.after(() => rm(directory, { recursive: true, force: true }));
   const snapshot = invoiceSnapshot("AE", 35);
+  snapshot.bank.account_holder = "Separate Account Holder";
   snapshot.items[0].unit = "C62";
   snapshot.items[5].description =
     "QA-Volltextmarker Lange Beschreibung mit vollständig zu erhaltendem Text. ".repeat(
@@ -114,11 +115,23 @@ test("A4 PDF paginates long descriptions, repeats headers and preserves all rows
   for (let item = 1; item <= 35; item++)
     assert.match(text, new RegExp(`Fiktive Beratungsleistung ${item}\\b`));
   assert.equal((text.match(/Fiktive Testbank/g) || []).length, pages);
-  assert.equal((text.match(/\bKontakt\b/g) || []).length, pages);
-  assert.equal((text.match(/\bBankverbindung\b/g) || []).length, pages);
+  assert.doesNotMatch(text, /Bankverbindung|Separate Account Holder/);
+  const vat = "UID/USt-IdNr. Kunde: " + snapshot.recipient.vat_id;
+  assert.ok(text.indexOf(vat) > text.indexOf(snapshot.recipient.street));
+  assert.ok(text.indexOf(vat) < text.indexOf(snapshot.subject));
+  assert.equal(text.split(vat).length, 2);
   const pageTexts = text.split("\f").filter((page) => page.trim());
   assert.equal(pageTexts.length, pages);
   for (const pageText of pageTexts) {
+    for (const [label, value] of Object.entries({
+      "E-Mail": snapshot.seller.email,
+      Telefon: snapshot.seller.phone,
+      Website: snapshot.seller.website,
+      Bank: snapshot.bank.name,
+      IBAN: snapshot.bank.iban,
+      BIC: snapshot.bank.bic,
+    }))
+      assert.ok(pageText.includes(`${label}: ${value}`));
     const ownerOffset = pageText.lastIndexOf(snapshot.seller.additional_name);
     assert.ok(ownerOffset >= 0, "Every page retains the seller's owner line.");
     const footer = pageText.slice(ownerOffset);
@@ -151,6 +164,9 @@ test("PDF text follows the frozen document language instead of the UI locale", a
   t.after(() => rm(directory, { recursive: true, force: true }));
   const snapshot = invoiceSnapshot();
   snapshot.language = "en";
+  snapshot.seller.website = "";
+  snapshot.bank.bic = "";
+  snapshot.recipient.vat_id = "";
   for (const item of snapshot.items) item.unit = "C62";
   snapshot.seller.street = "";
   snapshot.seller.postal_code = "";
@@ -168,8 +184,10 @@ test("PDF text follows the frozen document language instead of the UI locale", a
   assert.match(text, /Invoice number/);
   assert.match(text, /Alex Fictional Contact/);
   assert.match(text, /Page 1 of 1/);
-  assert.match(text, /^Contact$/m);
-  assert.match(text, /^Bank details$/m);
+  assert.match(text, /^Email: rechnung@example.test$/m);
+  assert.match(text, /^Phone: /m);
+  assert.match(text, /^Bank: Fiktive Testbank$/m);
+  assert.doesNotMatch(text, /Website:|BIC:|Customer VAT ID/);
   assert.match(text, /\bItem\b/);
   assert.doesNotMatch(text, /\b(?:C62|HUR)\b/);
   assert.ok(snapshot.items.every((item) => item.unit === "C62"));
