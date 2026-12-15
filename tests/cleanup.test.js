@@ -375,6 +375,7 @@ function releaseFixture(directory, version) {
   return {
     tag_name: `v${version}`,
     draft: false,
+    prerelease: false,
     published_at: "2026-11-19T10:00:00Z",
     assets: [
       {
@@ -441,6 +442,7 @@ test("unpublished, unavailable and mismatched GitHub assets keep their local rel
   const cases = [
     () => null,
     (remote) => ({ ...remote, draft: true }),
+    (remote) => ({ ...remote, prerelease: true }),
     (remote) => ({ ...remote, published_at: null }),
     (remote) => ({ ...remote, tag_name: "v0.1.0" }),
     (remote) => ({ ...remote, assets: [] }),
@@ -582,4 +584,18 @@ test("a GitHub failure stops further requests and retains remaining local releas
   assert.equal(calls, 1);
   assert.equal(result.entries.length, 0);
   assert.equal(result.preservedReleases.length, 2);
+});
+
+test("cleanup retains local bundles alongside disposable native build output", (t) => {
+  const directory = fixture(t);
+  const app =
+    "src-tauri/target/release/bundle/macos/Pitchary.app/Contents/Info.plist";
+  const dmg =
+    "src-tauri/target/aarch64-apple-darwin/release/bundle/dmg/retry.dmg";
+  const cache = "src-tauri/target/release/deps/cache";
+  for (const file of [app, dmg, cache]) write(directory, file);
+  runCleanup({ directory });
+  for (const file of [app, dmg])
+    assert.ok(existsSync(path.join(directory, file)));
+  assert.equal(existsSync(path.join(directory, cache)), false);
 });

@@ -14,11 +14,13 @@ Run the same cleanup independently:
 npm run cleanup
 ```
 
+Run `npm run cleanup -- --help` to list the options.
+
 The script removes only these generated paths in this checkout:
 
 | Path                               | Contents                                                                     |
 | ---------------------------------- | ---------------------------------------------------------------------------- |
-| `src-tauri/target`                 | Rust build outputs and the intermediate app bundle                           |
+| `src-tauri/target`                 | Rust build outputs outside Tauri `bundle` directories                        |
 | `src-tauri/runtime`                | The prepared copy of Node, production dependencies and bundled tools         |
 | `src-tauri/gen`                    | Generated Tauri schemas                                                      |
 | `src-tauri/vendor/glib/target`     | Vendored GLib build outputs                                                  |
@@ -31,7 +33,7 @@ The script removes only these generated paths in this checkout:
 | `tests/tmp`                        | Temporary test files                                                         |
 | `coverage`                         | Generated coverage reports                                                   |
 
-The release matching the current version in `package.json` is kept for review and `--skip-build` retries. Numerically older stable versions in `artifacts/releases/vX.Y.Z` are removed only when their local DMG matches the manifest SHA-256 and the uploaded DMG asset's SHA-256 digest in the published GitHub release in `oliverjessner/pitchary`. Verification uses the existing `gh` CLI and its authentication. Missing releases, drafts, unavailable checks, missing or different digests, modified local DMGs, unexpected files and incomplete release directories are retained and listed with a reason. Newer versions and unrecognized directory names are also retained. Only generated release filenames are eligible; release folders containing additional personal files are preserved.
+The release matching the current version in `package.json` is kept for review and `--skip-build` retries. Numerically older stable versions in `artifacts/releases/vX.Y.Z` are removed only when their local DMG matches the manifest SHA-256 and the uploaded DMG asset's SHA-256 digest in the published GitHub release in `oliverjessner/pitchary`. Verification uses the existing `gh` CLI and its authentication. Missing releases, drafts, prereleases, unavailable checks, missing or different digests, modified local DMGs, unexpected files and incomplete release directories are retained and listed with a reason. Newer versions and unrecognized directory names are also retained. Only generated release filenames are eligible; release folders containing additional personal files are preserved.
 
 The cleanup dry-run performs the same read-only GitHub checks and shows both the removal plan and retained releases without changing files. A GitHub availability failure preserves the affected and remaining releases; disposable caches can still be removed. The cleanup never deletes GitHub releases or assets.
 
