@@ -367,7 +367,6 @@ export async function invoiceEditor(id, params, actions) {
     payment_days: 14,
     due_date: "",
     currency: "EUR",
-    language: getLanguage(),
     note: "",
     payment_text: "",
     tax_text: "",

@@ -237,6 +237,7 @@ test("service tags can be created, assigned, edited, filtered and removed", asyn
   const all = await (await request.get("/api/service-tags")).json();
   const a = all.find((tag) => tag.name === first),
     b = all.find((tag) => tag.name === second);
+  expect(b).toBeDefined();
   await services(page);
   await page
     .getByRole("button", { name: "Dienstleistung anlegen", exact: true })

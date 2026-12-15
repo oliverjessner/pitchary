@@ -687,7 +687,6 @@ export function createFinance(
         const at = now(),
           id = existingId ?? idFactory();
         const row = {
-          id,
           source_legacy_id: null,
           category: "revenue",
           file_path: null,
@@ -716,7 +715,6 @@ export function createFinance(
           customer_id: null,
           customer_service_id: null,
           created_at: at,
-          updated_at: at,
           ...existing,
           ...(existing ? { tags: JSON.parse(existing.tags) } : {}),
           ...values,

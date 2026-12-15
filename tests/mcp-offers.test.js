@@ -532,7 +532,7 @@ test(
 );
 
 test("offer MCP schemas reject broad writes and denied SQL capabilities never linger", async (t) => {
-  const { db, filename, crm, offer } = await fixture(t);
+  const { db, filename, offer } = await fixture(t);
   const row = offer(undefined, "ghosted");
   const restricted = openMCPDatabase(filename);
   t.after(() => restricted.close());

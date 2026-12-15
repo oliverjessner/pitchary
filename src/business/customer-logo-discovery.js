@@ -161,7 +161,7 @@ export function createCustomerLogoDiscovery(
         const response = await fetchResource(url, options);
         if (isPage || !response.ok) return response;
         const bytes = Buffer.from(await response.clone().arrayBuffer());
-        if (/^\s*[\[{]/.test(bytes.toString("utf8"))) {
+        if (/^\s*[[{]/.test(bytes.toString("utf8"))) {
           // Manifests are interpreted by Fetchary, not as image candidates.
           response.headers.set("content-type", "application/json");
           return response;

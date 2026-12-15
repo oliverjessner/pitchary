@@ -63,7 +63,9 @@ fn copied_read_only_licenses_can_be_overwritten_on_every_build() {
     write_fixture(&destination, b"previous copied license", 0o444);
 
     for generation in ["first replacement", "second replacement"] {
-        let source = temporary.path().join(format!("source/{generation}/LICENSE"));
+        let source = temporary
+            .path()
+            .join(format!("source/{generation}/LICENSE"));
         write_fixture(&source, generation.as_bytes(), 0o444);
         build_support::prepare_java_resource_copy(&output).unwrap();
         assert_eq!(mode(&destination), 0o644);

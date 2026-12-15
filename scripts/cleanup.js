@@ -207,6 +207,7 @@ function planOldReleases(directory, getRelease) {
       if (
         remote?.tag_name !== tag ||
         remote.draft !== false ||
+        remote.prerelease !== false ||
         !remote.published_at ||
         asset?.state !== "uploaded" ||
         asset.digest !== `sha256:${manifest.sha256}`
@@ -217,6 +218,8 @@ function planOldReleases(directory, getRelease) {
       entries.push({
         path: relative,
         bytes: sizeOf(path.join(directory, relative)),
+        version,
+        digest: manifest.sha256,
       });
     } catch (error) {
       preservedReleases.push({ path: relative, reason: error.message });
@@ -225,16 +228,42 @@ function planOldReleases(directory, getRelease) {
   return { entries, preservedReleases };
 }
 
+// Keep native and cross-compiled bundles. Collapse disposable subtrees into
+// one removal each, without descending into symlinks or app bundles.
+function splitTarget(directory, relative, bundles) {
+  const children = readdirSync(path.join(directory, relative), {
+    withFileTypes: true,
+  });
+  const before = bundles.length;
+  const paths = [];
+  for (const item of children) {
+    const child = `${relative}/${item.name}`;
+    if (item.isDirectory() && item.name === "bundle") bundles.push(child);
+    else if (item.isDirectory())
+      paths.push(...splitTarget(directory, child, bundles));
+    else if (!item.isSymbolicLink()) paths.push(child);
+  }
+  return bundles.length === before ? [relative] : paths;
+}
+
 export function planCleanup(
   directory = root,
   { getRelease = githubRelease } = {},
 ) {
   const absolute = projectRoot(directory);
   const releases = planOldReleases(absolute, getRelease);
-  const paths = [
-    ...cleanupPaths,
-    ...releases.entries.map((entry) => entry.path),
-  ];
+  const bundles = [];
+  const generated = cleanupPaths.flatMap((relative) =>
+    relative === "src-tauri/target" && safeTarget(absolute, relative)
+      ? splitTarget(absolute, relative, bundles)
+      : [relative],
+  );
+  for (const bundle of bundles)
+    releases.preservedReleases.push({
+      path: bundle,
+      reason: "Local Tauri bundle.",
+    });
+  const paths = [...generated, ...releases.entries.map((entry) => entry.path)];
   const tracked = execFileSync(
     "git",
     ["--literal-pathspecs", "ls-files", "-z", "--", ...paths],
@@ -245,7 +274,7 @@ export function planCleanup(
   if (tracked.length)
     throw new Error(`Refusing to remove tracked files: ${tracked.join(", ")}`);
   // Validate every destination before deleting the first one.
-  const entries = cleanupPaths.flatMap((relative) => {
+  const entries = generated.flatMap((relative) => {
     const filename = safeTarget(absolute, relative);
     return filename ? [{ path: relative, bytes: sizeOf(filename) }] : [];
   });
@@ -267,6 +296,13 @@ export function cleanupBuildArtifacts({
   if (!dryRun)
     for (const entry of plan.entries) {
       const filename = safeTarget(plan.root, entry.path);
+      if (
+        filename &&
+        entry.digest &&
+        releaseManifest(plan.root, entry.path, entry.version).sha256 !==
+          entry.digest
+      )
+        throw new Error(`Release changed after verification: ${entry.path}`);
       if (filename) rmSync(filename, { recursive: true, force: true });
     }
   return { ...plan, dryRun };

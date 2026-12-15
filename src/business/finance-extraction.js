@@ -173,7 +173,7 @@ export function redactProfile(text, settings) {
   return result
     .split("\n")
     .map((line) => line.replace(/[ \t]{2,}/g, " ").trim())
-    .filter((line) => line.replace(/[,;:|\-]/g, "").trim())
+    .filter((line) => line.replace(/[,;:|-]/g, "").trim())
     .join("\n")
     .slice(0, 250000);
 }

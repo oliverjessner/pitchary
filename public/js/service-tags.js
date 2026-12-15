@@ -1,5 +1,5 @@
 import { createMultiselect } from "../vendor/oj-designsystem/index.js";
-import { el, icon } from "./dom.js";
+import { el } from "./dom.js";
 import { t } from "./i18n.js";
 let pickerNumber = 0;
 export function tagBadge(tag) {
