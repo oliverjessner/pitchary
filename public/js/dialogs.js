@@ -202,7 +202,7 @@ export function createActions(refresh, navigate) {
       toast(err.message, { type: "error", dismissLabel: t("Schließen") });
     }
   }
-  async function entity(type, row) {
+  async function entity(type, row, afterEdit = refresh) {
     const employee = type === "employees";
     const customer = type === "customers";
     const branding = customer ? logoEditor(row) : null;
@@ -336,7 +336,7 @@ export function createActions(refresh, navigate) {
         dialogClass: customer ? "customer-dialog" : "",
         onSaved: async (result) => {
           if (!row?.id && !employee) navigate(`/${type}/${result.id}`);
-          else await refresh();
+          else await afterEdit(result);
         },
       },
     );

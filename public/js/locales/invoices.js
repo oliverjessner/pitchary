@@ -1,4 +1,10 @@
 export default {
+  "Weitere Empfängerdaten": "More recipient details",
+  "Keine weiteren Empfängerdaten hinterlegt.":
+    "No additional recipient details saved.",
+  "Bitte beim Kunden ergänzen: {fields}.":
+    "Complete these customer details: {fields}.",
+
   Liter: "Litre",
   Pauschale: "Flat rate",
   Einzelpreis: "Unit price",

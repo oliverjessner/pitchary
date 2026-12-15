@@ -400,6 +400,99 @@
 .finance-company-settings > .oj-panel {
   min-inline-size: 0;
 }
+.invoice-recipient {
+  min-inline-size: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 5px;
+  padding: 12px 20px;
+  font-size: 14px;
+  line-height: 20px;
+  overflow-wrap: anywhere;
+}
+.invoice-recipient-title,
+.invoice-recipient-meta {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.invoice-recipient-title {
+  justify-content: space-between;
+}
+.invoice-recipient .oj-field {
+  min-inline-size: 0;
+  gap: 0;
+  max-inline-size: 100%;
+}
+.invoice-recipient :is(.oj-select, .oj-button) {
+  font-size: 14px;
+  block-size: 30px;
+  min-block-size: 0;
+  padding-block: 0;
+  background: transparent;
+  border-color: transparent;
+}
+.invoice-recipient .oj-select {
+  field-sizing: content;
+  max-width: 100%;
+  min-width: 0;
+  text-overflow: ellipsis;
+  padding-inline-start: 0;
+}
+.invoice-recipient-title .oj-select {
+  font-size: 18px;
+  font-weight: 600;
+  block-size: 36px;
+}
+.invoice-recipient-title .oj-button {
+  flex: none;
+  color: var(--oj-text);
+  padding-inline: 6px;
+  flex-direction: row-reverse;
+}
+.invoice-recipient :is(.oj-select, .oj-button):hover {
+  background: var(--oj-surface-hover);
+}
+.invoice-recipient-meta {
+  color: var(--oj-text-muted);
+  flex-wrap: wrap;
+  gap: 2px 6px;
+  min-height: 26px;
+}
+.invoice-recipient-meta .oj-select {
+  height: 26px;
+}
+.invoice-recipient-meta .oj-field:not([hidden]) + span::before {
+  content: "· ";
+  margin-right: 2px;
+}
+.invoice-recipient summary {
+  color: var(--oj-text-muted);
+  cursor: pointer;
+  font-size: 13px;
+  width: fit-content;
+}
+.invoice-recipient-body {
+  padding-block: 12px;
+}
+.invoice-recipient-body .facts {
+  margin: 0;
+}
+.invoice-recipient .oj-alert {
+  margin: 4px 0;
+}
+@media (max-width: 560px) {
+  .invoice-recipient {
+    padding: 12px;
+  }
+  .invoice-recipient-title {
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .invoice-recipient-meta .oj-field:not([hidden]) + span::before {
+    content: none;
+  }
+}
 .invoice-lines {
   container-type: inline-size;
   min-inline-size: 0;

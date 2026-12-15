@@ -340,7 +340,7 @@ export async function invoiceDrafts(params = new URLSearchParams()) {
   );
 }
 
-export async function invoiceEditor(id, params = new URLSearchParams()) {
+export async function invoiceEditor(id, params, actions) {
   let saved = id ? await api(`${base}/drafts/${id}`) : null;
   if (saved?.state === "issued" && saved.invoice_id) {
     location.hash = "#/invoices/" + saved.invoice_id;
@@ -427,11 +427,7 @@ export async function invoiceEditor(id, params = new URLSearchParams()) {
       options.settings?.tax_category === "S" ? options.settings.tax_rate : "20",
     onTaxChange: renderRecipient,
   });
-  let customerSelect,
-    contactSelect,
-    offerSelect,
-    recipientContainer,
-    electronicContainer;
+  let customerSelect, contactSelect, offerSelect;
 
   function newLine(offer) {
     const settings = options?.settings || {};
@@ -571,42 +567,94 @@ export async function invoiceEditor(id, params = new URLSearchParams()) {
     calculationTimer = setTimeout(calculate, 120);
   }
   function renderRecipient() {
-    recipientContainer.replaceChildren(
-      ...[
-        facts([
-          [t("Empfängername"), state.recipient.name || "–"],
-          [t("Kundennummer"), state.recipient.customer_number || "–"],
-          [
-            t("Rechnungsadresse"),
-            el(
-              "span",
-              { class: "note-text" },
-              billingAddress(state.recipient) || "–",
-            ),
-          ],
-          [t("E-Mail für Rechnungen"), state.recipient.email || "–"],
-          [t("UID / USt-IdNr."), state.recipient.vat_id || "–"],
-          [t("Weitere Steuerkennung"), state.recipient.tax_id || "–"],
-        ]),
-        state.customer_id
-          ? link(t("Kundeneintrag öffnen"), "#/customers/" + state.customer_id)
-          : null,
-      ].filter(Boolean),
-    );
-    electronicContainer.replaceChildren(
-      facts([
-        [t("Käuferreferenz (BT-10)"), state.buyer_reference || "–"],
-        [t("Elektronische Adresse"), state.recipient.endpoint_id || "–"],
-        [t("Adressschema"), state.recipient.endpoint_scheme || "–"],
-      ]),
+    const customer = state.recipient;
+    const selected = Boolean(state.customer_id);
+    editCustomer.hidden = recipientSummary.hidden = details.hidden = !selected;
+    contactField.hidden = !options.employees?.length;
+    if (!selected) {
+      warning.hidden = true;
+      return;
+    }
+    const address = billingAddress({ ...customer, additional_name: "" })
+      .split(/\r?\n/)
+      .filter(Boolean)
+      .join(", ");
+    const meta = [
+      customer.additional_name,
+      customer.customer_number,
+      customer.vat_id,
+    ]
+      .filter(Boolean)
+      .join(" · ");
+    recipientSummary.replaceChildren(
+      address && el("div", {}, address),
       el(
-        "p",
-        { class: "oj-helper" },
-        t(
-          "Zusatzangaben werden nur für die gewählte E-Rechnung benötigt. Verkäuferdaten kommen aus den Rechnungseinstellungen.",
-        ),
+        "div",
+        { class: "invoice-recipient-meta" },
+        contactField,
+        meta && el("span", {}, meta),
       ),
     );
+    const extra = [
+      [t("E-Mail für Rechnungen"), customer.email],
+      [t("Weitere Steuerkennung"), customer.tax_id],
+      [t("Käuferreferenz (BT-10)"), state.buyer_reference],
+      [t("Elektronische Adresse"), customer.endpoint_id],
+      [t("Adressschema"), customer.endpoint_scheme],
+    ].filter(([, value]) => value);
+    detailBody.replaceChildren(
+      extra.length
+        ? facts(extra)
+        : t("Keine weiteren Empfängerdaten hinterlegt."),
+    );
+    const required = [
+      [customer.street, t("Straße und Hausnummer")],
+      [customer.postal_code, t("Postleitzahl")],
+      [customer.city, t("Ort")],
+      [customer.country_code, t("Ländercode")],
+    ];
+    if (state.items.some((item) => item.tax_category === "AE"))
+      required.push([customer.vat_id, t("UID / USt-IdNr.")]);
+    if (state.e_invoice)
+      required.push(
+        [state.buyer_reference, t("Käuferreferenz (BT-10)")],
+        [customer.endpoint_id, t("Elektronische Adresse")],
+        [customer.endpoint_scheme, t("Adressschema")],
+      );
+    const missing = required
+      .filter(([value]) => !value)
+      .map(([, label]) => label);
+    warning.hidden = !missing.length;
+    warning.textContent = missing.length
+      ? t("Bitte beim Kunden ergänzen: {fields}.", {
+          fields: missing.join(", "),
+        })
+      : "";
+  }
+  async function editRecipient() {
+    const customerId = state.customer_id;
+    try {
+      const row = await api("/customers/" + customerId);
+      if (disposed || customerId !== state.customer_id) return;
+      await actions.entity("customers", row, async () => {
+        try {
+          const updated = await api(`${base}/options`, {
+            query: { customer_id: customerId },
+          });
+          if (disposed || customerId !== state.customer_id) return;
+          options = updated;
+          state.recipient = clone(updated.defaults.recipient);
+          state.buyer_reference = updated.defaults.buyer_reference || "";
+          customerSelect.selectedOptions[0].textContent = state.recipient.name;
+          renderRecipient();
+          renderOffers();
+        } catch (err) {
+          error.show(err, form);
+        }
+      });
+    } catch (err) {
+      error.show(err, form);
+    }
   }
   function renderOffers() {
     offerSelect.replaceChildren(
@@ -695,13 +743,40 @@ export async function invoiceEditor(id, params = new URLSearchParams()) {
     options: [],
   });
   offerSelect = offerField.querySelector("select");
-  recipientContainer = el("div", { class: "oj-stack" });
-  electronicContainer = el("div", { class: "oj-stack" });
-  const electronicDetails = el(
+  for (const wrapper of [customerField, contactField])
+    wrapper.querySelector("label").classList.add("oj-sr-only");
+  const editCustomer = button(t("Bearbeiten"), editRecipient, {
+    compact: true,
+    iconName: "arrow-up-right-from-square",
+  });
+  const recipientSummary = el("div", { class: "invoice-recipient-summary" });
+  const warning = el("p", {
+    class: "oj-alert oj-alert-warning",
+    role: "status",
+    hidden: true,
+  });
+  const detailBody = el("div", { class: "invoice-recipient-body" });
+  const details = el(
     "details",
-    { class: "oj-accordion", open: state.e_invoice || undefined },
-    el("summary", {}, t("Zusätzliche E-Rechnungsangaben")),
-    el("div", { class: "oj-accordion-body" }, electronicContainer),
+    {},
+    el("summary", {}, t("Weitere Empfängerdaten")),
+    detailBody,
+  );
+  const recipientSection = el(
+    "section",
+    {
+      class: "invoice-recipient oj-panel",
+      "aria-label": t("Kunde und Empfänger"),
+    },
+    el(
+      "div",
+      { class: "invoice-recipient-title" },
+      customerField,
+      editCustomer,
+    ),
+    recipientSummary,
+    warning,
+    details,
   );
   const check = el("input", {
     type: "checkbox",
@@ -709,7 +784,7 @@ export async function invoiceEditor(id, params = new URLSearchParams()) {
     checked: state.e_invoice,
     onchange: (event) => {
       state.e_invoice = event.target.checked;
-      electronicDetails.open = state.e_invoice;
+      renderRecipient();
       changed();
     },
   });
@@ -876,11 +951,7 @@ export async function invoiceEditor(id, params = new URLSearchParams()) {
     saveDraft();
   });
   form.append(
-    panel(
-      t("Kunde und Empfänger"),
-      el("div", { class: "finance-form-grid" }, customerField, contactField),
-      recipientContainer,
-    ),
+    recipientSection,
     panel(
       t("Rechnungsdaten"),
       el(
@@ -982,6 +1053,7 @@ export async function invoiceEditor(id, params = new URLSearchParams()) {
             state.currency = offer.currency;
             form.elements.namedItem("currency").value = state.currency;
             state.items.push(newLine(offer));
+            renderRecipient();
             changed(true);
             lines.render();
           },
@@ -1025,7 +1097,6 @@ export async function invoiceEditor(id, params = new URLSearchParams()) {
           "XRechnung als UBL-XML zusätzlich zum PDF. Die Ausstellung erfolgt erst nach erfolgreicher lokaler Prüfung.",
         ),
       ),
-      electronicDetails,
     ),
     error.node,
     status,

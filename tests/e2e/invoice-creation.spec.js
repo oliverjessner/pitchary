@@ -909,3 +909,81 @@ test("compact invoice lines support keyboard entry, totals, details, menus and d
   await byName(first, "unit_price").fill("1");
   await expect(byName(first, "line_total")).toHaveValue("1000,00");
 });
+
+test("the compact recipient shows only relevant warnings and edits the customer without losing lines", async ({
+  page,
+  request,
+}) => {
+  await request.patch("/api/settings", { data: { language: "de" } });
+  const name = "Empfänger " + randomUUID().slice(0, 8);
+  const customer = await (
+    await request.post("/api/customers", {
+      data: {
+        name,
+        street: "Testweg 1",
+        postal_code: "1010",
+        city: "Wien",
+        country_code: "AT",
+        tax_id: "TEST-ALTERNATIVE",
+      },
+    })
+  ).json();
+  const person = await (
+    await request.post("/api/employees", {
+      data: { name: "Alex Beispiel", customer_id: customer.id },
+    })
+  ).json();
+  await page.goto("/#/invoice-editor?customer_id=" + customer.id);
+  const section = page.locator(".invoice-recipient");
+  const warning = section.locator(".oj-alert");
+  await expect(section).toContainText("Testweg 1, 1010 Wien, AT");
+  await section
+    .getByLabel("Ansprechpartner", { exact: true })
+    .selectOption(person.id);
+  const height = (await section.boundingBox()).height;
+  expect(height).toBeGreaterThanOrEqual(120);
+  expect(height).toBeLessThanOrEqual(150);
+  await expect(warning).toBeHidden();
+  await expect(section.getByText("E-Mail für Rechnungen")).toHaveCount(0);
+  const extra = section.getByText("TEST-ALTERNATIVE");
+  await expect(extra).toBeHidden();
+  await section.getByText("Weitere Empfängerdaten").click();
+  await expect(extra).toBeVisible();
+  await section.getByText("Weitere Empfängerdaten").click();
+  await page
+    .getByLabel("Bezeichnung", { exact: true })
+    .fill("Ungespeicherte Beratung");
+  await page.getByLabel("Steuerbehandlung", { exact: true }).selectOption("AE");
+  await expect(warning).toContainText("UID / USt-IdNr.");
+  await expect(warning).not.toContainText("Käuferreferenz");
+  const electronic = page.getByLabel("E-Rechnung zusätzlich erstellen");
+  await electronic.check();
+  await expect(warning).toContainText("Käuferreferenz (BT-10)");
+  await expect(warning).toContainText("Elektronische Adresse");
+  await electronic.uncheck();
+  await section.getByRole("button", { name: "Bearbeiten" }).click();
+  const dialog = page.getByRole("dialog", { name: "Bearbeiten" });
+  await dialog.getByLabel("Name", { exact: true }).fill(name + " GmbH");
+  await dialog
+    .getByLabel("UID / USt-IdNr.", { exact: true })
+    .fill("ATU12345678");
+  await dialog.getByRole("button", { name: "Speichern" }).click();
+  await expect(
+    section.locator('[name="customer_id"] option:checked'),
+  ).toHaveText(name + " GmbH");
+  await expect(section).toContainText("ATU12345678");
+  await expect(
+    section.getByLabel("Ansprechpartner", { exact: true }),
+  ).toHaveValue(person.id);
+  await expect(warning).toBeHidden();
+  await expect(page.getByLabel("Bezeichnung", { exact: true })).toHaveValue(
+    "Ungespeicherte Beratung",
+  );
+  await page.getByRole("button", { name: "Entwurf speichern" }).click();
+  await expect(page).toHaveURL(/#\/invoice-editor\/[0-9a-f-]{36}$/);
+  await page.reload();
+  await expect(section).toContainText("ATU12345678");
+  await expect(
+    section.getByLabel("Ansprechpartner", { exact: true }),
+  ).toHaveValue(person.id);
+});
