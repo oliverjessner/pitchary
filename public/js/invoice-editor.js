@@ -12,20 +12,12 @@ import {
   table,
 } from "./dom.js";
 import { logoEditor, billingAddress } from "./customer-branding.js";
+import { invoiceLines } from "./invoice-lines.js";
 import { defaultInvoiceSubject } from "./invoice-subject.js";
 import { confirmDialog, toast } from "../vendor/oj-designsystem/index.js";
 
 const base = "/finance/creation";
 const tell = (message) => toast(message, { dismissLabel: t("Schließen") });
-const units = () => [
-  ["C62", t("Stück")],
-  ["HUR", t("Stunde")],
-  ["DAY", t("Tag")],
-  ["MON", t("Monat")],
-  ["ANN", t("Jahr")],
-  ["KGM", t("Kilogramm")],
-  ["MTR", t("Meter")],
-];
 const taxes = () => [
   ["S", t("Besteuerung mit Steuersatz")],
   ["AE", t("Reverse Charge")],
@@ -425,8 +417,16 @@ export async function invoiceEditor(id, params = new URLSearchParams()) {
     class: "invoice-totals oj-stack",
     "aria-live": "polite",
   });
-  const lineContainer = el("div", { class: "invoice-lines oj-stack" });
-  const lineAmounts = new Map();
+  const lines = invoiceLines({
+    state,
+    control,
+    newLine,
+    changed,
+    scheduleCalculation,
+    defaultRate: () =>
+      options.settings?.tax_category === "S" ? options.settings.tax_rate : "20",
+    onTaxChange: renderRecipient,
+  });
   let customerSelect,
     contactSelect,
     offerSelect,
@@ -517,6 +517,7 @@ export async function invoiceEditor(id, params = new URLSearchParams()) {
         changed(
           (owner !== state && owner !== state.recipient) || name === "currency",
         );
+        if (name === "currency") lines.updateCurrency();
         onChange?.(event.target.value);
       },
     });
@@ -524,6 +525,8 @@ export async function invoiceEditor(id, params = new URLSearchParams()) {
   async function calculate() {
     const token = ++calculationToken;
     try {
+      const invalid = lines.invalidTotal();
+      if (invalid) throw new Error(invalid.validationMessage);
       const result = await api(`${base}/calculate`, {
         method: "POST",
         body: payload(),
@@ -531,11 +534,7 @@ export async function invoiceEditor(id, params = new URLSearchParams()) {
       if (disposed || token !== calculationToken) return;
       const summary = result.totals;
       state.totals = summary;
-      for (const [index, amount] of lineAmounts)
-        amount.textContent = money(
-          result.items[index]?.net_amount_minor ?? 0,
-          state.currency,
-        );
+      lines.updateAmounts(result.items);
       totals.replaceChildren(
         facts([
           [t("Nettosumme"), money(summary.net_amount_minor, state.currency)],
@@ -554,7 +553,8 @@ export async function invoiceEditor(id, params = new URLSearchParams()) {
         ]),
       );
     } catch (err) {
-      if (!disposed && token === calculationToken)
+      if (!disposed && token === calculationToken) {
+        lines.updateAmounts(null);
         totals.replaceChildren(
           el(
             "p",
@@ -562,147 +562,13 @@ export async function invoiceEditor(id, params = new URLSearchParams()) {
             err.message,
           ),
         );
+      }
     }
   }
   function scheduleCalculation() {
+    calculationToken++;
     clearTimeout(calculationTimer);
     calculationTimer = setTimeout(calculate, 120);
-  }
-  function renderLines() {
-    lineAmounts.clear();
-    lineContainer.replaceChildren(
-      ...state.items.map((item, index) => {
-        const amount = el("strong", { class: "oj-mono" });
-        lineAmounts.set(index, amount);
-        const category = control(
-          t("Steuerbehandlung"),
-          "tax_category",
-          { options: taxes() },
-          item,
-          (value) => {
-            item.tax_rate =
-              value !== "S"
-                ? "0"
-                : options.settings?.tax_category === "S"
-                  ? options.settings.tax_rate
-                  : "20";
-            renderLines();
-            scheduleCalculation();
-          },
-        );
-        const row = el(
-          "section",
-          {
-            class: "invoice-line oj-stack",
-            "aria-label": t("Position {position}", { position: index + 1 }),
-          },
-          el(
-            "div",
-            { class: "invoice-line-heading oj-cluster" },
-            el(
-              "h3",
-              { class: "oj-heading-4" },
-              t("Position {position}", { position: index + 1 }),
-            ),
-            amount,
-            button(t("Position nach oben"), () => moveLine(index, -1), {
-              compact: true,
-              disabled: index === 0,
-              iconName: "arrow-up",
-            }),
-            button(t("Position nach unten"), () => moveLine(index, 1), {
-              compact: true,
-              disabled: index === state.items.length - 1,
-              iconName: "arrow-down",
-            }),
-            button(
-              t("Position entfernen"),
-              () => {
-                state.items.splice(index, 1);
-                changed(true);
-                renderLines();
-              },
-              {
-                compact: true,
-                danger: true,
-                disabled: state.items.length === 1,
-                iconName: "trash",
-              },
-            ),
-          ),
-          item.customer_service_id
-            ? el(
-                "p",
-                { class: "oj-helper" },
-                t(
-                  "Preisvorschlag als Netto-Einzelpreis: {source}. Menge und Leistung bitte prüfen.",
-                  {
-                    source:
-                      item.price_source === "accepted"
-                        ? t("vereinbarter Preis")
-                        : t("Angebotspreis"),
-                  },
-                ),
-                " ",
-                link(
-                  t("Angebot öffnen"),
-                  "#/relationships/" + item.customer_service_id,
-                ),
-              )
-            : null,
-          el(
-            "div",
-            { class: "finance-form-grid invoice-form-grid-three" },
-            control(
-              t("Bezeichnung"),
-              "name",
-              { required: true, maxlength: 500, wide: true },
-              item,
-            ),
-            control(
-              t("Menge"),
-              "quantity",
-              { inputmode: "decimal", required: true },
-              item,
-            ),
-            control(t("Einheit"), "unit", { options: units() }, item),
-            control(
-              t("Netto-Einzelpreis"),
-              "unit_price",
-              { inputmode: "decimal", required: true },
-              item,
-            ),
-            category,
-            control(
-              t("Steuersatz (%)"),
-              "tax_rate",
-              { inputmode: "decimal", disabled: item.tax_category !== "S" },
-              item,
-            ),
-            control(
-              t("Steuergrund"),
-              "tax_reason",
-              {
-                required: item.tax_category !== "S",
-                maxlength: 2000,
-              },
-              item,
-            ),
-          ),
-        );
-        return row;
-      }),
-    );
-    scheduleCalculation();
-  }
-  function moveLine(index, direction) {
-    const other = index + direction;
-    [state.items[index], state.items[other]] = [
-      state.items[other],
-      state.items[index],
-    ];
-    changed(true);
-    renderLines();
   }
   function renderRecipient() {
     recipientContainer.replaceChildren(
@@ -797,7 +663,7 @@ export async function invoiceEditor(id, params = new URLSearchParams()) {
       }
       renderRecipient();
       renderOffers();
-      renderLines();
+      lines.render();
       changed(true);
     } catch (err) {
       customerSelect.value = oldId;
@@ -961,6 +827,11 @@ export async function invoiceEditor(id, params = new URLSearchParams()) {
     form.setAttribute("aria-busy", String(value));
   }
   async function persist() {
+    const invalid = lines.invalidTotal();
+    if (invalid) {
+      invalid.reportValidity();
+      throw new Error(invalid.validationMessage);
+    }
     if (saving)
       throw new Error(
         t("Bitte warte, bis der aktuelle Vorgang abgeschlossen ist."),
@@ -1112,7 +983,7 @@ export async function invoiceEditor(id, params = new URLSearchParams()) {
             form.elements.namedItem("currency").value = state.currency;
             state.items.push(newLine(offer));
             changed(true);
-            renderLines();
+            lines.render();
           },
           { iconName: "plus" },
         ),
@@ -1124,16 +995,10 @@ export async function invoiceEditor(id, params = new URLSearchParams()) {
           "Angebote liefern überprüfbare Netto-Preisvorschläge. Menge und Leistungszeitraum werden nicht automatisch aus dem Abrechnungsmodell abgeleitet.",
         ),
       ),
-      lineContainer,
-      button(
-        t("Freie Position hinzufügen"),
-        () => {
-          state.items.push(newLine());
-          changed(true);
-          renderLines();
-        },
-        { iconName: "plus" },
-      ),
+      lines.node,
+      button(t("Freie Position hinzufügen"), () => lines.insert(), {
+        iconName: "plus",
+      }),
       totals,
     ),
     panel(
@@ -1182,7 +1047,7 @@ export async function invoiceEditor(id, params = new URLSearchParams()) {
   window.addEventListener("beforeunload", beforeUnload);
   renderRecipient();
   renderOffers();
-  renderLines();
+  lines.render();
   status.textContent = saved
     ? t("Entwurf gespeichert. Nummernvorschau: {number}", {
         number: saved.invoice_number || t("noch nicht vergeben"),
@@ -1206,6 +1071,7 @@ export async function invoiceEditor(id, params = new URLSearchParams()) {
   ];
   result.dispose = () => {
     disposed = true;
+    lines.dispose();
     clearTimeout(calculationTimer);
     calculationToken++;
     window.removeEventListener("beforeunload", beforeUnload);

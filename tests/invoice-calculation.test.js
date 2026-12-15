@@ -1,3 +1,4 @@
+import { priceForTotal } from "../public/js/invoice-price.js";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { calculateInvoice } from "../src/business/invoice-calculation.js";
@@ -104,4 +105,34 @@ test("invoice VAT categories retain their explicit reasons and cannot masquerade
       }),
     /Steuergrund/,
   );
+});
+
+test("editing a line total derives a four-decimal net price only for reachable cents", () => {
+  for (const [quantity, total, price] of [
+    ["1,5", "300,00", "200.00"],
+    ["3", "1", "0.3333"],
+    ["0.000001", "0.01", "10000.00"],
+    ["2", "0", "0.00"],
+  ]) {
+    assert.equal(priceForTotal(total, quantity), price);
+    assert.equal(
+      calculateInvoice([
+        {
+          name: "Line",
+          quantity: quantity.replace(",", "."),
+          unit_price: price,
+        },
+      ]).totals.net_amount_minor,
+      Number(total.replace(",", ".")) * 100,
+    );
+  }
+  for (const [quantity, total] of [
+    ["1000", "0.01"],
+    ["0", "1"],
+    ["1", "-1"],
+    ["1", "1.234"],
+    ["", "1"],
+    ["1", ""],
+  ])
+    assert.equal(priceForTotal(total, quantity), null);
 });

@@ -400,24 +400,228 @@
 .finance-company-settings > .oj-panel {
   min-inline-size: 0;
 }
-.invoice-line {
-  padding: var(--oj-space-4);
-  border: 1px solid var(--oj-border);
-  border-radius: var(--oj-radius-md);
+.invoice-lines {
+  container-type: inline-size;
   min-inline-size: 0;
 }
-.invoice-line-heading {
-  gap: var(--oj-space-2);
+.invoice-items {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-variant-numeric: tabular-nums;
 }
-.invoice-line-heading h3 {
-  margin: 0;
-  margin-inline-end: auto;
+.invoice-items th,
+.invoice-items td {
+  padding: 7px 4px;
+  border-bottom: 1px solid var(--oj-border);
+  text-align: left;
+  vertical-align: middle;
 }
-.invoice-line-heading strong {
-  margin-inline-end: var(--oj-space-3);
+.invoice-items th {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--oj-text-muted);
 }
-.invoice-line .oj-field {
-  min-inline-size: 0;
+.invoice-items th:nth-child(1) {
+  width: 56px;
+}
+.invoice-items th:not(:first-child, :last-child) {
+  padding-inline: 11px;
+}
+.invoice-items th:nth-child(3) {
+  width: 9%;
+  text-align: right;
+}
+.invoice-items th:nth-child(4) {
+  width: 13%;
+}
+.invoice-items th:nth-child(5),
+.invoice-items th:nth-child(7) {
+  width: 16%;
+  text-align: right;
+}
+.invoice-items th:nth-child(6) {
+  width: 17%;
+}
+.invoice-items th:nth-child(8) {
+  width: 42px;
+}
+.invoice-line-main .oj-field {
+  min-width: 0;
+  gap: 0;
+}
+.invoice-line-main :is(.oj-input, .oj-select) {
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  height: 36px;
+  min-height: 36px;
+  min-width: 0;
+  width: 100%;
+  padding-inline: 7px;
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+}
+.invoice-line-main .app-select-control > select {
+  padding-inline-end: 20px;
+}
+.invoice-line-main .app-select-control > i {
+  inset-inline-end: 5px;
+  font-size: 10px;
+}
+.invoice-line-main:hover :is(.oj-input, .oj-select),
+.invoice-line-main:focus-within :is(.oj-input, .oj-select) {
+  border-color: var(--oj-border);
+}
+.invoice-line-main :is(.oj-input, .oj-select):focus {
+  background: var(--oj-surface);
+  border-color: var(--oj-accent);
+}
+.invoice-line-main .oj-input[aria-invalid="true"] {
+  border-color: var(--oj-danger);
+}
+.invoice-line-main [inputmode="decimal"] {
+  text-align: right;
+}
+.invoice-line-main .oj-icon-button {
+  border-color: transparent;
+  color: var(--oj-text-muted);
+  width: 30px;
+  height: 32px;
+  min-height: 0;
+  min-width: 0;
+  padding: 0;
+}
+.invoice-line-main [aria-expanded="true"] .fa-chevron-right {
+  transform: rotate(90deg);
+}
+.invoice-line-controls,
+.invoice-line-tax {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+.invoice-line-tax .oj-field:first-child {
+  flex: 1 0 52px;
+}
+.invoice-line-tax .oj-field:last-child {
+  flex: 1 1 50px;
+}
+.invoice-grip {
+  color: var(--oj-text-muted);
+  cursor: grab;
+  padding: 6px 2px;
+  user-select: none;
+  -webkit-user-drag: element;
+}
+.invoice-grip i {
+  pointer-events: none;
+}
+.invoice-line[data-drop="after"] tr:not([hidden]):last-child td,
+.invoice-line[data-drop="after"] tr:has(+ tr[hidden]) td {
+  box-shadow: inset 0 -2px var(--oj-accent);
+}
+.invoice-line[data-drop="before"] tr:first-child td {
+  box-shadow: inset 0 2px var(--oj-accent);
+}
+.invoice-amount {
+  position: relative;
+}
+.invoice-amount input.oj-input {
+  padding-inline-end: 26px;
+}
+.invoice-amount span {
+  position: absolute;
+  inset-inline-end: 8px;
+  bottom: 8px;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--oj-text-muted);
+  pointer-events: none;
+}
+.invoice-amount [name="line_total"] {
+  font-weight: 600;
+}
+.invoice-line-details > td {
+  padding: 12px 4px 16px;
+}
+.invoice-line-details .finance-form-grid {
+  align-items: start;
+}
+@container (min-width: 720px) {
+  .invoice-line-main .oj-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+@container (max-width:719.99px) {
+  .invoice-items,
+  .invoice-line,
+  .invoice-line-details:not([hidden]),
+  .invoice-line td {
+    display: block;
+    min-width: 0;
+  }
+  .invoice-items thead {
+    display: none;
+  }
+  .invoice-line {
+    border-block-end: 1px solid var(--oj-border);
+    padding-block: 12px;
+  }
+  .invoice-line-main {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .invoice-items td {
+    padding: 0;
+    border: 0;
+  }
+  .invoice-line-main td:first-child {
+    grid-row: 1;
+    grid-column: 1;
+  }
+  .invoice-line-main td:last-child {
+    grid-row: 1;
+    grid-column: -2;
+    text-align: right;
+  }
+  .invoice-line-main td:nth-child(2) {
+    grid-column: 1/-1;
+  }
+  .invoice-line-main .oj-field {
+    gap: 4px;
+  }
+  .invoice-line-main :is(.oj-input, .oj-select) {
+    border-color: var(--oj-border);
+  }
+  .invoice-line-main .oj-label {
+    font-size: 13px;
+  }
+  .invoice-line-tax {
+    align-items: end;
+    gap: 8px;
+  }
+  .invoice-line-details > td {
+    margin-top: 12px;
+  }
+  .invoice-line-details .finance-form-grid {
+    grid-template-columns: 1fr;
+  }
+}
+@container (max-width:440px) {
+  .invoice-line-main td:not(:first-child, :last-child) {
+    grid-column: 1/-1;
+  }
+  .invoice-line-tax {
+    display: grid;
+    grid-template-columns: 1fr;
+  }
 }
 .invoice-offer-picker {
   align-items: end;

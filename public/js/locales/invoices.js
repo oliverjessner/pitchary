@@ -1,4 +1,16 @@
 export default {
+  Liter: "Litre",
+  Pauschale: "Flat rate",
+  Einzelpreis: "Unit price",
+  Gesamt: "Total",
+  Frei: "Exempt",
+  Positionsmenü: "Line menu",
+  Positionsdetails: "Line details",
+  "Position duplizieren": "Duplicate line",
+  "Zum Sortieren ziehen": "Drag to reorder",
+  "Bitte Menge und Gesamtbetrag prüfen. Der Einzelpreis darf höchstens vier Nachkommastellen haben.":
+    "Check the quantity and total. Unit prices allow up to four decimal places.",
+
   "PDF-Ablage": "PDF storage",
   "PDF-Ordner": "PDF folder",
   "Optionaler Ordner für Kopien ausgestellter Rechnungen. Leer lassen, um PDFs nur in Pitchary zu speichern.":
