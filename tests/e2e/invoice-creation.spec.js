@@ -117,6 +117,9 @@ test("customer numbers and billing addresses are edited in the customer record a
     .click();
   const editor = page.locator(".invoice-editor");
   await expect(editor).toContainText(customerNumber);
+  await expect(editor).not.toContainText(
+    "Diese Angaben stammen aus dem Kundeneintrag",
+  );
   await expect(editor).toContainText("Musterstraße 4");
   await expect(
     editor.locator(
@@ -270,18 +273,11 @@ test("company invoice details have one form and preserve edits in other settings
         exact: true,
       }),
     ).toHaveCount(0);
-    await expect(
-      company.getByText(
-        "Firmenname und E-Mail werden mit den vorhandenen Firmeneinstellungen geteilt.",
-        { exact: true },
-      ),
-    ).toBeVisible();
-    await expect(
-      creation.getByText(
-        "Firmenname und E-Mail werden mit den vorhandenen Firmeneinstellungen geteilt.",
-        { exact: true },
-      ),
-    ).toHaveCount(0);
+    await expect(company).not.toContainText("Firmenname und E-Mail werden");
+    await expect(creation).not.toContainText(
+      "Entwürfe und Vorschauen verbrauchen",
+    );
+
     await expect(
       company.getByLabel("Straße und Hausnummer", { exact: true }),
     ).toBeVisible();

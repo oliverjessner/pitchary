@@ -39,13 +39,9 @@ export default {
   "Nächster Zählerwert": "Next counter value",
   "Rechnungseinstellungen speichern": "Save invoice settings",
   "Eigene Rechnungsdaten": "Your invoice details",
-  "Firmenname und E-Mail werden mit den vorhandenen Firmeneinstellungen geteilt.":
-    "Company name and email are shared with your company settings.",
   Bankverbindung: "Bank details",
   "Zahlung und Steuer": "Payment and tax",
   Rechnungsnummern: "Invoice numbering",
-  "Entwürfe und Vorschauen verbrauchen keine Nummer. Die Vergabe erfolgt erst beim verbindlichen Erstellen.":
-    "Drafts and previews do not consume a number. A number is assigned only when an invoice is issued.",
   "Rechnungseinstellungen gespeichert.": "Invoice settings saved.",
   Rechnungsentwürfe: "Invoice drafts",
   "Entwürfe sind noch keine Rechnungen und werden in Finanzkennzahlen nicht mitgezählt.":
@@ -153,8 +149,6 @@ export default {
   "Leistungsdatum bis": "Service date to",
   "Wird automatisch vergeben und kann im Kundeneintrag geändert werden.":
     "Assigned automatically and editable in the customer record.",
-  "Diese Angaben stammen aus dem Kundeneintrag und können nur dort geändert werden.":
-    "These details come from the customer record and can only be changed there.",
   "Kundeneintrag öffnen": "Open customer record",
   Kundendaten: "Customer details",
 };

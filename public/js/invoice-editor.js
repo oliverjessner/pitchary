@@ -163,13 +163,6 @@ export async function invoiceCreationSettings({ onSaved } = {}) {
   companyForm.append(
     panel(
       t("Eigene Rechnungsdaten"),
-      el(
-        "p",
-        { class: "oj-helper" },
-        t(
-          "Firmenname und E-Mail werden mit den vorhandenen Firmeneinstellungen geteilt.",
-        ),
-      ),
       company,
       issuerLogo.node,
       el(
@@ -271,18 +264,7 @@ export async function invoiceCreationSettings({ onSaved } = {}) {
   form.append(
     panel(t("Bankverbindung"), banking),
     panel(t("Zahlung und Steuer"), defaults),
-    panel(
-      t("Rechnungsnummern"),
-      numbering,
-      numberPreview,
-      el(
-        "p",
-        { class: "oj-helper" },
-        t(
-          "Entwürfe und Vorschauen verbrauchen keine Nummer. Die Vergabe erfolgt erst beim verbindlichen Erstellen.",
-        ),
-      ),
-    ),
+    panel(t("Rechnungsnummern"), numbering, numberPreview),
     error.node,
     save,
   );
@@ -733,13 +715,6 @@ export async function invoiceEditor(id, params = new URLSearchParams()) {
           [t("UID / USt-IdNr."), state.recipient.vat_id || "–"],
           [t("Weitere Steuerkennung"), state.recipient.tax_id || "–"],
         ]),
-        el(
-          "p",
-          { class: "oj-helper" },
-          t(
-            "Diese Angaben stammen aus dem Kundeneintrag und können nur dort geändert werden.",
-          ),
-        ),
         state.customer_id
           ? link(t("Kundeneintrag öffnen"), "#/customers/" + state.customer_id)
           : null,
