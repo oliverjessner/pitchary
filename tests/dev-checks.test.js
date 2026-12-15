@@ -12,6 +12,18 @@ import path from "node:path";
 import test from "node:test";
 import { checkSyntax, checkVersions } from "../scripts/dev-checks.mjs";
 
+test("Tauri waits for desktop resources before starting the development build", () => {
+  const config = JSON.parse(
+    readFileSync(
+      new URL("../src-tauri/tauri.conf.json", import.meta.url),
+      "utf8",
+    ),
+  );
+  const hook = config.build.beforeDevCommand;
+  assert.equal(hook.script, "node scripts/prepare-desktop.js");
+  assert.equal(hook.wait, true);
+});
+
 function fixture(t) {
   const root = mkdtempSync(path.join(os.tmpdir(), "dev checks "));
   t.after(() => rmSync(root, { recursive: true, force: true }));

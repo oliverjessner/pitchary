@@ -1,5 +1,14 @@
 import { createHash } from "node:crypto";
-import { readFile, writeFile, mkdir, readdir, cp, rm } from "node:fs/promises";
+import {
+  chmod,
+  cp,
+  lstat,
+  mkdir,
+  readdir,
+  readFile,
+  rm,
+  writeFile,
+} from "node:fs/promises";
 import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -11,6 +20,22 @@ const javaArchive = {
   sha256: "225bab0a09491ef06835488cd942f5d2befa9a0410a2484f0c8bbcf7506ec09a",
 };
 const digest = (bytes) => createHash("sha256").update(bytes).digest("hex");
+
+export async function stageJavaRuntime(source, destination) {
+  await cp(source, destination, { recursive: true, dereference: true });
+  // Tauri preserves file modes on every copy. Keep the generated JRE
+  // overwritable even if two copies run after the same Rust preflight.
+  const entries = await readdir(destination, {
+    recursive: true,
+    withFileTypes: true,
+  });
+  for (const entry of entries) {
+    if (!entry.isFile()) continue;
+    const file = path.join(entry.parentPath, entry.name);
+    const { mode } = await lstat(file);
+    if (!(mode & 0o200)) await chmod(file, (mode & 0o7777) | 0o200);
+  }
+}
 
 export async function writeJavaProvenance(destination, metadata) {
   const resources = path.join(destination, "Contents/Resources");
@@ -55,10 +80,7 @@ export async function bundleInvoiceJava(
   if (!directory) throw new Error("Java archive does not contain its runtime.");
   const destination = path.join(runtime, "java");
   await rm(destination, { recursive: true, force: true });
-  await cp(path.join(extracted, directory.name), destination, {
-    recursive: true,
-    dereference: true,
-  });
+  await stageJavaRuntime(path.join(extracted, directory.name), destination);
   const version = execFileSync(
     path.join(destination, "Contents/Home/bin/java"),
     ["--version"],

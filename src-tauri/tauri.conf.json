@@ -4,7 +4,10 @@
   "version": "1.3.0",
   "identifier": "com.pitchary.app",
   "build": {
-    "beforeDevCommand": "node scripts/prepare-desktop.js",
+    "beforeDevCommand": {
+      "script": "node scripts/prepare-desktop.js",
+      "wait": true
+    },
     "frontendDist": "../public"
   },
   "app": {
