@@ -579,6 +579,80 @@ test("dashboard combines CRM and finance, keeps EUR metrics and shows open invoi
     await request.delete("/api/finance/invoices/" + row.id);
 });
 
+test("expenses can be edited in place from the invoice list and report without losing other fields", async ({
+  page,
+  request,
+}, testInfo) => {
+  const label = "Edit-expense-" + testInfo.project.name;
+  const row = await invoice(request, label, {
+    category: "payable",
+    currency: "USD",
+    invoice_date: "2026-03-01",
+    due_date: "2026-03-15",
+    net_amount_minor: 8000,
+    tax_amount_minor: 2000,
+    tags: ["SaaS"],
+    status: "paid",
+    paid_at: "2026-03-03",
+  });
+  try {
+    const edit = page.getByRole("button", {
+      name: `Ausgabe „${label}“ bearbeiten`,
+      exact: true,
+    });
+    const dialog = page.getByRole("dialog", { name: "Rechnung bearbeiten" });
+    const save = dialog.getByRole("button", { name: "Speichern", exact: true });
+    await page.goto("/#/invoices?category=payable&search=" + label);
+    await edit.click();
+    await dialog.getByLabel("Firma auf der Rechnung").fill(label + " Studio");
+    await save.click();
+    await expect(dialog).toHaveCount(0);
+    await expect(page.locator(".finance-invoice-table")).toContainText(
+      label + " Studio",
+    );
+    await expect(page).toHaveURL(/#\/invoices\?category=payable/);
+
+    await page.setViewportSize({ width: 320, height: 900 });
+    await page.goto(
+      "/#/finance-customers?category=payable&year=2026&currency=USD&search=" +
+        label,
+    );
+    const group = page.locator(".report-group").filter({ hasText: label });
+    await group.click();
+    await expect(edit).toBeVisible();
+    await check(page);
+    await edit.click();
+    await expect(dialog.getByLabel("Netto", { exact: true })).toHaveValue(
+      "80,00",
+    );
+    await expect(dialog.getByLabel("SaaS", { exact: true })).toBeChecked();
+    await dialog.getByLabel("Gesamtbetrag", { exact: true }).fill("108,50");
+    await save.click();
+    await expect(dialog).toHaveCount(0);
+    await expect(group).toContainText("108,50");
+    await expect(
+      page.getByRole("combobox", { name: "Währung", exact: true }),
+    ).toHaveValue("USD");
+    const stored = await (
+      await request.get("/api/finance/invoices/" + row.id)
+    ).json();
+    expect(stored).toMatchObject({
+      total_amount_minor: 10850,
+      currency: "USD",
+      net_amount_minor: 8000,
+      tax_amount_minor: 2000,
+      paid_at: "2026-03-03",
+      tags: ["SaaS"],
+    });
+    expect(stored.original).toEqual({
+      ...row.original,
+      updated_at: expect.any(String),
+    });
+  } finally {
+    await request.delete("/api/finance/invoices/" + row.id);
+  }
+});
+
 test("reports keep currencies and years separate and drill into the selected invoices", async ({
   page,
   request,

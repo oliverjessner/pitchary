@@ -32,6 +32,7 @@ export default {
   "PDF öffnen": "Open PDF",
   "Keine PDF-Datei verfügbar": "No PDF file available",
   "Rechnungsstatus: {invoice}": "Invoice status: {invoice}",
+  "Ausgabe „{invoice}“ bearbeiten": "Edit expense “{invoice}”",
   "Ausgaben-Tags": "Expense tags",
   Rechnung: "Invoice",
   Datum: "Date",

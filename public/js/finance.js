@@ -249,6 +249,46 @@ function tagEditor(selected = []) {
 function moneyCell(value, currency) {
   return el("span", { class: "oj-mono finance-money" }, money(value, currency));
 }
+function invoiceReference(row, actions, category = row.category) {
+  const reference = link(invoiceLabel(row), invoiceURL(row.id));
+  if (category !== "payable" || row.is_generated) return reference;
+  const label = t("Ausgabe „{invoice}“ bearbeiten", {
+    invoice: invoiceLabel(row),
+  });
+  return el(
+    "div",
+    { class: "expense-reference" },
+    reference,
+    el(
+      "button",
+      {
+        type: "button",
+        class: "oj-icon-button",
+        "aria-label": label,
+        title: label,
+        onclick: async ({ currentTarget }) => {
+          if (currentTarget.hasAttribute("aria-busy")) return;
+          currentTarget.setAttribute("aria-busy", "true");
+          try {
+            // Report rows omit fields such as tax, CRM links and tags.
+            const invoice = await api(financePath + "/invoices/" + row.id);
+            if (!currentTarget.isConnected) return;
+            if (invoice.is_generated || invoice.category !== "payable") {
+              await actions.financeRefresh();
+              return;
+            }
+            await editInvoice(invoice, actions);
+          } catch (error) {
+            notice(error.message, "error");
+          } finally {
+            currentTarget.removeAttribute("aria-busy");
+          }
+        },
+      },
+      icon("pen"),
+    ),
+  );
+}
 function invoiceTable(rows, actions, { sorting, onSort } = {}) {
   const heads = [
     [t("Rechnung"), "invoice_number"],
@@ -281,7 +321,7 @@ function invoiceTable(rows, actions, { sorting, onSort } = {}) {
       el(
         "div",
         {},
-        link(invoiceLabel(row), invoiceURL(row.id)),
+        invoiceReference(row, actions),
         row.ingestion_status === "failed" || row.ingestion_status === "missing"
           ? el(
               "p",
@@ -1710,7 +1750,7 @@ function reportIdentity(row) {
   );
 }
 
-function reportInvoices(row) {
+function reportInvoices(row, category, actions) {
   return el(
     "div",
     { class: "report-detail" },
@@ -1722,7 +1762,7 @@ function reportInvoices(row) {
         el(
           "li",
           {},
-          link(invoiceLabel(invoice), invoiceURL(invoice.id)),
+          invoiceReference(invoice, actions, category),
           el("span", { class: "oj-muted" }, dateLabel(invoice.invoice_date)),
           el(
             "span",
@@ -1743,7 +1783,7 @@ function reportInvoices(row) {
   );
 }
 
-function reportRow(row, columnCount, currency) {
+function reportRow(row, columnCount, { currency, category }, actions) {
   const toggle = el(
     "button",
     { type: "button", class: "report-party", "aria-expanded": "false" },
@@ -1762,7 +1802,11 @@ function reportRow(row, columnCount, currency) {
       details = el(
         "tr",
         { id },
-        el("td", { colspan: columnCount }, reportInvoices(row)),
+        el(
+          "td",
+          { colspan: columnCount },
+          reportInvoices(row, category, actions),
+        ),
       );
       toggle.setAttribute("aria-controls", id);
       group.after(details);
@@ -1811,7 +1855,7 @@ function reportRow(row, columnCount, currency) {
   return group;
 }
 
-function reportTable(data, params) {
+function reportTable(data, params, actions) {
   const payable = data.category === "payable";
   const title = payable ? t("Lieferanten") : t("Kunden");
   const searchLabel = payable ? t("Lieferant suchen") : t("Kunde suchen");
@@ -1856,7 +1900,7 @@ function reportTable(data, params) {
         title,
         columns,
         matches,
-        (row) => reportRow(row, columns.length, data.currency),
+        (row) => reportRow(row, columns.length, data, actions),
         sorting,
       ),
     );
@@ -1974,7 +2018,7 @@ export async function financeCustomers(
             ),
           ),
         ),
-        reportTable(data, params),
+        reportTable(data, params, actions),
       ),
     ],
     actions,

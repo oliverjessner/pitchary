@@ -222,7 +222,21 @@
   gap: var(--oj-space-3);
   padding-block: var(--oj-space-2);
 }
-.report-detail li .oj-link {
+.expense-reference {
+  display: flex;
+  gap: var(--oj-space-2);
+  align-items: center;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+.expense-reference .oj-link {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+.expense-reference .oj-icon-button {
+  flex-shrink: 0;
+}
+.report-detail li :is(.oj-link, .expense-reference) {
   justify-self: start;
 }
 .report-detail li + li {
@@ -275,7 +289,7 @@
     font-size: var(--oj-text-xs);
   }
   .report-detail li {
-    grid-template-columns: 1fr auto;
+    grid-template-columns: minmax(0, 1fr) auto;
     gap: var(--oj-space-2);
   }
   .report-detail li .oj-badge {
