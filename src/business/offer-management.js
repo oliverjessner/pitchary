@@ -5,6 +5,7 @@ import {
   AppError,
   allowedKeys,
   calendarDate,
+  choice,
   dateTime,
   invalid,
   text,
@@ -139,6 +140,44 @@ export function createOfferManagement(
       revision,
     };
   }
+  function archiveAssessed(current) {
+    const id = current.id;
+    if (!current.eligible)
+      return {
+        offer_id: id,
+        outcome: "skipped",
+        reasons: current.exclusions,
+      };
+    const at = now();
+    repo.update("customer_services", id, {
+      archived_at: at,
+      updated_at: at,
+    });
+    return { offer_id: id, outcome: "archived", reasons: [] };
+  }
+  // The UI can scope a phase to its visible cards. MCP previews the entire
+  // active phase, including offers beyond the current page.
+  function phasePreview(status, ids) {
+    choice(status, ["done", "rejected"], "status");
+    let selected;
+    if (ids !== undefined) {
+      if (!Array.isArray(ids) || !ids.length)
+        invalid("Bitte Angebote auswählen.", "offer_ids");
+      selected = new Set(ids.map((id) => uuid(id, "offer_ids")));
+    }
+    const items = repo
+      .relationships({ status, archived: false })
+      .filter(({ id }) => !selected || selected.has(id))
+      .map(({ id }) => assessment(id));
+    const archive_revision = createHash("sha256")
+      .update(JSON.stringify([status, items.map((item) => item.revision)]))
+      .digest("hex");
+    return {
+      items,
+      archive_revision,
+      eligible_count: items.filter((item) => item.eligible).length,
+    };
+  }
   function batch(values, field) {
     if (!Array.isArray(values) || !values.length || values.length > 100)
       invalid("Bitte 1 bis 100 konkrete Angebots-IDs angeben.", field);
@@ -205,6 +244,25 @@ export function createOfferManagement(
         .filter((row) => filters.status || terminal.has(row.status))
         .map(({ id }) => assessment(id));
     },
+    previewPipelineArchive(input) {
+      allowedKeys(input, ["status", "offer_ids"]);
+      return phasePreview(input.status, input.offer_ids);
+    },
+    archiveAllOffers(input) {
+      allowedKeys(input, ["status", "offer_ids", "expected_revision"]);
+      return transaction(db, () => {
+        const { items, archive_revision } = phasePreview(
+          input.status,
+          input.offer_ids,
+        );
+        if (archive_revision !== input.expected_revision)
+          invalid(
+            "Die Angebote haben sich geändert. Bitte die Archivierung erneut prüfen.",
+            "expected_revision",
+          );
+        return items.map(archiveAssessed);
+      });
+    },
     archiveOffers(offers) {
       batch(offers, "offers");
       for (const entry of offers) {
@@ -235,18 +293,7 @@ export function createOfferManagement(
                 ),
               ],
             };
-          if (!current.eligible)
-            return {
-              offer_id: id,
-              outcome: "skipped",
-              reasons: current.exclusions,
-            };
-          const at = now();
-          repo.update("customer_services", id, {
-            archived_at: at,
-            updated_at: at,
-          });
-          return { offer_id: id, outcome: "archived", reasons: [] };
+          return archiveAssessed(current);
         }),
       );
     },

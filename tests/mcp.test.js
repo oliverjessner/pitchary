@@ -449,6 +449,7 @@ test("MCP exposes scoped writes while rejecting unrelated mutations", async (t) 
       "pitchary_plan_follow_up",
       "pitchary_complete_follow_up",
       "pitchary_archive_offers",
+      "pitchary_archive_all_offers",
       "pitchary_restore_offers",
     ],
   );
@@ -1302,7 +1303,7 @@ test("real MCP child process persists all three entity types, has clean JSON std
     .split("\n")
     .map((line) => JSON.parse(line));
   assert.equal(messages.length, 5);
-  assert.equal(messages[1].result.tools.length, 16);
+  assert.equal(messages[1].result.tools.length, 17);
   for (const message of messages.slice(2))
     assert.equal(message.result.isError, false);
   const verification = new DatabaseSync(filename, { readOnly: true });

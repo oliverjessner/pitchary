@@ -690,3 +690,98 @@ test("offer note, plan and archive capabilities roll back hostile trigger writes
     );
   }
 });
+
+test("MCP archives the reviewed phase across pages and rejects stale or unsafe scopes", async (t) => {
+  const { db, filename, crm, creation, customers, offer } = await fixture(t);
+  const billed = offer(customers[0], "done");
+  const unbilled = offer(customers[0], "done");
+  const draft = creation.create({
+    customer_id: customers[0].id,
+    customer_service_ids: [billed.id],
+    service_period_start: "2026-12-01",
+    service_period_end: "2026-12-10",
+    e_invoice: false,
+  });
+  await creation.finalize(draft.id);
+  const rejected = Array.from({ length: 102 }, () => {
+    const row = offer();
+    crm.changeStatus(row.id, {
+      status: "rejected",
+      reason: { code: "budget" },
+    });
+    return row.id;
+  });
+  crm.planFollowUp(rejected[0], { due_at: "2027-01-01" });
+  const ghosted = offer(customers[1], "ghosted");
+  const client = await stdio(t, filename, db);
+  const preview = async (filters) =>
+    data(
+      await client.call("pitchary_preview_offer_archive", {
+        limit: 1,
+        ...filters,
+      }),
+    );
+  const archive = (args) => client.call("pitchary_archive_all_offers", args);
+  const first = await preview({ status: "rejected" });
+  assert.equal(first.items.length, 1);
+  assert.equal(first.total, 102);
+  assert.equal(first.eligible_count, 101);
+  assert.equal(
+    (await preview({ status: "rejected", customer_id: customers[0].id }))
+      .archive_revision,
+    undefined,
+  );
+  assert.equal(
+    (await preview({ status: "ghosted" })).archive_revision,
+    undefined,
+  );
+  crm.addOfferNote(rejected[1], { note: "changed after preview" });
+  const before = snapshot(db);
+  for (const args of [
+    { status: "rejected" },
+    { status: "rejected", expected_revision: first.archive_revision },
+    { status: "ghosted", expected_revision: first.archive_revision },
+    { status: "done", expected_revision: first.archive_revision },
+    {
+      status: "rejected",
+      offer_ids: rejected,
+      expected_revision: first.archive_revision,
+    },
+  ])
+    assert.equal((await archive(args)).isError, true);
+  assert.deepEqual(snapshot(db), before);
+  for (const [status, count, reason] of [
+    ["rejected", 101, "open_follow_up"],
+    ["done", 1, "billing_missing"],
+  ]) {
+    const { archive_revision } = await preview({ status });
+    const { results } = data(
+      await archive({ status, expected_revision: archive_revision }),
+    );
+    assert.equal(
+      results.filter((row) => row.outcome === "archived").length,
+      count,
+    );
+    assert.equal(
+      results.find((row) => row.outcome === "skipped").reasons[0].code,
+      reason,
+    );
+    const log = latestLog(db);
+    assert.equal(log.status, "partial");
+    assert.equal(log.details.counts.changed, count);
+    assert.equal(log.details.counts.skipped, 1);
+    assert.equal(log.details.results.length, Math.min(100, count + 1));
+  }
+  assert.ok(crm.relationship(billed.id).archived_at);
+  for (const id of [unbilled.id, rejected[0], ghosted.id])
+    assert.equal(crm.relationship(id).archived_at, null);
+  assert.deepEqual(
+    contents(db, "customer_service_status_history"),
+    before.customer_service_status_history,
+  );
+  assert.deepEqual(
+    contents(db, "invoice_document_lines"),
+    before.invoice_document_lines,
+  );
+  await client.close();
+});

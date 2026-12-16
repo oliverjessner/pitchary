@@ -88,3 +88,76 @@ test("rejected pipeline cards can be archived, cancelled and restored with histo
   expect(after.activities).toEqual(before.activities);
   expect(errors).toEqual([]);
 });
+
+test("archive all respects the visible phase, protects unbilled work and allows cancellation", async ({
+  page,
+  request,
+}, testInfo) => {
+  const post = async (path, data) => {
+    const result = await request.post("/api/" + path, { data });
+    expect(result.ok(), await result.text()).toBe(true);
+    return result.json();
+  };
+  const customer = await post("customers", {
+    name: "Bulk archive " + testInfo.project.name,
+  });
+  const ids = [];
+  for (const name of ["Visible A", "Visible B", "Hidden", "Visible Done"]) {
+    const service = await post("services", { name });
+    const { id } = await post("customer-services", {
+      customer_id: customer.id,
+      service_id: service.id,
+      current_offered_price_minor: 12000,
+    });
+    ids.push(id);
+    const change = (data) => post("customer-services/" + id + "/status", data);
+    await change({ status: "pitched" });
+    if (name.endsWith("Done")) {
+      await change({ status: "accepted" });
+      await change({ status: "done" });
+    } else await change({ status: "rejected", reason: { code: "budget" } });
+  }
+  await page.setViewportSize({ width: 320, height: 800 });
+  await page.goto("/#/pipeline");
+  await page
+    .getByLabel("Suchen", { exact: true })
+    .fill(customer.name + " Visible");
+  const phase = (label) =>
+    page
+      .locator(".pipeline-column")
+      .filter({ has: page.getByRole("heading", { name: label }) });
+  const all = page.getByRole("button", {
+    name: "Alles archivieren",
+    exact: true,
+  });
+  await expect(all).toHaveCount(2);
+  await phase(/^Erledigt/)
+    .getByRole("button", { name: "Alles archivieren" })
+    .click();
+  await expect(
+    page.getByText(
+      /Keine Angebote können archiviert werden.*Abrechnungsnachweis fehlt/,
+    ),
+  ).toBeVisible();
+  const rejected = phase(/^Abgelehnt/);
+  const button = rejected.getByRole("button", { name: "Alles archivieren" });
+  await button.click();
+  const dialog = page.getByRole("dialog", { name: "Alles archivieren?" });
+  await expect(dialog).toContainText("2 von 2");
+  await dialog.getByRole("button", { name: "Abbrechen" }).click();
+  await expect(rejected.locator(".offer-card")).toHaveCount(2);
+  await button.click();
+  await dialog
+    .getByRole("button", { name: "Archivieren", exact: true })
+    .click();
+  await expect(rejected.locator(".offer-card")).toHaveCount(0);
+  for (const [index, id] of ids.entries()) {
+    const row = await (
+      await request.get("/api/customer-services/" + id)
+    ).json();
+    expect(Boolean(row.archived_at)).toBe(index < 2);
+  }
+  await page.getByLabel("Ansicht", { exact: true }).selectOption("true");
+  await expect(rejected.locator(".offer-card")).toHaveCount(2);
+  await expect(all).toHaveCount(0);
+});

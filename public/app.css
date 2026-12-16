@@ -234,12 +234,21 @@
   border: 1px solid var(--oj-border);
   border-radius: var(--oj-radius-md);
 }
+.pipeline-column-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--oj-space-2);
+  margin-block-end: var(--oj-space-4);
+}
 .pipeline-column h2 {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--oj-space-3);
-  margin-block-end: var(--oj-space-4);
+  margin: 0;
+  flex: 1 1 auto;
 }
 .pipeline-column-label {
   display: flex;
