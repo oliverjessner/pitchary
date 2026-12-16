@@ -1,6 +1,7 @@
 # 2.1.0
 
 - Archive eligible offers in the visible Rejected or Done column, or preview and archive a whole phase via MCP.
+- Select one or more customers when creating offers from a service.
 
 # 2.0.0
 

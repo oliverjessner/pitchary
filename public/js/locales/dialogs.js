@@ -87,7 +87,7 @@ export default {
   "Auswahl aufheben": "Clear selection",
   "Keine passenden Kunden.": "No matching customers.",
   Kunden: "Customers",
-  Kundenauswahl: "Customer selection",
+  "Nur bei einem Kunden": "Single customer only",
   "Treffer auswählen": "Select matches",
   "Kunde & Ansprechpartner": "Customer & contact",
   Kunde: "Customer",

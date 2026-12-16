@@ -45,22 +45,22 @@ test("complete customer, contact and offer workflow with persistence", async ({
   await page
     .getByRole("button", { name: "Angebot anlegen", exact: true })
     .click();
-  await page
-    .getByLabel("Kunde", { exact: true })
-    .selectOption({ label: customer });
+  await page.getByRole("dialog").locator(".oj-multiselect-trigger").click();
+  await page.getByLabel(customer, { exact: true }).check();
+  await page.keyboard.press("Escape");
   await expect(
     page.getByLabel("Ansprechpartner", { exact: true }),
   ).toBeEnabled();
   await expect(
     page.getByLabel("Ansprechpartner", { exact: true }).locator("option"),
   ).toHaveCount(2);
-  await page
+  const [employeeId] = await page
     .getByLabel("Ansprechpartner", { exact: true })
     .selectOption({ label: "Alex Kontakt" });
   await page.getByLabel("Angebotspreis", { exact: true }).fill("1200,50");
   await page
     .getByRole("dialog")
-    .getByRole("button", { name: "Angebot anlegen", exact: true })
+    .getByRole("button", { name: "1 Angebot anlegen", exact: true })
     .click();
   await expect(
     page.getByRole("heading", { name: "Angebotsdetails" }),
@@ -88,6 +88,7 @@ test("complete customer, contact and offer workflow with persistence", async ({
   await page.getByRole("button", { name: "Speichern", exact: true }).click();
   await expect(page.getByText(followUp, { exact: true })).toBeVisible();
   let data = await (await request.get("/api/customer-services/" + id)).json();
+  expect(data.primary_employee_id).toBe(employeeId);
   expect(data.history).toHaveLength(2);
   expect(data.first_pitched_price_minor).toBe(120050);
   expect(data.current_offered_price_minor).toBe(110025);
@@ -199,9 +200,14 @@ test("batch assignments, repeated offers, search and accessible dialogs", async 
   const service = services.find((s) => s.name === "Technischer Audit");
   const before = await (await request.get("/api/customer-services")).json();
   await page.goto("/#/services/" + service.id);
-  await page.getByRole("button", { name: "Mehreren Kunden anbieten" }).click();
-  await page.getByLabel("Atlas Digital", { exact: true }).check();
-  await page.getByLabel("Studio Nord", { exact: true }).check();
+  await page
+    .getByRole("button", { name: "Angebot anlegen", exact: true })
+    .click();
+  const dialog = page.getByRole("dialog");
+  await dialog.locator(".oj-multiselect-trigger").click();
+  await dialog.getByLabel("Atlas Digital").check();
+  await dialog.getByLabel("Studio Nord").check();
+  await page.keyboard.press("Escape");
   await page.getByLabel("Angebotspreis", { exact: true }).fill("999,99");
   await page
     .getByRole("dialog")

@@ -1174,9 +1174,6 @@ export async function serviceDetail(id, actions) {
                 iconName: "plus",
               },
             ),
-            button(t("Mehreren Kunden anbieten"), () =>
-              actions.offer({ service: row, batch: true }),
-            ),
           )
         : null,
       offerTable(row.relationships),
