@@ -861,9 +861,12 @@ test("Mixed groups expenses by currency and counts each supplier once", async ({
     );
     await expect(page.locator(".report-detail .oj-icon-button")).toBeVisible();
     for (const width of [1440, 768, 320]) {
-      await page.emulateMedia({
-        colorScheme: width === 768 ? "dark" : "light",
-      });
+      const colorScheme = width === 768 ? "dark" : "light";
+      await page.emulateMedia({ colorScheme });
+      await expect(page.locator("html")).toHaveAttribute(
+        "data-oj-theme",
+        colorScheme,
+      );
       await page.setViewportSize({ width, height: 900 });
       await check(page);
       await screenshot(page, testInfo, "mixed", width);

@@ -77,6 +77,10 @@
 .report-search {
   position: relative;
 }
+.finance-report :is(.oj-select, .oj-input) {
+  /* Switch field backgrounds together with the text when the theme changes. */
+  transition-property: border-color;
+}
 .report-filters .oj-field > i,
 .report-search > i {
   position: absolute;
