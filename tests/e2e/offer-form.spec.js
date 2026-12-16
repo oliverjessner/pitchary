@@ -7,6 +7,17 @@ test("offer dialog reviews each customer, aligns prices and keeps actions visibl
   request,
 }, testInfo) => {
   const origin = "http://127.0.0.1:3218";
+  // Other specs add customers to this server. Keep keyboard order and the
+  // selected/total count tied to the same three seeded customer records.
+  const customers = (
+    await (await request.get(origin + "/api/customers")).json()
+  ).filter((row) =>
+    ["Atlas Digital", "Morgenwerk", "Studio Nord"].includes(row.name),
+  );
+  expect(customers).toHaveLength(3);
+  await page.route("**/api/customers", (route) =>
+    route.fulfill({ json: customers }),
+  );
   const services = await (await request.get(origin + "/api/services")).json();
   const service = services.find((s) => s.name === "Technischer Audit");
   const rows = await (
