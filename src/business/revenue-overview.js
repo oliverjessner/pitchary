@@ -23,6 +23,7 @@ function addInvoice(groups, invoice) {
   if (!groups.has(key))
     groups.set(key, {
       ...empty(),
+      party_key: key,
       customer_id: invoice.customer_id ?? null,
       logo_url: invoice.logo_url ?? null,
       name,
@@ -62,22 +63,54 @@ export function revenueOverview(invoices, filters, currentYear) {
   );
   // Keep the selectors stable across tabs, even for an empty selection.
   const currencies = new Set(invoices.map((row) => row.currency));
-  const currency = invoiceCurrency(
-    filters.currency ??
-      (currencies.has("EUR") ? "EUR" : ([...currencies].sort()[0] ?? "EUR")),
+  if (!currencies.size) currencies.add("EUR");
+  const currency =
+    filters.currency === "mixed"
+      ? "mixed"
+      : invoiceCurrency(
+          filters.currency ??
+            (currencies.has("EUR") ? "EUR" : [...currencies].sort()[0]),
+        );
+  if (currency !== "mixed") currencies.add(currency);
+  const metadata = {
+    year,
+    years: invoiceYears(
+      invoices,
+      year === "all" ? [currentYear] : [currentYear, year],
+    ),
+    category,
+    currency,
+    currencies: [...currencies].sort(),
+    status,
+  };
+  const selected = invoices.filter(
+    (invoice) =>
+      invoice.category === category &&
+      (currency === "mixed" || invoice.currency === currency) &&
+      (year === "all" || invoice.invoice_date?.startsWith(year + "-")),
   );
-  currencies.add(currency);
+  if (currency !== "mixed")
+    return { ...metadata, ...currencyReport(selected, status) };
+
+  // Partition before adding amounts or computing shares, including for one party.
+  const buckets = Map.groupBy(selected, (invoice) => invoice.currency);
+  return {
+    ...metadata,
+    by_currency: metadata.currencies
+      .filter((code) => buckets.has(code))
+      .map((code) => ({
+        currency: code,
+        ...currencyReport(buckets.get(code), status),
+      })),
+  };
+}
+
+function currencyReport(invoices, status) {
   const total = empty(),
     open = empty(),
     overdue = empty();
   const groups = new Map();
   for (const invoice of invoices) {
-    if (
-      invoice.category !== category ||
-      invoice.currency !== currency ||
-      (year !== "all" && !invoice.invoice_date?.startsWith(year + "-"))
-    )
-      continue;
     add(total, invoice);
     if (invoice.status === "open") add(open, invoice);
     if (invoice.is_overdue) add(overdue, invoice);
@@ -103,19 +136,5 @@ export function revenueOverview(invoices, filters, currentYear) {
     group.last_invoice_date = group.invoices[0].invoice_date;
     group.share = denominator ? group.total_amount_minor / denominator : null;
   }
-  return {
-    year,
-    years: invoiceYears(
-      invoices,
-      year === "all" ? [currentYear] : [currentYear, year],
-    ),
-    category,
-    currency,
-    currencies: [...currencies].sort(),
-    status,
-    total,
-    open,
-    overdue,
-    items,
-  };
+  return { total, open, overdue, items };
 }

@@ -804,6 +804,114 @@ test("reports keep currencies and years separate and drill into the selected inv
   }
 });
 
+test("Mixed groups expenses by currency and counts each supplier once", async ({
+  page,
+  request,
+}, testInfo) => {
+  const rows = [];
+  try {
+    for (const [currency, name, amount, paid] of [
+      ["EUR", "Studio West", 15000, false],
+      ["EUR", "Atlas", 5000, true],
+      ["USD", "Example OpCo, LLC", 3000, true],
+      ["USD", "Studio West", 2000, true],
+    ]) {
+      rows.push(
+        await invoice(
+          request,
+          `Mixed-${currency}-${amount}-${testInfo.project.name}`,
+          {
+            category: "payable",
+            currency,
+            counterparty_name: name,
+            invoice_date: "2018-03-01",
+            due_date: "2018-03-31",
+            total_amount_minor: amount,
+            status: paid ? "paid" : "open",
+            paid_at: paid ? "2018-03-15" : null,
+          },
+        ),
+      );
+    }
+    await page.goto(
+      "/#/finance-customers?category=payable&year=2018&currency=EUR",
+    );
+    const currency = page.getByLabel("Währung", { exact: true });
+    const cards = page.locator(".report-metrics button");
+    const groups = page.locator(".report-group");
+    const headers = page.locator('.report-table th[scope="rowgroup"]');
+    const count = page.getByRole("status", { name: "Lieferanten" });
+    await currency.selectOption({ label: "Mixed" });
+    await expect(headers).toHaveText(["EUR", "USD"]);
+    await expect(count).toHaveText("3");
+    await expect(cards.first().locator(".report-amount")).toHaveText([
+      /EUR.*200,00|200,00.*EUR/,
+      /USD.*50,00|50,00.*USD/,
+    ]);
+    await expect(cards.first()).toContainText("4 Rechnungen");
+    await expect(cards.nth(1).locator(".report-amount")).toHaveText([
+      /150,00/,
+      /0,00/,
+    ]);
+    await expect(groups.nth(0)).toContainText(/75\s*%/);
+    await expect(groups.nth(2)).toContainText(/60\s*%/);
+    await groups.nth(2).click();
+    await expect(page.locator(".report-detail li")).toContainText(
+      "Mixed-USD-3000",
+    );
+    await expect(page.locator(".report-detail .oj-icon-button")).toBeVisible();
+    for (const width of [1440, 768, 320]) {
+      await page.emulateMedia({
+        colorScheme: width === 768 ? "dark" : "light",
+      });
+      await page.setViewportSize({ width, height: 900 });
+      await check(page);
+      await screenshot(page, testInfo, "mixed", width);
+    }
+    await page
+      .locator(".report-table")
+      .getByRole("button", { name: "Ausgaben" })
+      .click();
+    await expect(groups.locator(".report-party")).toHaveText([
+      /Atlas/,
+      /Studio West/,
+      /Studio West/,
+      /Example OpCo/,
+    ]);
+    const search = page.getByRole("searchbox", { name: "Lieferant suchen" });
+    await search.fill("studio");
+    await expect(groups).toHaveCount(2);
+    await expect(count).toHaveText("1");
+    await groups.last().click();
+    await expect(page.locator(".report-detail li")).toContainText(
+      "Mixed-USD-2000",
+    );
+    await search.fill("");
+    await cards.last().click();
+    await expect(headers).toHaveText(["EUR"]);
+    await expect(groups).toHaveCount(1);
+    await expect(groups.first()).toContainText(/100\s*%/);
+    await cards.first().click();
+    await expect(headers).toHaveCount(2);
+    await page
+      .locator(".finance-category label")
+      .filter({ hasText: "Einnahmen" })
+      .click();
+    await expect(
+      page.getByRole("heading", { name: "Kunden", exact: true }),
+    ).toBeVisible();
+    await expect(currency).toHaveValue("mixed");
+    await expect(page.getByLabel("Jahr", { exact: true })).toHaveValue("2018");
+    await expect(cards.first()).toContainText("0 Rechnungen");
+    await expect(page.locator(".report-table")).toContainText(
+      "Keine Einträge.",
+    );
+  } finally {
+    for (const row of rows)
+      await request.delete("/api/finance/invoices/" + row.id);
+  }
+});
+
 test("finance settings preserve company data and mask keys without a migration card", async ({
   page,
   request,

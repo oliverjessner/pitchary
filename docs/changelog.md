@@ -4,6 +4,7 @@
 - Select one or more customers when creating offers from a service or the pipeline.
 - Show a Follow-up badge on active pipeline cards after more than five days in Open.
 - Explore revenue and expenses in Reports by year, currency and payment status. Search and sort customers or suppliers, compare shares and expand their invoices.
+- Choose Mixed to see all currencies together, with separate totals, shares and sorting for each currency.
 - Edit expense invoice details directly in an invoice list or an expanded report.
 
 # 2.0.0
