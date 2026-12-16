@@ -1402,15 +1402,50 @@ export async function pipeline(actions, params) {
           "section",
           { class: "pipeline-column" },
           el(
-            "h2",
-            { class: "oj-heading-4" },
+            "div",
+            { class: "pipeline-column-header" },
             el(
-              "span",
-              { class: "pipeline-column-label" },
-              icon(phaseIcons[s]),
-              el("span", {}, label),
+              "h2",
+              { class: "oj-heading-4" },
+              el(
+                "span",
+                { class: "pipeline-column-label" },
+                icon(phaseIcons[s]),
+                el("span", {}, label),
+              ),
+              el("span", { class: "oj-badge" }, list.length),
             ),
-            el("span", { class: "oj-badge" }, list.length),
+            list.length &&
+              !list[0].archived_at &&
+              ["done", "rejected"].includes(s)
+              ? button(
+                  t("Alles archivieren"),
+                  async ({ currentTarget }) => {
+                    if (currentTarget.getAttribute("aria-busy") === "true")
+                      return;
+                    currentTarget.setAttribute("aria-busy", "true");
+                    try {
+                      const results = await actions.archivePhase(
+                        s,
+                        list.map((r) => r.id),
+                        currentTarget,
+                      );
+                      if (!results || !currentTarget.isConnected) return;
+                      const archivedIds = new Set(
+                        results
+                          .filter((r) => r.outcome === "archived")
+                          .map((r) => r.offer_id),
+                      );
+                      rows = rows.filter((r) => !archivedIds.has(r.id));
+                      render();
+                      board.focus({ preventScroll: true });
+                    } finally {
+                      currentTarget.removeAttribute("aria-busy");
+                    }
+                  },
+                  { compact: true, iconName: "box-archive" },
+                )
+              : null,
           ),
           list.length
             ? el(

@@ -175,6 +175,64 @@ export function createActions(refresh, navigate) {
       toast(err.message, { type: "error", dismissLabel: t("Schließen") });
     }
   }
+  async function archivePhase(status, offer_ids, trigger) {
+    const body = { status, offer_ids };
+    const preview = await api("/customer-services/archive-preview", {
+      method: "POST",
+      body,
+    });
+    if (!trigger.isConnected) return;
+    const reasons = {
+      open_follow_up: t("Offenes Follow-up vorhanden"),
+      invoice_draft: t("Rechnungsentwurf vorhanden"),
+      billing_missing: t("Abrechnungsnachweis fehlt"),
+      billing_unclear: t("Abrechnung ist nicht eindeutig"),
+    };
+    const skipped = offer_ids.length - preview.eligible_count;
+    const details = preview.exclusions.map((code) => reasons[code]);
+    if (preview.total !== offer_ids.length)
+      details.push(t("Seit der Vorschau geändert"));
+    if (!preview.eligible_count) {
+      toast(
+        t("Keine Angebote können archiviert werden. {reasons}", {
+          reasons: details.join(" · "),
+        }),
+        { type: "info", dismissLabel: t("Schließen") },
+      );
+      return;
+    }
+    const message = t(
+      "Sichtbare Angebote in „{phase}“ archivieren ({eligible} von {total})?",
+      {
+        phase: labels.status[status],
+        eligible: preview.eligible_count,
+        total: offer_ids.length,
+      },
+    );
+    if (
+      !(await confirmDialog({
+        title: t("Alles archivieren?"),
+        message: skipped
+          ? message +
+            " " +
+            t("Übersprungen: {reasons}.", { reasons: details.join(" · ") })
+          : message,
+        confirmLabel: t("Archivieren"),
+        cancelLabel: t("Abbrechen"),
+      }))
+    )
+      return;
+    const { results } = await api("/customer-services/archive-all", {
+      method: "POST",
+      body: { ...body, expected_revision: preview.archive_revision },
+    });
+    const summary = t("mcp.archived", { count: preview.eligible_count });
+    toast(skipped ? t("mcp.withSkipped", { summary, skipped }) : summary, {
+      type: "success",
+      dismissLabel: t("Schließen"),
+    });
+    return results;
+  }
   async function archive(type, row, restore = false) {
     if (
       !restore &&
@@ -764,6 +822,7 @@ export function createActions(refresh, navigate) {
     deleteTag,
     manageTags: (type = "services") => navigate("/" + type + "/tags"),
     archive,
+    archivePhase,
     entity,
     offer,
     status,

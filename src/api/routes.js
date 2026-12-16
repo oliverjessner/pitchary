@@ -89,6 +89,33 @@ export async function registerAPI(app, crm) {
     (request, reply) =>
       reply.code(201).send(crm.createRelationships(request.body)),
   );
+  app.post(
+    "/api/customer-services/archive-preview",
+    { schema: { body: object } },
+    ({ body }) => {
+      const { items, archive_revision, eligible_count } =
+        crm.previewPipelineArchive(body);
+      return {
+        archive_revision,
+        eligible_count,
+        total: items.length,
+        exclusions: [
+          ...new Set(
+            items.flatMap((item) =>
+              item.exclusions.map((reason) => reason.code),
+            ),
+          ),
+        ],
+      };
+    },
+  );
+  app.post(
+    "/api/customer-services/archive-all",
+    { schema: { body: object } },
+    ({ body }) => ({
+      results: crm.archiveAllOffers(body),
+    }),
+  );
   app.patch("/api/customer-services/:id", { schema: bodySchema }, (request) =>
     crm.updateRelationship(request.params.id, request.body),
   );

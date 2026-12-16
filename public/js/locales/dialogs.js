@@ -8,6 +8,13 @@ export default {
     "The offer “{service}” for “{customer}” will be permanently deleted with its entire status history and all activities. This cannot be undone.",
   "Endgültig löschen": "Permanently delete",
   "Angebot gelöscht.": "Offer deleted.",
+  "Alles archivieren": "Archive all",
+  "Alles archivieren?": "Archive all?",
+  "Sichtbare Angebote in „{phase}“ archivieren ({eligible} von {total})?":
+    "Archive visible offers in “{phase}” ({eligible} of {total})?",
+  "Übersprungen: {reasons}.": "Skipped: {reasons}.",
+  "Keine Angebote können archiviert werden. {reasons}":
+    "No offers can be archived. {reasons}",
   "Archivieren?": "Archive?",
   "„{name}“ bleibt mit allen historischen Beziehungen erhalten.":
     "“{name}” will be preserved with all historical relationships.",

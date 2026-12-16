@@ -18,6 +18,7 @@ const actionLabels = () => ({
   complete_follow_up: t("Follow-up erledigt"),
   preview_offer_archive: t("Archivierung geprüft"),
   archive_offers: t("Angebote archiviert"),
+  archive_all_offers: t("Angebote archiviert"),
   restore_offers: t("Angebote wiederhergestellt"),
 });
 const fieldLabels = () => ({
@@ -105,17 +106,19 @@ function summary(log) {
   const details = log.details ?? {};
   const action = actionKey(log);
   if (
-    ["archive_offers", "restore_offers"].includes(action) &&
+    ["archive_offers", "archive_all_offers", "restore_offers"].includes(
+      action,
+    ) &&
     details.results
   ) {
     const counts = details.counts ?? {};
     if (log.status === "noop" && counts.total === 1)
-      return action === "archive_offers"
+      return action !== "restore_offers"
         ? t("Keine Änderung: Angebot bereits archiviert")
         : t("Keine Änderung: Angebot bereits aktiv");
     const count = counts.changed ?? 0;
     const summary =
-      action === "archive_offers"
+      action !== "restore_offers"
         ? t("mcp.archived", { count })
         : t("mcp.restored", { count });
     const skipped = number(counts.skipped ?? 0);

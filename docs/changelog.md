@@ -1,3 +1,7 @@
+# 2.1.0
+
+- Archive eligible offers in the visible Rejected or Done column, or preview and archive a whole phase via MCP.
+
 # 2.0.0
 
 - Choose your theme and language and open About from the shared app settings.

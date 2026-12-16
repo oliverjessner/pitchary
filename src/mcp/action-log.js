@@ -28,6 +28,7 @@ const actions = new Set([
   "complete_follow_up",
   "preview_offer_archive",
   "archive_offers",
+  "archive_all_offers",
   "restore_offers",
 ]);
 const reasons = new Set([
@@ -133,10 +134,13 @@ export function createMCPActionLogger(db, definitionFor) {
         error_message = errors[error_code];
         status = "error";
       }
-      if (action === "archive_offers" || action === "restore_offers") {
+      if (
+        ["archive_offers", "archive_all_offers", "restore_offers"].includes(
+          action,
+        )
+      ) {
         if (Array.isArray(data?.results)) {
-          details.results = data.results
-            .slice(0, 100)
+          const results = data.results
             .filter((row) => uuid(row?.offer_id) && outcomes.has(row.outcome))
             .map((row) => ({
               offer_id: row.offer_id,
@@ -149,13 +153,14 @@ export function createMCPActionLogger(db, definitionFor) {
                     )
                 : [],
             }));
+          details.results = results.slice(0, 100);
           const counts = {
-            total: details.results.length,
+            total: results.length,
             changed: 0,
             skipped: 0,
             unchanged: 0,
           };
-          for (const row of details.results) {
+          for (const row of results) {
             counts[
               ["archived", "restored"].includes(row.outcome)
                 ? "changed"
@@ -167,8 +172,9 @@ export function createMCPActionLogger(db, definitionFor) {
           }
           details.counts = counts;
           if (status !== "error")
-            status =
-              counts.skipped === counts.total && counts.total
+            status = !counts.total
+              ? "noop"
+              : counts.skipped === counts.total
                 ? "error"
                 : counts.unchanged === counts.total && counts.total
                   ? "noop"

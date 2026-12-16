@@ -1,4 +1,7 @@
 export default {
+  "Die Angebote haben sich geändert. Bitte die Archivierung erneut prüfen.":
+    "The offers have changed. Please review the archive preview again.",
+  "Bitte Angebote auswählen.": "Select offers.",
   "Das Rechnungs-PDF konnte nicht gespeichert werden. Bitte den PDF-Ordner in den Einstellungen prüfen.":
     "Could not save the invoice PDF. Check the PDF folder in Settings.",
   "Kundendaten werden ausschließlich im Kundenprofil gepflegt.":
