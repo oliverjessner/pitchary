@@ -287,6 +287,10 @@
   align-items: center;
   gap: var(--oj-space-2);
 }
+.offer-follow-up {
+  flex-shrink: 0;
+  margin-inline-start: auto;
+}
 .offer-card-customer-name {
   min-width: 0;
   overflow-wrap: anywhere;

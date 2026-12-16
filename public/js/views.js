@@ -201,6 +201,7 @@ function statusActions(row, actions, { card = false } = {}) {
     return action;
   });
 }
+const followUpDelay = 5 * 24 * 60 * 60 * 1000;
 function pipelineCard(row, actions) {
   const won = ["accepted", "done"].includes(row.status);
   const controls = row.archived_at
@@ -238,6 +239,18 @@ function pipelineCard(row, actions) {
           logo_url: row.customer_logo_url,
         }),
         el("span", { class: "offer-card-customer-name" }, row.customer_name),
+        row.status === "open" && !row.archived_at
+          ? el(
+              "span",
+              {
+                class: "oj-badge oj-badge-warning offer-follow-up",
+                "data-follow-up-at":
+                  Date.parse(row.status_since) + followUpDelay + 1,
+                hidden: true,
+              },
+              t("Follow-up"),
+            )
+          : null,
       ),
       el(
         "h3",
@@ -1368,6 +1381,23 @@ export async function pipeline(actions, params) {
     cancelAnimationFrame(frame);
     frame = requestAnimationFrame(updateScrollControls);
   };
+  // Update visible offers without replacing focused cards or adding one timer per card.
+  let followUpTimer;
+  function refreshFollowUps() {
+    clearTimeout(followUpTimer);
+    const now = Date.now();
+    let next = Infinity;
+    for (const badge of board.querySelectorAll("[data-follow-up-at][hidden]")) {
+      const remaining = Number(badge.dataset.followUpAt) - now;
+      if (remaining <= 0) badge.hidden = false;
+      else if (remaining < next) next = remaining;
+    }
+    if (Number.isFinite(next))
+      followUpTimer = setTimeout(
+        refreshFollowUps,
+        Math.min(next, followUpDelay),
+      );
+  }
   let generation = 0;
   function render() {
     const term = search
@@ -1454,6 +1484,7 @@ export async function pipeline(actions, params) {
         );
       }),
     );
+    refreshFollowUps();
     if (selected) board.scrollLeft = 0;
     updateAfterRender();
   }
@@ -1534,6 +1565,7 @@ export async function pipeline(actions, params) {
   content.dispose = () => {
     tagSelection.dispose();
     observer.disconnect();
+    clearTimeout(followUpTimer);
     cancelAnimationFrame(frame);
     cancelAnimationFrame(focusFrame);
   };
