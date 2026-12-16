@@ -399,44 +399,8 @@
 .offer-section > div {
   gap: var(--oj-space-3);
 }
-.offer-selection-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: var(--oj-space-2);
-}
-.offer-customer-list {
-  display: grid;
-  gap: var(--oj-space-2);
-  max-block-size: 14rem;
-  overflow-y: auto;
-  padding: var(--oj-space-1);
-}
-.offer-customer-option {
-  display: flex;
-  gap: var(--oj-space-3);
-  align-items: center;
-  border: 1px solid var(--oj-border);
-  border-radius: var(--oj-radius-md);
-  padding: var(--oj-space-2) var(--oj-space-3);
-  cursor: pointer;
-}
-.offer-customer-option[hidden] {
-  display: none;
-}
-.offer-customer-option:hover {
-  background: var(--oj-surface-hover);
-}
-.offer-customer-option:has(input:checked) {
-  border-color: var(--oj-accent);
-  background: var(--oj-accent-subtle);
-}
-.offer-customer-name {
-  display: grid;
-  gap: var(--oj-space-1);
-  min-inline-size: 0;
-  overflow-wrap: anywhere;
+.offer-section .oj-multiselect-option-label {
+  white-space: pre-line;
 }
 .offer-money-row {
   display: grid;

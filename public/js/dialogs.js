@@ -470,7 +470,7 @@ export function createActions(refresh, navigate) {
     });
     await refresh();
   }
-  async function offer({ customer, service, batch = false } = {}) {
+  async function offer({ customer, service } = {}) {
     const [customers, services] = await Promise.all([
       api("/customers"),
       api("/services"),
@@ -489,10 +489,9 @@ export function createActions(refresh, navigate) {
       services,
       customer,
       service,
-      batch,
     });
     showForm(
-      batch ? t("Angebote anlegen") : t("Neues Angebot"),
+      t("Neues Angebot"),
       ui.fields,
       (data, form) => {
         const body = {
@@ -503,10 +502,11 @@ export function createActions(refresh, navigate) {
           pitch_channel: data.pitch_channel,
           offer_date: data.offer_date,
         };
-        if (batch)
-          body.customer_ids = new FormData(form).getAll("customer_ids");
+        const ids = ui.customerIds(form);
+        const batch = ids.length > 1;
+        if (batch) body.customer_ids = ids;
         else {
-          body.customer_id = data.customer_id;
+          body.customer_id = ids[0];
           body.primary_employee_id = data.primary_employee_id || null;
         }
         return api("/customer-services" + (batch ? "/batch" : ""), {
@@ -521,49 +521,45 @@ export function createActions(refresh, navigate) {
         pinnedFooter: true,
         footerContent: ui.summary,
         onSaved: async (r) => {
-          if (batch) await refresh();
+          if (Array.isArray(r)) await refresh();
           else navigate("/relationships/" + r.id);
         },
         onMount: (form, controls) => {
-          const update = ui.setup(form, controls);
-          if (batch) return update;
           const select = form.elements.namedItem("primary_employee_id");
           let generation = 0;
-          const load = async () => {
+          const load = async (ids) => {
             const token = ++generation;
             select.disabled = true;
-            const customerId = form.elements.namedItem("customer_id").value;
-            if (!customerId) {
-              select.replaceChildren(
-                el("option", { value: "" }, t("Zuerst Kunde auswählen")),
-              );
-              return;
-            }
+            select.replaceChildren(
+              el(
+                "option",
+                { value: "" },
+                ids.length > 1
+                  ? t("Nur bei einem Kunden")
+                  : ids.length === 0
+                    ? t("Zuerst Kunde auswählen")
+                    : t("Kein Ansprechpartner"),
+              ),
+            );
+            if (ids.length !== 1) return;
             try {
               const items = await api("/employees", {
-                query: {
-                  customer_id: form.elements.namedItem("customer_id").value,
-                },
+                query: { customer_id: ids[0] },
               });
               if (token !== generation || !form.isConnected) return;
-              select.replaceChildren(
-                el("option", { value: "" }, t("Kein Ansprechpartner")),
+              select.append(
                 ...items.map((e) => el("option", { value: e.id }, e.name)),
               );
+              select.disabled = false;
             } catch (err) {
+              if (token !== generation || !form.isConnected) return;
               toast(err.message, {
                 type: "error",
                 dismissLabel: t("Schließen"),
               });
-            } finally {
-              if (token === generation) select.disabled = false;
             }
           };
-          form.elements
-            .namedItem("customer_id")
-            .addEventListener("change", load);
-          load();
-          return update;
+          return ui.setup(form, controls, load);
         },
       },
     );

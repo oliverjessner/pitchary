@@ -21,7 +21,8 @@ test("offer dialog reviews each customer, aligns prices and keeps actions visibl
     await page.setViewportSize({ width, height });
     await page.goto(origin + "/#/services/" + service.id);
     const opener = page.getByRole("button", {
-      name: "Mehreren Kunden anbieten",
+      name: "Angebot anlegen",
+      exact: true,
     });
     await opener.click();
     const dialog = page.getByRole("dialog");
@@ -30,19 +31,30 @@ test("offer dialog reviews each customer, aligns prices and keeps actions visibl
     await expect(
       dialog.getByRole("button", { name: "Angebote anlegen", exact: true }),
     ).toBeDisabled();
-    await expect(
-      dialog.getByRole("checkbox", { name: "Atlas Digital", exact: true }),
-    ).toBeFocused();
+    const trigger = dialog.locator(".oj-multiselect-trigger");
+    await expect(trigger).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(dialog.getByLabel("Kunden suchen")).toBeFocused();
+    const panel = dialog.locator(".oj-multiselect-panel");
+    await expect(panel).toBeInViewport({ ratio: 0.99 });
+    await panel.screenshot({
+      path: `artifacts/screenshots/${testInfo.project.name}-${width}-offer-customers.png`,
+    });
+    await page.keyboard.press("ArrowDown");
+    const atlas = dialog.getByRole("checkbox", { name: "Atlas Digital" });
+    await expect(atlas).toBeFocused();
     await page.keyboard.press("Space");
-    await expect(
-      dialog.getByRole("checkbox", { name: "Atlas Digital", exact: true }),
-    ).toBeChecked();
+    await expect(atlas).toBeChecked();
     await page.keyboard.press("Space");
+    await expect(atlas).not.toBeChecked();
+    await dialog.getByLabel("Studio Nord").check();
+    await dialog.getByLabel("Morgenwerk").check();
+    await page.keyboard.press("Escape");
+    await expect(trigger).toBeFocused();
+    await expect(trigger).toContainText("2 von 3 ausgewählt");
     await expect(
-      dialog.getByRole("checkbox", { name: "Atlas Digital", exact: true }),
-    ).not.toBeChecked();
-    await dialog.getByLabel("Studio Nord", { exact: true }).check();
-    await dialog.getByLabel("Morgenwerk", { exact: true }).check();
+      dialog.getByLabel("Ansprechpartner", { exact: true }),
+    ).toBeDisabled();
     await dialog.getByLabel("Angebotspreis", { exact: true }).fill("400");
     await dialog.getByLabel("Währung", { exact: true }).focus();
     await dialog.getByLabel("Währung", { exact: true }).selectOption("GBP");
@@ -88,12 +100,15 @@ test("offer dialog reviews each customer, aligns prices and keeps actions visibl
     await dialog.screenshot({
       path: `artifacts/screenshots/${testInfo.project.name}-${width}-batch-offer-dialog.png`,
     });
+    await trigger.click();
     await dialog
       .getByRole("button", { name: "Auswahl aufheben", exact: true })
       .click();
     await expect(
       dialog.getByRole("button", { name: "Angebote anlegen", exact: true }),
     ).toBeDisabled();
+    await page.keyboard.press("Escape");
+    await expect(trigger).toBeFocused();
     await page.keyboard.press("Escape");
     await expect(dialog).toHaveCount(0);
     await expect(opener).toBeFocused();
@@ -102,21 +117,31 @@ test("offer dialog reviews each customer, aligns prices and keeps actions visibl
     .getByRole("button", { name: "Angebot anlegen", exact: true })
     .click();
   const dialog = page.getByRole("dialog");
-  await expect(
-    dialog.getByLabel("Ansprechpartner", { exact: true }),
-  ).toBeDisabled();
-  await expect(
-    dialog.getByRole("button", { name: "Angebot anlegen", exact: true }),
-  ).toBeDisabled();
-  await dialog
-    .getByLabel("Kunde", { exact: true })
-    .selectOption({ label: "Studio Nord" });
-  await expect(
-    dialog.getByLabel("Ansprechpartner", { exact: true }),
-  ).toBeEnabled();
+  const contact = dialog.getByLabel("Ansprechpartner", { exact: true });
+  const trigger = dialog.locator(".oj-multiselect-trigger");
+  await expect(contact).toBeDisabled();
+  await trigger.click();
+  const search = dialog.getByLabel("Kunden suchen");
+  await search.fill("studio-nord.example");
+  await dialog.getByLabel("Studio Nord").check();
+  await page.keyboard.press("Escape");
+  await contact.selectOption({ label: "Anna Berger" });
+  await trigger.click();
+  await search.fill("");
+  await dialog.getByLabel("Morgenwerk").check();
+  await expect(contact).toBeDisabled();
+  await expect(contact).toHaveValue("");
+  await dialog.getByLabel("Studio Nord").uncheck();
+  await page.keyboard.press("Escape");
+  await expect(contact).toBeEnabled();
+  await expect(contact).toHaveValue("");
+  await expect(contact.locator("option")).toHaveText([
+    "Kein Ansprechpartner",
+    "Leon Weber",
+  ]);
   await dialog.getByLabel("Angebotspreis", { exact: true }).fill("0");
   await expect(
-    dialog.getByRole("button", { name: "Angebot anlegen", exact: true }),
+    dialog.getByRole("button", { name: "1 Angebot anlegen", exact: true }),
   ).toBeEnabled();
   const result = await new AxeBuilder({ page })
     .withTags(["wcag2a", "wcag2aa", "wcag21aa"])
@@ -150,8 +175,11 @@ test("search keeps hidden selections, bulk actions work and invalid prices canno
   );
   const before = await (await request.get("/api/customer-services")).json();
   await page.goto("/#/services/" + service.id);
-  await page.getByRole("button", { name: "Mehreren Kunden anbieten" }).click();
+  await page
+    .getByRole("button", { name: "Angebot anlegen", exact: true })
+    .click();
   const dialog = page.getByRole("dialog");
+  await dialog.locator(".oj-multiselect-trigger").click();
   await expect(dialog.getByLabel("Kunden suchen")).toBeFocused();
   await dialog.getByLabel("Kunden suchen").fill(prefix + " Alpha");
   await dialog.getByLabel(prefix + " Alpha", { exact: true }).check();
@@ -159,9 +187,7 @@ test("search keeps hidden selections, bulk actions work and invalid prices canno
   await expect(
     dialog.getByRole("checkbox", { name: prefix + " Beta", exact: true }),
   ).toBeVisible();
-  await expect(
-    dialog.locator(".offer-customer-option:not([hidden])"),
-  ).toHaveCount(1);
+  await expect(dialog.getByRole("checkbox")).toHaveCount(1);
   await dialog
     .getByRole("button", { name: "Treffer auswählen", exact: true })
     .click();
@@ -178,6 +204,7 @@ test("search keeps hidden selections, bulk actions work and invalid prices canno
   await expect(
     dialog.getByRole("button", { name: "Treffer auswählen", exact: true }),
   ).toBeDisabled();
+  await page.keyboard.press("Escape");
   await dialog.getByLabel("Angebotspreis", { exact: true }).fill("12,345");
   await dialog.getByLabel("Abrechnung", { exact: true }).focus();
   await expect(
@@ -201,6 +228,10 @@ test("search keeps hidden selections, bulk actions work and invalid prices canno
   expect(after.length).toBe(before.length + 2);
   const created = after.filter((r) => ids.slice(0, 2).includes(r.customer_id));
   expect(created).toHaveLength(2);
+  expect(new Set(created.map((r) => r.customer_id))).toEqual(
+    new Set(ids.slice(0, 2)),
+  );
+  expect(created.every((r) => r.primary_employee_id === null)).toBe(true);
   expect(
     created.every(
       (r) =>
@@ -232,14 +263,16 @@ test("one-customer dialog stays compact with an explicit offer count", async ({
     await page.setViewportSize({ width, height });
     await page.goto(origin + "/#/services/" + service.id);
     await page
-      .getByRole("button", { name: "Mehreren Kunden anbieten" })
+      .getByRole("button", { name: "Angebot anlegen", exact: true })
       .click();
     const dialog = page.getByRole("dialog");
+    await dialog.locator(".oj-multiselect-trigger").click();
     await expect(dialog.getByRole("checkbox")).toHaveCount(1);
     await expect(
       dialog.getByRole("button", { name: "Alle auswählen", exact: true }),
     ).toHaveCount(0);
-    await dialog.getByLabel(customer.name, { exact: true }).check();
+    await dialog.getByLabel(customer.name).check();
+    await page.keyboard.press("Escape");
     await dialog.getByLabel("Angebotspreis", { exact: true }).fill("400");
     await dialog.getByLabel("Währung", { exact: true }).focus();
     await expect(
@@ -257,4 +290,52 @@ test("one-customer dialog stays compact with an explicit offer count", async ({
     });
     await page.keyboard.press("Escape");
   }
+});
+
+test("English customer picker enforces the batch limit and supports correcting the selection", async ({
+  page,
+  request,
+}) => {
+  const service = (await (await request.get("/api/services")).json()).find(
+    (s) => s.name === "Technischer Audit",
+  );
+  await page.emulateMedia({ colorScheme: "dark" });
+  await page.setViewportSize({ width: 320, height: 800 });
+  await page.route("**/api/settings", (route) =>
+    route.fulfill({ json: { language: "en" } }),
+  );
+  await page.route("**/api/customers", (route) =>
+    route.fulfill({
+      json: Array.from({ length: 101 }, (_, index) => ({
+        id: randomUUID(),
+        name: "Customer " + index,
+      })),
+    }),
+  );
+  await page.goto("/#/services/" + service.id);
+  await page.getByRole("button", { name: "Create offer", exact: true }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Offer price", { exact: true }).fill("75.50");
+  const trigger = dialog.locator(".oj-multiselect-trigger");
+  await trigger.click();
+  const search = dialog.getByLabel("Search customers");
+  await expect(search).toBeFocused();
+  await dialog.getByRole("button", { name: "Select all", exact: true }).click();
+  await expect(search).toBeFocused();
+  await expect(trigger).toContainText("101 of 101 selected");
+  await expect(dialog.getByRole("status")).toContainText(
+    "A maximum of 100 customers per batch.",
+  );
+  await expect(
+    dialog.getByRole("button", { name: "Create 101 offers" }),
+  ).toBeDisabled();
+  await search.fill("Customer 100");
+  await dialog.getByRole("checkbox", { name: "Customer 100" }).uncheck();
+  await page.keyboard.press("Escape");
+  await expect(
+    dialog.getByRole("button", { name: "Create 100 offers" }),
+  ).toBeEnabled();
+  await expect(dialog.getByLabel("Contact", { exact: true })).toBeDisabled();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
 });

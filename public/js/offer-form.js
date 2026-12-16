@@ -8,9 +8,9 @@ import {
   decimal,
   icon,
 } from "./dom.js";
-import { customerLogo } from "./customer-branding.js";
+import { createMultiselect } from "../vendor/oj-designsystem/index.js";
 import { today } from "./calendar.js";
-import { t, getLocale } from "./i18n.js";
+import { t } from "./i18n.js";
 function setText(node, value) {
   if (node.textContent !== value) node.textContent = value;
 }
@@ -22,13 +22,67 @@ function section(title, ...content) {
     el("div", { class: "oj-stack" }, content),
   );
 }
-export function createOfferForm({
-  customers,
-  services,
-  customer,
-  service,
-  batch,
-}) {
+function customerPicker(customers) {
+  const picker = createMultiselect({
+    label: t("Kunden"),
+    name: "customer_ids",
+    options: customers.map(({ id, name, website }) => ({
+      value: id,
+      label: website ? name + "\n" + new URL(website).host : name,
+    })),
+    labels: {
+      placeholder: t("Kunden auswählen"),
+      search: t("Kunden suchen"),
+      searchPlaceholder: t("Name oder Website"),
+      reset: t("Auswahl aufheben"),
+      empty: t("Keine passenden Kunden."),
+      noResults: t("Keine passenden Kunden."),
+    },
+    formatSelection: (selected) =>
+      selected.length === 0
+        ? t("Kunden auswählen")
+        : selected.length === 1
+          ? selected[0].label
+          : t("{selected} von {total} ausgewählt", {
+              selected: selected.length,
+              total: customers.length,
+            }),
+  });
+  const { node } = picker;
+  node.querySelector(".oj-multiselect-trigger").autofocus = true;
+  if (customers.length > 1) {
+    // Use the matches already filtered by OJ, retaining selections outside the search.
+    const search = node.querySelector('input[type="search"]');
+    const matches = () =>
+      node.querySelectorAll(
+        'label:not([hidden]) input[name="customer_ids"]:not(:checked)',
+      );
+    const all = el("button", {
+      type: "button",
+      class: "oj-button oj-button-secondary oj-button-compact",
+      onclick: () => {
+        search.focus();
+        picker.setValue(
+          [...picker.value(), ...Array.from(matches(), (input) => input.value)],
+          { emit: true },
+        );
+      },
+    });
+    function updateMatches() {
+      setText(
+        all,
+        search.value.trim() ? t("Treffer auswählen") : t("Alle auswählen"),
+      );
+      all.disabled = matches().length === 0;
+    }
+    node.querySelector(".oj-multiselect-options").before(all);
+    search.addEventListener("input", updateMatches);
+    node.addEventListener("oj:change", updateMatches);
+    updateMatches();
+  }
+  return picker;
+}
+export function createOfferForm({ customers, services, customer, service }) {
   const fields = [];
   if (service)
     fields.push(
@@ -57,115 +111,14 @@ export function createOfferForm({
         wide: true,
       }),
     );
-  let customerSearch,
-    customerRows = [],
-    allButton,
-    clearButton;
-  const count = el("span", { class: "oj-small oj-muted" });
-  if (batch) {
-    const searchable = customers.length > 5;
-    customerSearch = searchable
-      ? field(t("Kunden suchen"), "customer_search", {
-          type: "search",
-          placeholder: t("Name oder Website"),
-          autofocus: true,
-        })
-      : null;
-    allButton = el(
-      "button",
-      { type: "button", class: "oj-button oj-button-ghost oj-button-compact" },
-      t("Alle auswählen"),
-    );
-    clearButton = el(
-      "button",
-      {
-        type: "button",
-        class: "oj-button oj-button-ghost oj-button-compact",
-        disabled: true,
-      },
-      t("Auswahl aufheben"),
-    );
-    customerRows = customers.map((c, i) => {
-      const control = el("input", {
-        class: "oj-checkbox",
-        type: "checkbox",
-        name: "customer_ids",
-        value: c.id,
-        "aria-label": c.name,
-        autofocus: !searchable && i === 0,
-      });
-      const row = el(
-        "label",
-        { class: "oj-check offer-customer-option" },
-        control,
-        customerLogo(c),
-        el(
-          "span",
-          { class: "offer-customer-name" },
-          el("span", {}, c.name),
-          c.website
-            ? el(
-                "span",
-                { class: "oj-small oj-muted" },
-                new URL(c.website).host,
-              )
-            : null,
-        ),
-      );
-      return {
-        row,
-        control,
-        term: (c.name + " " + c.website).toLocaleLowerCase(getLocale()),
-      };
-    });
-    const noResults = el(
-      "p",
-      { class: "oj-small oj-muted", hidden: true },
-      t("Keine passenden Kunden."),
-    );
-    fields.push(
-      section(
-        t("Kunden"),
-        el(
-          "div",
-          { class: "offer-selection-header" },
-          count,
-          customers.length > 1
-            ? el("div", { class: "oj-cluster" }, allButton, clearButton)
-            : null,
-        ),
-        customerSearch,
-        el(
-          "div",
-          {
-            class: "offer-customer-list oj-scroll-area",
-            "aria-label": t("Kundenauswahl"),
-          },
-          customerRows.map((c) => c.row),
-          noResults,
-        ),
-      ),
-    );
-    if (customerSearch)
-      customerSearch.querySelector("input").addEventListener("input", () => {
-        const term = customerSearch
-          .querySelector("input")
-          .value.trim()
-          .toLocaleLowerCase(getLocale());
-        for (const entry of customerRows)
-          entry.row.hidden = !entry.term.includes(term);
-        noResults.hidden = customerRows.some((entry) => !entry.row.hidden);
-        allButton.textContent = term
-          ? t("Treffer auswählen")
-          : t("Alle auswählen");
-      });
-  } else
-    fields.push(
-      section(
-        t("Kunde & Ansprechpartner"),
-        el(
-          "div",
-          { class: "form-grid" },
+  const picker = service ? customerPicker(customers) : null;
+  fields.push(
+    section(
+      t("Kunde & Ansprechpartner"),
+      el(
+        "div",
+        { class: "form-grid" },
+        picker?.node ??
           field(t("Kunde"), "customer_id", {
             value: customer?.id ?? "",
             options: [
@@ -175,13 +128,13 @@ export function createOfferForm({
             required: true,
             autofocus: true,
           }),
-          field(t("Ansprechpartner"), "primary_employee_id", {
-            options: [["", t("Zuerst Kunde auswählen")]],
-            disabled: true,
-          }),
-        ),
+        field(t("Ansprechpartner"), "primary_employee_id", {
+          options: [["", t("Zuerst Kunde auswählen")]],
+          disabled: true,
+        }),
       ),
-    );
+    ),
+  );
   const priceField = field(t("Angebotspreis"), "price", {
     value: "",
     required: true,
@@ -196,7 +149,7 @@ export function createOfferForm({
   const priceHint = el(
     "p",
     { class: "oj-helper" },
-    batch
+    picker
       ? t(
           "Dieser Preis gilt pro Kunde. Ohne Tausendertrennzeichen, z. B. 400,00.",
         )
@@ -252,18 +205,22 @@ export function createOfferForm({
     summaryTitle,
     summaryDetail,
   );
-  function setup(form, { save }) {
+  function customerIds(form) {
+    return (
+      picker?.value() ??
+      [form.elements.namedItem("customer_id").value].filter(Boolean)
+    );
+  }
+  function setup(form, { save }, loadContacts) {
     const price = form.elements.namedItem("price");
     let touched = false;
     priceHint.id = price.id + "-help";
     priceError.id = price.id + "-error";
     price.setAttribute("aria-describedby", priceHint.id + " " + priceError.id);
-    function update() {
-      const selected = batch
-        ? customerRows.filter((c) => c.control.checked).length
-        : form.elements.namedItem("customer_id").value
-          ? 1
-          : 0;
+    function update(event) {
+      // The picker reports selection through oj:change, including resets and bulk actions.
+      if (event && picker?.node.contains(event.target)) return;
+      const selected = customerIds(form).length;
       let amount = null,
         priceMessage = "";
       try {
@@ -276,25 +233,12 @@ export function createOfferForm({
       priceError.hidden = !touched || !priceMessage;
       if (touched && priceMessage) price.setAttribute("aria-invalid", "true");
       else price.removeAttribute("aria-invalid");
-      if (batch) {
-        setText(
-          count,
-          t("{selected} von {total} ausgewählt", {
-            selected,
-            total: customers.length,
-          }),
-        );
-        clearButton.disabled = !selected;
-        allButton.disabled = customerRows
-          .filter((c) => !c.row.hidden)
-          .every((c) => c.control.checked);
-      }
       const currency = form.elements.namedItem("currency").value,
         billing = form.elements.namedItem("billing_type").value;
       setText(
         summaryTitle,
         selected === 0
-          ? batch
+          ? picker
             ? t("Kunden auswählen")
             : t("Kunde auswählen")
           : t("offer.separate", { count: selected }),
@@ -305,7 +249,7 @@ export function createOfferForm({
           ? t("Maximal 100 Kunden pro Durchgang.")
           : amount === null
             ? t("Angebotspreis eintragen.")
-            : batch
+            : picker
               ? t("{amount} pro Kunde · {billing}", {
                   amount: money(amount, currency),
                   billing: labels.billing[billing],
@@ -323,7 +267,7 @@ export function createOfferForm({
           !form.checkValidity();
       setText(
         save,
-        batch
+        picker
           ? selected
             ? t("offer.create", { count: selected })
             : t("Angebote anlegen")
@@ -342,19 +286,22 @@ export function createOfferForm({
       } catch {}
       update();
     });
-    if (batch) {
-      allButton.addEventListener("click", () => {
-        for (const entry of customerRows)
-          if (!entry.row.hidden) entry.control.checked = true;
-        update();
-      });
-      clearButton.addEventListener("click", () => {
-        for (const entry of customerRows) entry.control.checked = false;
-        update();
-      });
+    const customerControl =
+      picker?.node ?? form.elements.namedItem("customer_id");
+    function selectionChanged() {
+      loadContacts(customerIds(form));
+      update();
     }
-    update();
+    customerControl.addEventListener(
+      picker ? "oj:change" : "change",
+      selectionChanged,
+    );
+    if (picker)
+      form
+        .closest("dialog")
+        .addEventListener("close", picker.dispose, { once: true });
+    selectionChanged();
     return update;
   }
-  return { fields, summary, setup };
+  return { fields, summary, setup, customerIds };
 }

@@ -135,7 +135,6 @@ export default {
   "Noch keine Notiz.": "No note yet.",
   Kundenbeziehungen: "Customer relationships",
   "Angebot anlegen": "Create offer",
-  "Mehreren Kunden anbieten": "Offer to multiple customers",
   "Gemeinsame Tags für Unternehmen und Dienstleistungen anlegen und bearbeiten.":
     "Create and edit shared tags for companies and services.",
   "Tag anlegen": "Create tag",

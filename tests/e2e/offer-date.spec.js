@@ -32,11 +32,13 @@ test("new, edited and batch offers accept historical business dates while preser
     await expect(date).toHaveValue("2026-11-09");
     await expect(date).toHaveJSProperty("min", "");
     await expect(date).toHaveJSProperty("max", "");
-    await dialog.getByLabel("Kunde", { exact: true }).selectOption(customer.id);
+    await dialog.locator(".oj-multiselect-trigger").click();
+    await dialog.getByLabel(customer.name, { exact: true }).check();
+    await page.keyboard.press("Escape");
     await dialog.getByLabel("Angebotspreis", { exact: true }).fill("100");
     await date.fill("2024-02-29");
     await dialog
-      .getByRole("button", { name: "Angebot anlegen", exact: true })
+      .getByRole("button", { name: "1 Angebot anlegen", exact: true })
       .click();
     await expect(
       page.getByRole("heading", { name: "Angebotsdetails", exact: true }),
@@ -97,17 +99,18 @@ test("new, edited and batch offers accept historical business dates while preser
   }
   await page.goto("/#/services/" + service.id);
   await page
-    .getByRole("button", { name: "Mehreren Kunden anbieten", exact: true })
+    .getByRole("button", { name: "Angebot anlegen", exact: true })
     .click();
   const batch = page.getByRole("dialog", {
-    name: "Angebote anlegen",
+    name: "Neues Angebot",
     exact: true,
   });
   await expect(batch).toBeVisible();
-  const customerSearch = batch.getByLabel("Kunden suchen", { exact: true });
-  if (await customerSearch.count()) await customerSearch.fill(prefix);
+  await batch.locator(".oj-multiselect-trigger").click();
+  await batch.getByLabel("Kunden suchen", { exact: true }).fill(prefix);
   await batch.getByLabel(customer.name, { exact: true }).check();
   await batch.getByLabel(second.name, { exact: true }).check();
+  await page.keyboard.press("Escape");
   await batch.getByLabel("Angebotspreis", { exact: true }).fill("200");
   await batch.getByLabel("Angebotsdatum", { exact: true }).fill("2020-02-29");
   await batch
