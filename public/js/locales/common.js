@@ -46,7 +46,7 @@ export default {
   Dienstleistungen: "Services",
   Pipeline: "Pipeline",
   Rechnungen: "Invoices",
-  Umsatz: "Revenue",
+  Auswertung: "Reports",
   Einstellungen: "Settings",
   Hauptnavigation: "Main navigation",
   "Lokal auf deinem Rechner": "Local on your computer",

@@ -11,6 +11,8 @@ import {
   field,
   selectField,
   table,
+  sortableTable,
+  percent,
   panel,
   heading,
   metric,
@@ -135,23 +137,16 @@ const fileLink = (row) =>
         { class: "oj-small oj-muted" },
         t("Keine PDF-Datei verfügbar"),
       );
-function routeFilter(route, params, values) {
-  const next = new URLSearchParams(params);
+function routeFilter(route, params, values, { replace = false } = {}) {
+  const next = replace ? params : new URLSearchParams(params);
   for (const [key, value] of Object.entries(values))
     value === "" || value === null
       ? next.delete(key)
       : next.set(key, String(value));
   saveFilters(route.slice(1), Object.fromEntries(next));
-  location.hash = "#" + route + (next.size ? "?" + next : "");
-}
-function rememberSearch(route, params, value) {
-  value ? params.set("search", value) : params.delete("search");
-  saveFilters(route.slice(1), Object.fromEntries(params));
-  history.replaceState(
-    null,
-    "",
-    "#" + route + (params.size ? "?" + params : ""),
-  );
+  const hash = "#" + route + (next.size ? "?" + next : "");
+  if (replace) history.replaceState(null, "", hash);
+  else location.hash = hash;
 }
 function disposable(nodes, actions, ...cleanups) {
   let busy = false;
@@ -160,7 +155,9 @@ function disposable(nodes, actions, ...cleanups) {
     if (
       busy ||
       document.hidden ||
-      document.querySelector("dialog[open]") ||
+      document.querySelector(
+        'dialog[open], .report-table [aria-expanded="true"]',
+      ) ||
       active?.matches("input,textarea,select,summary")
     )
       return;
@@ -749,53 +746,6 @@ function monthlyChart(rows, currency, { split = false } = {}) {
     ),
   );
 }
-function combinedAmount(group) {
-  if (group.amounts.length === 1)
-    return money(group.total_amount_minor, group.amounts[0].currency);
-  return new Intl.NumberFormat(getLocale(), {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  }).format(group.total_amount_minor / 100);
-}
-function topList(title, rows) {
-  return panel(
-    title,
-    rows.length
-      ? el(
-          "ol",
-          { class: "finance-ranking" },
-          rows.slice(0, 4).map((row) =>
-            el(
-              "li",
-              {},
-              el(
-                "span",
-                { class: "finance-ellipsis", title: row.name },
-                row.name,
-              ),
-              el(
-                "span",
-                {
-                  class: "finance-money",
-                  title: row.amounts
-                    .map(({ currency, total_amount_minor }) =>
-                      money(total_amount_minor, currency),
-                    )
-                    .join(" + "),
-                },
-                combinedAmount(row),
-              ),
-            ),
-          ),
-        )
-      : el(
-          "p",
-          { class: "oj-muted" },
-          t("Noch keine Rechnungen in diesem Jahr."),
-        ),
-  );
-}
-
 export async function financeDashboard(
   actions,
   params = new URLSearchParams(),
@@ -975,6 +925,32 @@ export async function financeDashboard(
   );
 }
 
+function invoiceCategoryControl(category, onChange) {
+  const categoryId = "finance-category-" + ++groupNumber;
+  return el(
+    "div",
+    {
+      class: "oj-segmented finance-category",
+      role: "group",
+      "aria-label": t("Rechnungsart"),
+    },
+    Object.entries(categories()).map(([value, label]) =>
+      el(
+        "label",
+        {},
+        el("input", {
+          type: "radio",
+          name: categoryId,
+          value,
+          checked: value === category,
+          onchange: () => onChange(value),
+        }),
+        el("span", {}, icon("arrow-right"), label),
+      ),
+    ),
+  );
+}
+
 export async function invoiceList(actions, params = new URLSearchParams()) {
   params = restoreParams("invoices", params);
   const category = params.get("category") === "payable" ? "payable" : "revenue";
@@ -1025,7 +1001,7 @@ export async function invoiceList(actions, params = new URLSearchParams()) {
         const value = event.target.value;
         const token = ++requestNumber;
         query.search = value;
-        rememberSearch("/invoices", params, value);
+        routeFilter("/invoices", params, { search: value }, { replace: true });
         timer = setTimeout(async () => {
           content.setAttribute("aria-busy", "true");
           try {
@@ -1056,30 +1032,6 @@ export async function invoiceList(actions, params = new URLSearchParams()) {
       onchange: (event) =>
         routeFilter("/invoices", params, { status: event.target.value }),
     }),
-  );
-  const categoryId = "finance-category-" + ++groupNumber;
-  const segment = el(
-    "div",
-    {
-      class: "oj-segmented finance-category",
-      role: "group",
-      "aria-label": t("Rechnungsart"),
-    },
-    Object.entries(categories()).map(([value, label]) =>
-      el(
-        "label",
-        {},
-        el("input", {
-          type: "radio",
-          name: categoryId,
-          value,
-          checked: value === category,
-          onchange: () =>
-            routeFilter("/invoices", params, { category: value, year: "" }),
-        }),
-        el("span", {}, label),
-      ),
-    ),
   );
   return disposable(
     [
@@ -1131,7 +1083,9 @@ export async function invoiceList(actions, params = new URLSearchParams()) {
             ),
           )
         : null,
-      segment,
+      invoiceCategoryControl(category, (value) =>
+        routeFilter("/invoices", params, { category: value, year: "" }),
+      ),
       drafts,
       filters,
       count,
@@ -1734,224 +1688,294 @@ export async function invoiceDetail(id, actions) {
   return disposable(nodes, actions);
 }
 
+function reportIdentity(row) {
+  if (row.logo_url) {
+    const logo = customerLogo(row);
+    logo.setAttribute("aria-hidden", "true");
+    return logo;
+  }
+  const words = row.name.match(/[\p{L}\p{N}]+/gu) || [];
+  const initials = words
+    .slice(0, 2)
+    .map((word) => [...word][0])
+    .join("");
+  return el(
+    "span",
+    {
+      class: "customer-logo report-initials",
+      "data-tone": (row.name.codePointAt(0) + row.name.length) % 4,
+      "aria-hidden": "true",
+    },
+    initials.toLocaleUpperCase(getLocale()) || "–",
+  );
+}
+
+function reportInvoices(row) {
+  return el(
+    "div",
+    { class: "report-detail" },
+    row.customer_id ? link(row.name, "#/customers/" + row.customer_id) : null,
+    el(
+      "ul",
+      { "aria-label": t("Rechnungen") },
+      row.invoices.map((invoice) =>
+        el(
+          "li",
+          {},
+          link(invoiceLabel(invoice), invoiceURL(invoice.id)),
+          el("span", { class: "oj-muted" }, dateLabel(invoice.invoice_date)),
+          el(
+            "span",
+            {
+              class: invoice.is_overdue
+                ? "oj-badge oj-badge-danger"
+                : "oj-badge",
+              title: invoice.due_date
+                ? t("Fällig am") + " " + dateLabel(invoice.due_date)
+                : undefined,
+            },
+            invoice.is_overdue ? t("Überfällig") : states()[invoice.status],
+          ),
+          moneyCell(invoice.total_amount_minor, invoice.currency),
+        ),
+      ),
+    ),
+  );
+}
+
+function reportRow(row, columnCount, currency) {
+  const toggle = el(
+    "button",
+    { type: "button", class: "report-party", "aria-expanded": "false" },
+    reportIdentity(row),
+    row.name,
+  );
+  let details;
+  function expand() {
+    toggle.focus({ preventScroll: true });
+    if (details) {
+      details.remove();
+      details = null;
+      toggle.removeAttribute("aria-controls");
+    } else {
+      const id = "report-invoices-" + ++groupNumber;
+      details = el(
+        "tr",
+        { id },
+        el("td", { colspan: columnCount }, reportInvoices(row)),
+      );
+      toggle.setAttribute("aria-controls", id);
+      group.after(details);
+    }
+    toggle.setAttribute("aria-expanded", String(Boolean(details)));
+  }
+  const group = el(
+    "tr",
+    { class: "report-group", onclick: expand },
+    el("td", {}, toggle),
+    el(
+      "td",
+      {},
+      el("span", { class: "report-label" }, t("Belege"), " "),
+      row.invoice_count,
+    ),
+    el(
+      "td",
+      {},
+      el("span", { class: "report-label" }, t("Letzte Rechnung"), " "),
+      dateLabel(row.last_invoice_date),
+    ),
+    el(
+      "td",
+      {},
+      el(
+        "span",
+        { class: "report-share" },
+        row.share === null
+          ? null
+          : el("progress", {
+              class: "oj-progress",
+              "aria-hidden": "true",
+              value: Math.max(0, Math.min(1, row.share)),
+            }),
+        el("span", {}, percent(row.share)),
+      ),
+    ),
+    el(
+      "td",
+      {},
+      money(row.total_amount_minor, currency),
+      icon("chevron-right"),
+    ),
+  );
+  return group;
+}
+
+function reportTable(data, params) {
+  const payable = data.category === "payable";
+  const title = payable ? t("Lieferanten") : t("Kunden");
+  const searchLabel = payable ? t("Lieferant suchen") : t("Kunde suchen");
+  const columns = [
+    { label: payable ? t("Lieferant") : t("Kunde"), key: "name" },
+    { label: t("Belege"), key: "invoice_count" },
+    { label: t("Letzte Rechnung"), key: "last_invoice_date" },
+    { label: t("Anteil"), key: "share" },
+    { label: payable ? t("Ausgaben") : t("Umsatz"), key: "total_amount_minor" },
+  ];
+  const selected = columns.find(({ key }) => key === params.get("sort"));
+  const sorting = {
+    sort: selected?.key ?? "total_amount_minor",
+    order: selected && params.get("order") === "asc" ? "asc" : "desc",
+    onChange(sort, order) {
+      routeFilter(
+        "/finance-customers",
+        params,
+        { sort, order },
+        { replace: true },
+      );
+    },
+  };
+  const count = el("span", {
+    class: "oj-badge",
+    role: "status",
+    "aria-label": title,
+  });
+  const results = el("div", { class: "report-table" });
+  const groups = data.items.map((row) => ({
+    ...row,
+    name: row.name || t("Nicht zugeordnet"),
+  }));
+  function search(value) {
+    const term = value.normalize("NFC").trim().toLocaleLowerCase(getLocale());
+    const matches = groups.filter((row) =>
+      row.name.normalize("NFC").toLocaleLowerCase(getLocale()).includes(term),
+    );
+    count.textContent = matches.length.toLocaleString(getLocale());
+    results.replaceChildren(
+      sortableTable(
+        title,
+        columns,
+        matches,
+        (row) => reportRow(row, columns.length, data.currency),
+        sorting,
+      ),
+    );
+  }
+  search(params.get("search") || "");
+  return el(
+    "section",
+    { class: "oj-stack report-results" },
+    el(
+      "div",
+      { class: "oj-section-header" },
+      el(
+        "div",
+        { class: "oj-inline" },
+        el("h2", { class: "oj-heading-2" }, title),
+        count,
+      ),
+      el(
+        "div",
+        { class: "report-search" },
+        icon("magnifying-glass"),
+        el("input", {
+          type: "search",
+          class: "oj-input",
+          name: "search",
+          "aria-label": searchLabel,
+          placeholder: searchLabel,
+          value: params.get("search") || "",
+          oninput: (event) => {
+            const value = event.target.value;
+            routeFilter(
+              "/finance-customers",
+              params,
+              { search: value },
+              { replace: true },
+            );
+            search(value);
+          },
+        }),
+      ),
+    ),
+    results,
+  );
+}
+
 export async function financeCustomers(
   actions,
   params = new URLSearchParams(),
 ) {
   params = restoreParams("finance-customers", params);
-  const year = params.get("year") || String(new Date().getFullYear());
-  const [data, rankings] = await Promise.all([
-    api(financePath + "/customers"),
-    api(financePath + "/revenue-overview", { query: { year } }),
-  ]);
-  const years = [...new Set([year, ...(rankings.years || [])])]
-    .sort()
-    .reverse();
-  const search = params.get("search") || "",
-    sort = params.get("sort") || "last_invoice_date",
-    order = params.get("order") === "asc" ? "asc" : "desc",
-    currency = params.get("currency") || "";
-  const currencies = [
-    ...new Set(
-      data.items.flatMap((row) =>
-        currencyMetrics(row).map((stat) => stat.currency),
-      ),
-    ),
-  ].sort();
-  const selectedCurrency =
-    currency || (currencies.length === 1 ? currencies[0] : null);
-  const rows = [...data.items].sort((a, b) => {
-    const value = (row) =>
-      sort === "lifetime_value"
-        ? selectedCurrency
-          ? currencyTotal(
-              currencyMetrics(row).find(
-                (stat) => stat.currency === selectedCurrency,
-              ) || {},
-            )
-          : 0
-        : sort === "days_since_last_invoice"
-          ? row.last_invoice_date
-            ? Date.now() - Date.parse(row.last_invoice_date)
-            : -1
-          : row[sort] || "";
-    const left = value(a),
-      right = value(b);
-    return (
-      (typeof left === "number"
-        ? left - right
-        : String(left).localeCompare(String(right), getLocale())) *
-      (order === "asc" ? 1 : -1)
-    );
+  const data = await api(financePath + "/revenue-overview", {
+    query: {
+      category: params.get("category"),
+      year: params.get("year"),
+      currency: params.get("currency"),
+      status: params.get("status"),
+    },
   });
-  const heads = [
-    [t("Kunde"), "name"],
-    [t("Erste Rechnung"), "first_invoice_date"],
-    [t("Letzte Rechnung"), "last_invoice_date"],
-    [t("Umsatz gesamt"), "lifetime_value"],
-    [t("Seit letzter Rechnung"), "days_since_last_invoice"],
+  const filter = (values) => routeFilter("/finance-customers", params, values);
+  const year = selectField(t("Jahr"), "year", {
+    options: [
+      ["all", t("Alle Jahre")],
+      ...data.years.map((value) => [value, value]),
+    ],
+    value: data.year,
+    onchange: (event) => filter({ year: event.target.value }),
+  });
+  year.querySelector(".oj-label").classList.add("oj-sr-only");
+  year.append(icon("calendar-days"));
+  const currency = selectField(t("Währung"), "currency", {
+    options: data.currencies.map((value) => [value, value]),
+    value: data.currency,
+    onchange: (event) => filter({ currency: event.target.value }),
+  });
+  currency.querySelector(".oj-label").classList.add("oj-sr-only");
+  const cards = [
+    [
+      "all",
+      data.category === "payable" ? t("Ausgaben gesamt") : t("Umsatz gesamt"),
+      data.total,
+    ],
+    ["open", t("Noch offen"), data.open],
+    ["overdue", t("Davon überfällig"), data.overdue],
   ];
-  const list = table(
-    t("Umsatz"),
-    heads.map(([label, key]) =>
-      el(
-        "button",
-        {
-          type: "button",
-          class: "finance-sort",
-          onclick: () =>
-            routeFilter("/finance-customers", params, {
-              sort: key,
-              order: sort === key && order === "asc" ? "desc" : "asc",
-            }),
-          disabled: key === "lifetime_value" && !selectedCurrency,
-        },
-        label,
-        sort === key
-          ? icon(order === "asc" ? "arrow-up" : "arrow-down")
-          : icon("sort"),
-      ),
-    ),
-    rows.map((row) => [
-      el(
-        "div",
-        { class: "finance-customer-identity" },
-        customerLogo(row),
-        link(row.name, "#/customers/" + row.id),
-      ),
-      dateLabel(row.first_invoice_date),
-      dateLabel(row.last_invoice_date),
-      el(
-        "div",
-        { class: "finance-money-list" },
-        currencyMetrics(row)
-          .filter((stat) => !currency || stat.currency === currency)
-          .map((stat) => moneyCell(currencyTotal(stat), stat.currency)),
-      ),
-      customerDays(row),
-    ]),
-  );
-  list
-    .querySelectorAll("th")
-    .forEach((head, index) =>
-      head.setAttribute(
-        "aria-sort",
-        sort === heads[index][1]
-          ? order === "asc"
-            ? "ascending"
-            : "descending"
-          : "none",
-      ),
-    );
-  const bodyRows = [...list.querySelectorAll("tbody tr")];
-  const noResults = rows.length
-    ? el(
-        "tr",
-        { hidden: true },
-        el(
-          "td",
-          { colspan: heads.length, class: "oj-muted" },
-          t("Keine Kunden gefunden."),
-        ),
-      )
-    : null;
-  if (noResults) list.querySelector("tbody").append(noResults);
-  function searchRows(value) {
-    if (!rows.length) return;
-    let matches = 0;
-    bodyRows.forEach((node, index) => {
-      node.hidden = !rows[index].name
-        .toLocaleLowerCase(getLocale())
-        .includes(value.toLocaleLowerCase(getLocale()));
-      if (!node.hidden) matches++;
-    });
-    noResults.hidden = matches > 0;
-  }
-  searchRows(search);
   return disposable(
     [
-      heading(
-        t("Umsatz"),
-        t("Jahresranglisten und Rechnungsumsatz deiner Kunden."),
-      ),
-      el(
-        "section",
-        {
-          class: "finance-rankings oj-stack",
-          "aria-label": t("Jahresranglisten"),
-        },
-        el(
-          "div",
-          { class: "finance-ranking-year" },
-          field(t("Jahr"), "year", {
-            options: years.map((value) => [value, value]),
-            value: year,
-            onchange: (event) =>
-              routeFilter("/finance-customers", params, {
-                year: event.target.value,
-              }),
-          }),
-        ),
-        el(
-          "div",
-          { class: "finance-summary-grid" },
-          el(
-            "div",
-            { class: "finance-overall-revenue" },
-            metric(
-              t("Gesamtumsatz"),
-              combinedAmount(rankings.overall_revenue),
-              rankings.overall_revenue.amounts.length > 1
-                ? t(
-                    "Alle Einnahmenrechnungen, über alle Jahre · {currencies}, ohne Währungsumrechnung",
-                    {
-                      currencies: rankings.overall_revenue.amounts
-                        .map(({ currency }) => currency)
-                        .join(" + "),
-                    },
-                  )
-                : t("Alle Einnahmenrechnungen, über alle Jahre"),
-            ),
-          ),
-          topList(
-            t("Beste Kunden · {year}", { year }),
-            rankings.top_revenue || [],
-          ),
-          topList(
-            t("Höchste Kosten · {year}", { year }),
-            rankings.top_payable || [],
-          ),
-        ),
-      ),
       el(
         "div",
-        { class: "finance-filters" },
-        field(t("Kunden suchen"), "search", {
-          type: "search",
-          value: search,
-          placeholder: t("Kundenname"),
-          oninput: (event) => {
-            const value = event.target.value;
-            rememberSearch("/finance-customers", params, value);
-            searchRows(value);
+        { class: "oj-stack finance-report" },
+        heading(t("Auswertung")),
+        el(
+          "div",
+          { class: "oj-section-header report-filters" },
+          invoiceCategoryControl(data.category, (category) =>
+            filter({ category }),
+          ),
+          el("div", { class: "oj-inline" }, year, currency),
+        ),
+        el(
+          "div",
+          {
+            class: "report-metrics",
+            role: "group",
+            "aria-label": t("Kennzahlen"),
           },
-        }),
-        currencies.length > 1
-          ? field(t("Währung"), "currency", {
-              options: [
-                ["", t("Alle Währungen")],
-                ...currencies.map((value) => [value, value]),
-              ],
-              value: currency,
-              helper: t("Für die Umsatzsortierung eine Währung auswählen."),
-              onchange: (event) =>
-                routeFilter("/finance-customers", params, {
-                  currency: event.target.value,
-                }),
-            })
-          : null,
+          cards.map(([status, label, value]) =>
+            metric(
+              label,
+              money(value.total_amount_minor, data.currency),
+              t("invoice.count", { count: value.invoice_count }),
+              {
+                "aria-pressed": String(status === data.status),
+                onclick: () => filter({ status }),
+              },
+            ),
+          ),
+        ),
+        reportTable(data, params),
       ),
-      list,
     ],
     actions,
   );

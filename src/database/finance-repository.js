@@ -79,6 +79,18 @@ export function createFinanceRepository(db) {
     invoices: db.prepare(
       `SELECT ${projection} FROM finance_invoices ORDER BY created_at DESC,id`,
     ),
+    // Read the small report projection and its corrections together. Preserve
+    // explicit null overrides (for example, clearing an invoice's due date).
+    reportInvoices: db.prepare(
+      `SELECT id, category, customer_id, counterparty_name, file_name,
+              invoice_number, invoice_date, due_date, total_amount_minor, currency, status,
+              (SELECT json_group_object(field_name, json(override_value))
+                 FROM finance_invoice_overrides WHERE invoice_id = i.id) AS overrides
+         FROM finance_invoices i ORDER BY created_at DESC, id`,
+    ),
+    reportCustomers: db.prepare(
+      "SELECT id,name,logo_data IS NOT NULL AS has_logo,updated_at FROM customers",
+    ),
     relationshipCustomer: db.prepare(
       "SELECT customer_id FROM customer_services WHERE id=?",
     ),

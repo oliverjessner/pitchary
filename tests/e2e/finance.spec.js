@@ -559,15 +559,15 @@ test("dashboard combines CRM and finance, keeps EUR metrics and shows open invoi
   await expect(
     page.getByRole("cell", { name: "Rechnungskontakt", exact: true }),
   ).toBeVisible();
-  await page.goto("/#/finance-customers");
+  await page.goto("/#/finance-customers?year=2026&currency=EUR");
   await expect(
-    page.getByRole("heading", { name: "Umsatz", level: 1, exact: true }),
+    page.getByRole("heading", { name: "Auswertung", level: 1, exact: true }),
   ).toBeVisible();
-  await page.getByLabel("Kunden suchen", { exact: true }).fill(customer.name);
+  await page.getByLabel("Kunde suchen", { exact: true }).fill(customer.name);
   await expect(
-    page.getByRole("link", { name: customer.name, exact: true }),
+    page.getByRole("button", { name: customer.name, exact: true }),
   ).toBeVisible();
-  await expect(page.getByLabel("Kunden suchen", { exact: true })).toBeFocused();
+  await expect(page.getByLabel("Kunde suchen", { exact: true })).toBeFocused();
   await check(page);
   const storedDollarExpense = await (
     await request.get("/api/finance/invoices/" + dollarExpense.id)
@@ -579,189 +579,151 @@ test("dashboard combines CRM and finance, keeps EUR metrics and shows open invoi
     await request.delete("/api/finance/invoices/" + row.id);
 });
 
-test("Umsatz combines nominal yearly rankings and overall revenue while preserving original currencies", async ({
+test("reports keep currencies and years separate and drill into the selected invoices", async ({
   page,
   request,
 }, testInfo) => {
-  const baseline = await (
-    await request.get("/api/finance/revenue-overview?year=2024")
-  ).json();
-  const totalBefore = baseline.overall_revenue.total_amount_minor;
+  const name = "Nordlicht " + testInfo.project.name;
   const customer = await (
-    await request.post("/api/customers", {
-      data: { name: "Jahresumsatz Kunde " + testInfo.project.name },
-    })
+    await request.post("/api/customers", { data: { name } })
   ).json();
   const rows = [];
+  const create = async (label, amount, patch = {}) => {
+    const row = await invoice(request, label + "-" + testInfo.project.name, {
+      customer_id: customer.id,
+      counterparty_name: name,
+      invoice_date: "2021-04-01",
+      due_date: "2021-05-01",
+      total_amount_minor: amount,
+      status: "open",
+      ...patch,
+    });
+    rows.push(row);
+    return row;
+  };
   try {
-    rows.push(
-      await invoice(request, "Revenue-2024-" + testInfo.project.name, {
-        customer_id: customer.id,
-        counterparty_name: customer.name,
-        invoice_date: "2024-04-01",
-        total_amount_minor: 10000,
-      }),
-    );
-    rows.push(
-      await invoice(request, "Revenue-2025-" + testInfo.project.name, {
-        customer_id: customer.id,
-        counterparty_name: customer.name,
-        invoice_date: "2025-04-01",
-        total_amount_minor: 90000,
-      }),
-    );
-    rows.push(
-      await invoice(request, "Cost-2024-" + testInfo.project.name, {
-        category: "payable",
-        invoice_date: "2024-05-01",
-        total_amount_minor: 1500,
-      }),
-    );
-    rows.push(
-      await invoice(request, "Cost-2025-" + testInfo.project.name, {
-        category: "payable",
-        invoice_date: "2025-05-01",
-        total_amount_minor: 2500,
-      }),
-    );
-    rows.push(
-      await invoice(request, "USD-2024-" + testInfo.project.name, {
-        customer_id: customer.id,
-        counterparty_name: customer.name,
-        invoice_date: "2024-06-01",
-        currency: "USD",
-        total_amount_minor: 5000,
-      }),
-    );
-    for (const width of [1440, 320]) {
+    const due = await create("Report-Due", 10000);
+    const paid = await create("Report-Paid", 5000, {
+      status: "paid",
+      paid_at: "2021-04-20",
+      invoice_date: "2021-04-12",
+    });
+    await create("Report-Open", 5000, {
+      customer_id: null,
+      counterparty_name: "Studio West",
+      due_date: "2099-12-01",
+    });
+    await create("Report-Earlier", 20000, { invoice_date: "2020-04-01" });
+    await create("Report-Dollar", 3550, { currency: "USD" });
+    await create("Report-Expense", 2050, {
+      category: "payable",
+      customer_id: null,
+      counterparty_name: "Alpenhost",
+      currency: "USD",
+    });
+    await create("Report-Other", 6500, {
+      category: "payable",
+      customer_id: null,
+      counterparty_name: "Studio Süd",
+    });
+    const groups = page.locator(".report-group");
+    const year = page.getByLabel("Jahr", { exact: true });
+    const currency = page.getByLabel("Währung", { exact: true });
+    const cards = page.locator(".report-metrics button");
+    const tab = (label) =>
+      page
+        .locator(".finance-category label")
+        .filter({ hasText: label })
+        .click();
+    for (const width of [1440, 768, 320]) {
       await page.setViewportSize({ width, height: 1000 });
-      await page.goto("/#/finance-customers?year=2024");
+      await page.goto(
+        "/#/finance-customers?year=2021&currency=EUR&category=revenue&status=all",
+      );
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+        "Auswertung",
+      );
       await expect(
-        page.getByRole("heading", { name: "Umsatz", level: 1, exact: true }),
-      ).toBeVisible();
-      await expect(
-        page
-          .getByRole("navigation", { name: "Hauptnavigation" })
-          .getByRole("link", { name: "Umsatz", exact: true }),
+        page.getByRole("link", { name: "Auswertung", exact: true }),
       ).toHaveAttribute("aria-current", "page");
-      const rankings = page.getByRole("region", {
-        name: "Jahresranglisten",
-        exact: true,
-      });
-      const best = rankings.locator("section").filter({
-        has: page.getByRole("heading", {
-          name: "Beste Kunden · 2024",
-          exact: true,
-        }),
-      });
-      const costs = rankings.locator("section").filter({
-        has: page.getByRole("heading", {
-          name: "Höchste Kosten · 2024",
-          exact: true,
-        }),
-      });
-      await expect(best).toContainText(customer.name);
-      await expect(best).toContainText("150,00");
-      await expect(best.locator(".finance-ranking")).toHaveCount(1);
-      await expect(
-        best.locator(".finance-ranking li").filter({ hasText: customer.name }),
-      ).toHaveCount(1);
-      expect(
-        await best.locator(".finance-ranking li").count(),
-      ).toBeLessThanOrEqual(4);
-      expect(
-        await costs.locator(".finance-ranking li").count(),
-      ).toBeLessThanOrEqual(4);
-      await expect(
-        best.getByRole("heading", { name: /^(EUR|USD)$/, exact: true }),
-      ).toHaveCount(0);
-      await expect(best).not.toContainText("900,00");
-      const overall = page.locator(".finance-overall-revenue");
-      const expectedOverall = await page.evaluate(
-        (value) =>
-          new Intl.NumberFormat("de-AT", {
-            minimumFractionDigits: 2,
-            maximumFractionDigits: 2,
-          }).format(value),
-        (totalBefore + 105000) / 100,
+      await expect(cards).toHaveCount(3);
+      await expect(cards.nth(0)).toContainText("200,00");
+      await expect(cards.nth(1)).toContainText("150,00");
+      await expect(cards.nth(2)).toContainText("100,00");
+      await expect(groups).toHaveCount(2);
+      await expect(groups.first()).toContainText(name);
+      await expect(groups.first()).toContainText(/75\s*%/);
+      await expect(groups.first().locator("progress")).toHaveJSProperty(
+        "value",
+        0.75,
       );
-      await expect(overall.locator(".oj-metric-value")).toHaveText(
-        expectedOverall,
+      await expect(page.locator("th[aria-sort=descending]")).toHaveText(
+        "Umsatz",
       );
-      await expect(overall).toContainText("ohne Währungsumrechnung");
-      await expect(
-        page.getByText(
-          "Gesamter Rechnungsumsatz über alle Jahre, je Währung.",
-          { exact: true },
-        ),
-      ).toHaveCount(0);
-      await expect(costs).toContainText(rows[2].counterparty_name);
-      await expect(costs).toContainText("15,00");
-      await expect(costs).not.toContainText(rows[3].counterparty_name);
-      const cards = await rankings
-        .locator(".finance-summary-grid > *")
-        .evaluateAll((nodes) =>
-          nodes.map((node) => {
-            const { x, y, width, height } = node.getBoundingClientRect();
-            return { x, y, width, height };
-          }),
-        );
-      expect(cards).toHaveLength(3);
-      for (let index = 1; index < cards.length; index++) {
-        if (width === 1440) {
-          expect(Math.abs(cards[0].y - cards[index].y)).toBeLessThanOrEqual(1);
-          expect(cards[index].x).toBeGreaterThan(
-            cards[index - 1].x + cards[index - 1].width,
-          );
-          expect(
-            Math.abs(cards[0].height - cards[index].height),
-          ).toBeLessThanOrEqual(1);
-        } else
-          expect(cards[index].y).toBeGreaterThan(
-            cards[index - 1].y + cards[index - 1].height,
-          );
-      }
-      const customersTable = await page
-        .getByRole("table", { name: "Umsatz", exact: true })
-        .boundingBox();
-      expect(customersTable.y).toBeGreaterThan(
-        Math.max(...cards.map((card) => card.y + card.height)),
+      await screenshot(page, testInfo, "report", width);
+      await groups.first().locator("td").last().click();
+      await expect(page.locator(".report-detail li")).toHaveCount(2);
+      await expect(page.locator(".report-detail li").first()).toContainText(
+        paid.invoice_number,
       );
       await check(page);
-      await screenshot(page, testInfo, "rankings", width);
-      await page.getByLabel("Jahr", { exact: true }).selectOption("2025");
-      await expect(page).toHaveURL(/#\/finance-customers\?year=2025$/);
+      await screenshot(page, testInfo, "report-expanded", width);
+      await page.getByRole("button", { name, exact: true }).press("Enter");
+      await expect(page.locator(".report-detail")).toHaveCount(0);
+      await page.getByRole("button", { name: "Umsatz", exact: true }).click();
+      await expect(groups.first()).toContainText("Studio West");
+      const search = page.getByRole("searchbox", { name: "Kunde suchen" });
+      await search.fill("nOrDLiCHT");
+      await expect(groups).toHaveCount(1);
+      await expect(groups.first()).toContainText(name);
+      await search.fill("");
+      await cards.nth(1).click();
+      await expect(cards.nth(1)).toHaveAttribute("aria-pressed", "true");
+      await expect(groups).toHaveCount(2);
+      await cards.nth(2).click();
+      await expect(groups).toHaveCount(1);
+      await expect(groups.first()).toContainText(/100\s*%/);
+      await groups.first().click();
+      await expect(page.locator(".report-detail li")).toHaveCount(1);
+      await expect(page.locator(".report-detail li a")).toHaveAttribute(
+        "href",
+        "#/invoices/" + due.id,
+      );
+      await cards.first().click();
+      await expect(groups).toHaveCount(2);
+      await year.selectOption("2020");
+      await expect(groups).toHaveCount(1);
+      await expect(groups.first()).toContainText("200,00");
+      await year.selectOption("all");
+      await expect(groups.filter({ hasText: name })).toContainText("350,00");
+      await currency.selectOption("USD");
+      await expect(groups.filter({ hasText: name })).toContainText("35,50");
+      await tab("Ausgaben");
       await expect(
-        rankings.getByRole("heading", {
-          name: "Beste Kunden · 2025",
-          exact: true,
-        }),
+        page.getByRole("heading", { name: "Lieferanten", exact: true }),
       ).toBeVisible();
-      await expect(rankings).toContainText("900,00");
-      await expect(rankings).toContainText(rows[3].counterparty_name);
-      await expect(rankings).not.toContainText(rows[2].counterparty_name);
-      await expect(overall.locator(".oj-metric-value")).toHaveText(
-        expectedOverall,
+      await expect(year).toHaveValue("all");
+      await expect(currency).toHaveValue("USD");
+      await page
+        .getByRole("searchbox", { name: "Lieferant suchen" })
+        .fill("alpenhost");
+      await expect(groups).toHaveCount(1);
+      await expect(groups.first()).toContainText("20,50");
+      await page.getByRole("searchbox", { name: "Lieferant suchen" }).fill("");
+      await year.selectOption("2021");
+      await expect(page.locator("#main")).toHaveAttribute("aria-busy", "false");
+      await expect(cards.first()).toContainText("20,50");
+      await expect(groups).toHaveCount(1);
+      await groups.first().click();
+      await expect(page.locator(".report-detail li")).toContainText(
+        "Report-Expense",
       );
-      const lifetime = page
-        .getByRole("table", { name: "Umsatz", exact: true })
-        .getByRole("row")
-        .filter({
-          has: page.getByRole("link", { name: customer.name, exact: true }),
-        });
-      await expect(lifetime).toContainText("1.000,00");
-      await expect(lifetime).toContainText("50,00");
-      await expect(
-        lifetime.getByRole("link", { name: customer.name, exact: true }),
-      ).toHaveAttribute("href", "#/customers/" + customer.id);
       await check(page);
+      await tab("Einnahmen");
+      await expect(cards.first()).toContainText("35,50");
+      await expect(year).toHaveValue("2021");
+      await expect(currency).toHaveValue("USD");
     }
-    const stored = await (
-      await request.get("/api/finance/invoices/" + rows[4].id)
-    ).json();
-    expect(stored.currency).toBe("USD");
-    expect(stored.total_amount_minor).toBe(5000);
-    expect(stored.invoice_date).toBe("2024-06-01");
   } finally {
     for (const row of rows)
       await request.delete("/api/finance/invoices/" + row.id);

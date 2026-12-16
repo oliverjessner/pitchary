@@ -81,7 +81,7 @@ for (const [route, title, query, values] of [
     "category=payable&status=paid",
     { Status: "paid" },
   ],
-  ["finance-customers", "Umsatz", "year=2024", { Jahr: "2024" }],
+  ["finance-customers", "Auswertung", "year=2024", { Jahr: "2024" }],
 ]) {
   test(`${title} retains finance filters when returning from another menu`, async ({
     page,

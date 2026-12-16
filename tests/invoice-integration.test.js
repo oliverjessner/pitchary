@@ -252,9 +252,9 @@ test("outgoing invoice API lifecycle uses local calculation and SQLite without A
   assert.equal(enrich.statusCode, 422, enrich.body);
   const overview = await app.inject("/api/finance/revenue-overview?year=2026");
   assert.equal(overview.statusCode, 200, overview.body);
-  assert.equal(overview.json().overall_revenue.invoice_count, 1);
+  assert.equal(overview.json().total.invoice_count, 1);
   assert.equal(
-    overview.json().overall_revenue.total_amount_minor,
+    overview.json().total.total_amount_minor,
     expected.total_amount_minor,
   );
   assert.equal(
@@ -381,7 +381,7 @@ test(
       );
       assert.equal(app.crm.relationship(offer.id).status, "accepted");
     }
-    const summary = app.finance.revenueOverview().overall_revenue;
+    const summary = app.finance.revenueOverview().total;
     assert.equal(summary.invoice_count, 1);
     assert.equal(summary.total_amount_minor, 35700);
     const pdf = await app.inject(

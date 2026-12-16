@@ -253,7 +253,7 @@ test("language selection persists and translates every screen and form without c
       "Services",
       "Pipeline",
       "Invoices",
-      "Revenue",
+      "Reports",
       "MCP activities",
       "Settings",
     ]);
@@ -280,7 +280,7 @@ test("language selection persists and translates every screen and form without c
       ["/activities", "Activities"],
       ["/invoices", "Invoices"],
       ["/invoices/" + invoice.id, "Gespeichert."],
-      ["/finance-customers", "Revenue"],
+      ["/finance-customers", "Reports"],
       ["/finance-settings", "Settings"],
     ];
     for (const [route, heading] of routes) {

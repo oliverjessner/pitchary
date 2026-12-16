@@ -3,6 +3,7 @@
 - Archive eligible offers in the visible Rejected or Done column, or preview and archive a whole phase via MCP.
 - Select one or more customers when creating offers from a service.
 - Show a Follow-up badge on active pipeline cards after more than five days in Open.
+- Explore revenue and expenses in Reports by year, currency and payment status. Search and sort customers or suppliers, compare shares and expand their invoices.
 
 # 2.0.0
 
