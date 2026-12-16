@@ -111,7 +111,7 @@ export function createOfferForm({ customers, services, customer, service }) {
         wide: true,
       }),
     );
-  const picker = service ? customerPicker(customers) : null;
+  const picker = customer ? null : customerPicker(customers);
   fields.push(
     section(
       t("Kunde & Ansprechpartner"),

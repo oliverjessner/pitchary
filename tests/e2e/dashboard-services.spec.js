@@ -135,7 +135,11 @@ test("internal software is available for offers, activities and activity filters
     .locator("#main")
     .getByRole("button", { name: "Neues Angebot", exact: true })
     .click();
-  await page.getByLabel("Kunde", { exact: true }).selectOption(customer.id);
+  const offer = page.getByRole("dialog", { name: "Neues Angebot" });
+  await offer.locator(".oj-multiselect-trigger").click();
+  await offer.getByLabel("Kunden suchen").fill(customer.name);
+  await offer.getByLabel(customer.name, { exact: true }).check();
+  await page.keyboard.press("Escape");
   await page
     .getByLabel("Dienstleistung", { exact: true })
     .selectOption(service.id);
@@ -150,7 +154,7 @@ test("internal software is available for offers, activities and activity filters
   });
   await page
     .getByRole("dialog")
-    .getByRole("button", { name: "Angebot anlegen", exact: true })
+    .getByRole("button", { name: "1 Angebot anlegen", exact: true })
     .click();
   await expect(
     page.getByRole("heading", { name: "Angebotsdetails", exact: true }),

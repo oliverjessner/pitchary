@@ -167,6 +167,55 @@ test("offer dialog reviews each customer, aligns prices and keeps actions visibl
       .length,
   ).toBe(rows.length);
 });
+test("the pipeline creates one offer per selected customer for the chosen service", async ({
+  page,
+  request,
+}) => {
+  const prefix = "Pipeline " + randomUUID();
+  const create = async (type, name) => {
+    const response = await request.post("/api/" + type, { data: { name } });
+    expect(response.status()).toBe(201);
+    return response.json();
+  };
+  const service = await create("services", prefix);
+  const first = await create("customers", prefix + " A");
+  const second = await create("customers", prefix + " B");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/#/pipeline");
+  await page.getByRole("button", { name: "Neues Angebot" }).click();
+  const dialog = page.getByRole("dialog", { name: "Neues Angebot" });
+  await dialog.locator(".oj-multiselect-trigger").click();
+  await dialog.getByLabel("Kunden suchen").fill(prefix);
+  await dialog.getByRole("button", { name: "Treffer auswählen" }).click();
+  await page.keyboard.press("Escape");
+  await expect(
+    dialog.getByLabel("Ansprechpartner", { exact: true }),
+  ).toBeDisabled();
+  await dialog.getByLabel("Angebotspreis", { exact: true }).fill("42,50");
+  const save = dialog.getByRole("button", { name: "2 Angebote anlegen" });
+  await expect(save).toBeDisabled();
+  await dialog
+    .getByLabel("Dienstleistung", { exact: true })
+    .selectOption(service.id);
+  await save.click();
+  await expect(dialog).toHaveCount(0);
+  await expect(
+    page.locator(".offer-card").filter({ hasText: prefix }),
+  ).toHaveCount(2);
+  const rows = await (await request.get("/api/customer-services")).json();
+  const created = rows.filter((row) => row.service_id === service.id);
+  expect(created).toHaveLength(2);
+  expect(new Set(created.map((row) => row.customer_id))).toEqual(
+    new Set([first.id, second.id]),
+  );
+  for (const row of created)
+    expect(row).toMatchObject({
+      current_offered_price_minor: 4250,
+      primary_employee_id: null,
+      status: "open",
+    });
+});
+
 test("search keeps hidden selections, bulk actions work and invalid prices cannot be submitted", async ({
   page,
   request,

@@ -357,7 +357,6 @@ test("language selection persists and translates every screen and form without c
     dialog = page.getByRole("dialog", { name: "New offer", exact: true });
     for (const label of [
       "Service",
-      "Customer",
       "Contact",
       "Offer date",
       "Offer price",
@@ -367,9 +366,10 @@ test("language selection persists and translates every screen and form without c
     ]) {
       await expect(dialog.getByLabel(label, { exact: true })).toBeVisible();
     }
-    await dialog
-      .getByLabel("Customer", { exact: true })
-      .selectOption(customer.id);
+    await dialog.getByRole("button", { name: /Select customers/ }).click();
+    await dialog.getByLabel("Search customers").fill(customer.name);
+    await dialog.getByLabel(customer.name, { exact: true }).check();
+    await page.keyboard.press("Escape");
     await expect(dialog.getByLabel("Contact", { exact: true })).toBeEnabled();
     await expect(
       dialog
@@ -382,7 +382,7 @@ test("language selection persists and translates every screen and form without c
     await dialog.getByLabel("Offer price", { exact: true }).fill("1234.56");
     await expect(dialog.getByRole("status")).toContainText("1,234.56");
     await expect(
-      dialog.getByRole("button", { name: "Create offer", exact: true }),
+      dialog.getByRole("button", { name: "Create 1 offer", exact: true }),
     ).toBeEnabled();
     await closeDialog(page);
 
