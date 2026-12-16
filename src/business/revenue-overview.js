@@ -1,85 +1,121 @@
-import { invalid } from "./validation.js";
+import { choice, invalid } from "./validation.js";
+import {
+  invoiceCurrency,
+  invoiceYears,
+  normalizedName,
+  sum,
+} from "./finance-values.js";
 
-function total(left, right) {
-  const result = left + right;
-  if (!Number.isSafeInteger(result))
-    invalid("Die Summe der Rechnungsbeträge ist zu groß.");
-  return result;
-}
-const nameKey = (name) =>
-  name.normalize("NFC").trim().replace(/\s+/gu, " ").toLocaleLowerCase("de-AT");
-const empty = () => ({
-  total_amount_minor: 0,
-  invoice_count: 0,
-  amounts: new Map(),
-});
+const empty = () => ({ total_amount_minor: 0, invoice_count: 0 });
 function add(group, invoice) {
-  group.total_amount_minor = total(
+  group.total_amount_minor = sum(
     group.total_amount_minor,
     invoice.total_amount_minor,
   );
   group.invoice_count++;
-  group.amounts.set(
-    invoice.currency,
-    total(group.amounts.get(invoice.currency) || 0, invoice.total_amount_minor),
-  );
 }
-const result = ({ amounts, ...group }) => ({
-  ...group,
-  amounts: [...amounts]
-    .sort(([left], [right]) => left.localeCompare(right))
-    .map(([currency, total_amount_minor]) => ({
-      currency,
-      total_amount_minor,
-    })),
-});
 
-export function revenueOverview(invoices, year) {
-  if (!/^\d{4}$/.test(year) || Number(year) < 1)
+function addInvoice(groups, invoice) {
+  const name = invoice.customer_name || invoice.counterparty_name || null;
+  const key = invoice.customer_id
+    ? "customer:" + invoice.customer_id
+    : "name:" + normalizedName(name ?? "");
+  if (!groups.has(key))
+    groups.set(key, {
+      ...empty(),
+      customer_id: invoice.customer_id ?? null,
+      logo_url: invoice.logo_url ?? null,
+      name,
+      invoices: [],
+    });
+  const group = groups.get(key);
+  add(group, invoice);
+  group.invoices.push({
+    id: invoice.id,
+    file_name: invoice.file_name,
+    invoice_number: invoice.invoice_number,
+    invoice_date: invoice.invoice_date,
+    due_date: invoice.due_date,
+    status: invoice.status,
+    is_overdue: invoice.is_overdue,
+    total_amount_minor: invoice.total_amount_minor,
+    currency: invoice.currency,
+  });
+}
+
+export function revenueOverview(invoices, filters, currentYear) {
+  const year = filters.year ?? currentYear;
+  if (
+    year !== "all" &&
+    (typeof year !== "string" || !/^(?!0000)\d{4}$/.test(year))
+  )
     invalid("Ungültiges Jahr.", "year");
-  const overall = empty(),
-    groups = { revenue: new Map(), payable: new Map() };
+  const category = choice(
+    filters.category ?? "revenue",
+    ["revenue", "payable"],
+    "category",
+  );
+  const status = choice(
+    filters.status ?? "all",
+    ["all", "open", "overdue"],
+    "status",
+  );
+  // Keep the selectors stable across tabs, even for an empty selection.
+  const currencies = new Set(invoices.map((row) => row.currency));
+  const currency = invoiceCurrency(
+    filters.currency ??
+      (currencies.has("EUR") ? "EUR" : ([...currencies].sort()[0] ?? "EUR")),
+  );
+  currencies.add(currency);
+  const total = empty(),
+    open = empty(),
+    overdue = empty();
+  const groups = new Map();
   for (const invoice of invoices) {
-    if (invoice.category === "revenue") add(overall, invoice);
-    if (!invoice.invoice_date?.startsWith(year + "-")) continue;
-    const name =
-      invoice.customer_name || invoice.counterparty_name || "Unbekannt";
-    const key = invoice.customer_id
-      ? "customer:" + invoice.customer_id
-      : "name:" + nameKey(name);
-    const category = groups[invoice.category];
-    if (!category.has(key))
-      category.set(key, {
-        ...empty(),
-        customer_id: invoice.customer_id || null,
-        name,
-      });
-    add(category.get(key), invoice);
+    if (
+      invoice.category !== category ||
+      invoice.currency !== currency ||
+      (year !== "all" && !invoice.invoice_date?.startsWith(year + "-"))
+    )
+      continue;
+    add(total, invoice);
+    if (invoice.status === "open") add(open, invoice);
+    if (invoice.is_overdue) add(overdue, invoice);
+    if (
+      (status === "open" && invoice.status !== "open") ||
+      (status === "overdue" && !invoice.is_overdue)
+    )
+      continue;
+    addInvoice(groups, invoice);
   }
-  const top = (category) =>
-    [...groups[category].values()]
-      .sort((left, right) =>
-        left.total_amount_minor === right.total_amount_minor
-          ? left.name.localeCompare(right.name, "de")
-          : left.total_amount_minor > right.total_amount_minor
-            ? -1
-            : 1,
-      )
-      .slice(0, 4)
-      .map(result);
+  const denominator = { all: total, open, overdue }[status].total_amount_minor;
+  const items = [...groups.values()].sort(
+    (a, b) =>
+      b.total_amount_minor - a.total_amount_minor ||
+      (a.name ?? "").localeCompare(b.name ?? "", "de-AT"),
+  );
+  for (const group of items) {
+    group.invoices.sort(
+      (a, b) =>
+        (b.invoice_date ?? "").localeCompare(a.invoice_date ?? "") ||
+        a.id.localeCompare(b.id),
+    );
+    group.last_invoice_date = group.invoices[0].invoice_date;
+    group.share = denominator ? group.total_amount_minor / denominator : null;
+  }
   return {
     year,
-    years: [
-      ...new Set(
-        invoices
-          .map((invoice) => invoice.invoice_date?.slice(0, 4))
-          .filter(Boolean),
-      ),
-    ]
-      .sort()
-      .reverse(),
-    overall_revenue: result(overall),
-    top_revenue: top("revenue"),
-    top_payable: top("payable"),
+    years: invoiceYears(
+      invoices,
+      year === "all" ? [currentYear] : [currentYear, year],
+    ),
+    category,
+    currency,
+    currencies: [...currencies].sort(),
+    status,
+    total,
+    open,
+    overdue,
+    items,
   };
 }

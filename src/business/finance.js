@@ -4,6 +4,13 @@ import {
   financeInvoiceColumns,
 } from "../database/finance-repository.js";
 import { customerRecord } from "./customer-branding.js";
+import {
+  invoiceCurrency,
+  invoiceYears,
+  isOverdue,
+  normalizedName,
+  sum,
+} from "./finance-values.js";
 import { revenueOverview } from "./revenue-overview.js";
 import {
   customerBillingPatch,
@@ -61,12 +68,6 @@ const metadata = [
   "created_at",
   "updated_at",
 ];
-const normalizedName = (value) =>
-  value
-    .normalize("NFC")
-    .trim()
-    .replace(/\s+/gu, " ")
-    .toLocaleLowerCase("de-AT");
 const own = (value, key) => Object.hasOwn(value, key);
 
 export function redactFinanceLogMessage(value) {
@@ -119,14 +120,6 @@ function timestamp(value, field) {
     invalid("Bitte einen gültigen Zeitpunkt angeben.", field);
   calendarDate(value.slice(0, 10), field);
   return new Date(value).toISOString();
-}
-function sum(a, b) {
-  const value = a + b;
-  if (!Number.isSafeInteger(value))
-    invalid(
-      "Die Summe der Rechnungsbeträge überschreitet den unterstützten Bereich.",
-    );
-  return value;
 }
 
 export function createFinance(
@@ -202,7 +195,7 @@ export function createFinance(
         .map((row) => [row.field_name, JSON.parse(row.override_value)]),
     );
   }
-  function effective(row) {
+  function effective(row, date = today()) {
     const overrides = corrections(row.id);
     const result = { ...row, ...overrides, original: { ...row }, overrides };
     const document = issuedDocument.get(row.id);
@@ -216,9 +209,7 @@ export function createFinance(
         ...(result.customer_service_id ? [result.customer_service_id] : []),
       ]),
     ];
-    result.is_overdue = Boolean(
-      result.status === "open" && result.due_date && result.due_date < today(),
-    );
+    result.is_overdue = isOverdue(result, date);
     if (result.customer_id) {
       const customer = repo.customerName.get(result.customer_id);
       result.customer_name = customer?.name ?? null;
@@ -242,13 +233,16 @@ export function createFinance(
     }
     return result;
   }
-  const all = () =>
+  const all = (date = today()) =>
     repo.invoices.all().map((row) =>
-      effective({
-        ...row,
-        tags: JSON.parse(row.tags),
-        has_file: Boolean(row.has_file),
-      }),
+      effective(
+        {
+          ...row,
+          tags: JSON.parse(row.tags),
+          has_file: Boolean(row.has_file),
+        },
+        date,
+      ),
     );
   function validateValues(input, { importing = false } = {}) {
     object(input);
@@ -282,19 +276,8 @@ export function createFinance(
         result[key] = signedMoney(value, key, key !== "total_amount_minor");
       else if (["customer_id", "customer_service_id"].includes(key))
         result[key] = value === null || value === "" ? null : uuid(value, key);
-      else if (key === "currency") {
-        if (typeof value !== "string" || !/^[A-Z]{3}$/.test(value))
-          invalid("Währung muss aus drei Großbuchstaben bestehen.", key);
-        try {
-          new Intl.NumberFormat("de-AT", {
-            style: "currency",
-            currency: value,
-          });
-        } catch {
-          invalid("Ungültige Währung.", key);
-        }
-        result[key] = value;
-      } else if (key === "tags") {
+      else if (key === "currency") result[key] = invoiceCurrency(value);
+      else if (key === "tags") {
         if (
           !Array.isArray(value) ||
           value.length > 30 ||
@@ -484,15 +467,6 @@ export function createFinance(
       invalid("Startdatum muss vor dem Enddatum liegen.", "from");
     return out;
   }
-  function invoiceYears(rows = all()) {
-    return [
-      ...new Set(
-        rows.map((row) => row.invoice_date?.slice(0, 4)).filter(Boolean),
-      ),
-    ]
-      .sort()
-      .reverse();
-  }
   function profile(id) {
     return (
       repo.profile.get(id) ?? {
@@ -633,9 +607,7 @@ export function createFinance(
             (!category || row.category === category) &&
             (!status ||
               (status === "overdue"
-                ? row.status === "open" &&
-                  row.due_date &&
-                  row.due_date < today()
+                ? row.is_overdue
                 : row.status === status)) &&
             (!customerId || row.customer_id === customerId) &&
             (!relationshipId ||
@@ -958,10 +930,23 @@ export function createFinance(
     },
     revenueOverview(filters = {}) {
       object(filters);
-      return revenueOverview(
-        all(),
-        String(filters.year ?? today().slice(0, 4)),
+      const date = today();
+      const customers = new Map(
+        repo.reportCustomers.all().map((row) => [row.id, customerRecord(row)]),
       );
+      const invoices = repo.reportInvoices
+        .all()
+        .map(({ overrides, ...row }) => {
+          const invoice = { ...row, ...JSON.parse(overrides) };
+          const customer = customers.get(invoice.customer_id);
+          return {
+            ...invoice,
+            customer_name: customer?.name,
+            logo_url: customer?.logo_url,
+            is_overdue: isOverdue(invoice, date),
+          };
+        });
+      return revenueOverview(invoices, filters, date.slice(0, 4));
     },
     dashboard(filters = {}) {
       object(filters);
@@ -993,10 +978,7 @@ export function createFinance(
           ["month", row.invoice_date?.startsWith(selected)],
           ["year", row.invoice_date?.startsWith(year + "-")],
           ["open", row.status === "open"],
-          [
-            "overdue",
-            row.status === "open" && row.due_date && row.due_date < today(),
-          ],
+          ["overdue", row.is_overdue],
         ])
           if (include)
             stat[key][row.category] = sum(
@@ -1087,7 +1069,7 @@ export function createFinance(
         open_payable: rows.filter(
           (row) => row.category === "payable" && row.status === "open",
         ),
-        years: [...new Set([year, ...invoiceYears(rows)])].sort().reverse(),
+        years: invoiceYears(rows, [year]),
       };
     },
     customers(filters = {}) {

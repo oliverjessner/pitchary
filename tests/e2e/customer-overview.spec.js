@@ -140,7 +140,7 @@ test("customer overview combines branding, contacts, offer history and editable 
         navigation.getByRole("link", { name: "Kunden", exact: true }),
       ).toHaveAttribute("aria-current", "page");
       await expect(
-        navigation.getByRole("link", { name: "Umsatz", exact: true }),
+        navigation.getByRole("link", { name: "Auswertung", exact: true }),
       ).not.toHaveAttribute("aria-current", "page");
       await expect(page.locator(".finance-tabs")).toHaveCount(0);
       await expect(
@@ -377,14 +377,22 @@ test("customer overview combines branding, contacts, offer history and editable 
     await expect(
       navigation.getByRole("link", { name: "Kunden", exact: true }),
     ).toHaveAttribute("aria-current", "page");
-    await navigation.getByRole("link", { name: "Umsatz", exact: true }).click();
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Umsatz");
+    await navigation
+      .getByRole("link", { name: "Auswertung", exact: true })
+      .click();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+      "Auswertung",
+    );
     await expect(
-      navigation.getByRole("link", { name: "Umsatz", exact: true }),
+      navigation.getByRole("link", { name: "Auswertung", exact: true }),
     ).toHaveAttribute("aria-current", "page");
-    await page.getByLabel("Kunden suchen", { exact: true }).fill(customer.name);
+    await page.getByLabel("Jahr", { exact: true }).selectOption("2026");
+    await page.getByLabel("Kunde suchen", { exact: true }).fill(customer.name);
     await page
-      .getByRole("table", { name: "Umsatz", exact: true })
+      .getByRole("button", { name: customer.name, exact: true })
+      .click();
+    await page
+      .getByRole("table", { name: "Kunden", exact: true })
       .getByRole("link", { name: customer.name, exact: true })
       .click();
     await expect(page).toHaveURL(

@@ -238,11 +238,13 @@ function tableBody(rows, columnCount) {
     {},
     rows.length
       ? rows.map((row) =>
-          el(
-            "tr",
-            {},
-            row.map((c) => el("td", {}, c)),
-          ),
+          row instanceof HTMLTableRowElement
+            ? row
+            : el(
+                "tr",
+                {},
+                row.map((c) => el("td", {}, c)),
+              ),
         )
       : el(
           "tr",
@@ -300,6 +302,7 @@ export function sortableTable(caption, columns, rows, renderRow, sorting) {
                   ? "desc"
                   : "asc";
               sorting.sort = key;
+              sorting.onChange?.(key, sorting.order);
               render();
             },
           },
@@ -380,13 +383,17 @@ export function heading(title, subtitle, actions = []) {
     el("div", { class: "section-actions" }, actions),
   );
 }
-export function metric(label, value, helper) {
+export function metric(label, value, helper, action) {
+  const text = action ? "span" : "p";
   return el(
-    "div",
-    { class: "oj-panel oj-metric oj-metric-card" },
-    el("p", { class: "oj-metric-label" }, label),
-    el("p", { class: "oj-metric-value" }, value),
-    helper ? el("p", { class: "oj-metric-hint" }, helper) : null,
+    action ? "button" : "div",
+    {
+      class: "oj-panel oj-metric oj-metric-card",
+      ...(action && { type: "button", ...action }),
+    },
+    el(text, { class: "oj-metric-label" }, label),
+    el(text, { class: "oj-metric-value" }, value),
+    helper ? el(text, { class: "oj-metric-hint" }, helper) : null,
   );
 }
 export function empty(title, message, action) {

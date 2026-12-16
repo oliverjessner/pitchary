@@ -2,128 +2,223 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { revenueOverview } from "../src/business/revenue-overview.js";
 import { buildApp } from "../src/server/app.js";
+import { demoCustomerLogo } from "../scripts/demo-assets.js";
 
-const invoice = (
-  name,
-  amount,
-  currency = "EUR",
-  category = "revenue",
-  invoice_date = "2026-10-01",
-) => ({
+const invoice = (id, name, amount, fields = {}) => ({
+  id,
   counterparty_name: name,
   total_amount_minor: amount,
-  currency,
-  category,
-  invoice_date,
+  currency: "EUR",
+  category: "revenue",
+  invoice_date: "2026-10-01",
+  invoice_number: id,
+  due_date: null,
+  status: "open",
+  is_overdue: false,
+  ...fields,
 });
+const report = (rows, filters = {}) => revenueOverview(rows, filters, "2026");
 
-test("nominal rankings merge currencies by counterparty, order globally and return at most four", () => {
+test("year, currency and category scope every metric and detail, without a ranking limit", () => {
   const rows = [
-    invoice("Alpha", 4000),
-    invoice("ALPHA", 6000, "USD"),
-    invoice("Alpha", -500),
-    invoice("Beta", 9500, "USD"),
-    invoice("Gamma", 9000),
-    invoice("Delta", 8500, "GBP"),
-    invoice("Epsilon", 8000),
-    invoice("Zeta", 7000, "USD"),
-    invoice("Alpha", 2300, "EUR", "revenue", "2025-01-01"),
-    invoice("Undated", 500, "EUR", "revenue", null),
-    invoice("Supplier A", 5000, "EUR", "payable"),
-    invoice("Supplier A", 8000, "USD", "payable"),
-    invoice("Supplier B", 11000, "USD", "payable"),
-    invoice("Supplier C", 9500, "EUR", "payable"),
-    invoice("Supplier D", 9000, "EUR", "payable"),
-    invoice("Supplier E", 8000, "EUR", "payable"),
+    invoice("A", "Alpha", 4000, { invoice_date: "2026-11-01" }),
+    invoice("A2", "ALPHA", 6000, { currency: "USD" }),
+    invoice("A3", "Alpha", -500),
+    invoice("B", "Beta", 9000, { status: "paid" }),
+    invoice("C", "Gamma", 500),
+    invoice("D", "Delta", 400),
+    invoice("E", "Epsilon", 600),
+    invoice("A4", "Alpha", 2300, { invoice_date: "2025-01-01" }),
+    invoice("U", null, 500, { invoice_date: null }),
+    invoice("P", "Supplier", 8000, {
+      category: "payable",
+      currency: "GBP",
+      invoice_date: "2024-12-31",
+    }),
   ];
   const before = structuredClone(rows);
-  const result = revenueOverview(rows, "2026");
+  const result = report(rows);
+  assert.equal(result.currency, "EUR");
+  assert.deepEqual(result.currencies, ["EUR", "GBP", "USD"]);
+  assert.deepEqual(result.years, ["2026", "2025", "2024"]);
+  assert.deepEqual(result.total, {
+    invoice_count: 6,
+    total_amount_minor: 14000,
+  });
+  assert.deepEqual(result.open, { invoice_count: 5, total_amount_minor: 5000 });
+  assert.deepEqual(result.overdue, { invoice_count: 0, total_amount_minor: 0 });
   assert.deepEqual(
-    result.top_revenue.map((row) => row.name),
-    ["Alpha", "Beta", "Gamma", "Delta"],
+    result.items.map((row) => row.name),
+    ["Beta", "Alpha", "Epsilon", "Gamma", "Delta"],
   );
-  assert.equal(result.top_revenue[0].total_amount_minor, 9500);
-  assert.deepEqual(result.top_revenue[0].amounts, [
-    { currency: "EUR", total_amount_minor: 3500 },
-    { currency: "USD", total_amount_minor: 6000 },
-  ]);
+  const alpha = result.items[1];
+  assert.equal(alpha.last_invoice_date, "2026-11-01");
+  assert.equal(alpha.invoice_count, 2);
+  assert.equal(alpha.share, 0.25);
   assert.deepEqual(
-    result.top_payable.map((row) => row.name),
-    ["Supplier A", "Supplier B", "Supplier C", "Supplier D"],
+    alpha.invoices.map((row) => row.id),
+    ["A", "A3"],
   );
-  assert.equal(result.top_payable[0].total_amount_minor, 13000);
-  assert.equal(result.overall_revenue.total_amount_minor, 54300);
-  assert.equal(result.overall_revenue.invoice_count, 10);
-  assert.deepEqual(result.overall_revenue.amounts, [
-    { currency: "EUR", total_amount_minor: 23300 },
-    { currency: "GBP", total_amount_minor: 8500 },
-    { currency: "USD", total_amount_minor: 22500 },
-  ]);
-  assert.deepEqual(result.years, ["2026", "2025"]);
+  const all = report(rows, { year: "all" });
+  assert.equal(all.total.total_amount_minor, 16800);
   assert.equal(
-    revenueOverview(rows, "2025").overall_revenue.total_amount_minor,
-    54300,
+    all.items.find((row) => row.name === null).last_invoice_date,
+    null,
   );
+  const usd = report(rows, { currency: "USD" });
+  assert.deepEqual(usd.total, { invoice_count: 1, total_amount_minor: 6000 });
+  assert.equal(usd.items[0].invoices[0].id, "A2");
+  const empty = report(rows, { currency: "USD", category: "payable" });
+  assert.deepEqual(empty.items, []);
+  assert.deepEqual(empty.currencies, result.currencies);
+  assert.deepEqual(empty.years, result.years);
+  assert.equal(empty.currency, "USD");
   assert.deepEqual(rows, before);
 });
 
-test("nominal overview rejects invalid years and unsafe sums and supports an empty history", () => {
-  assert.deepEqual(revenueOverview([], "2026").overall_revenue, {
-    total_amount_minor: 0,
-    invoice_count: 0,
-    amounts: [],
-  });
-  assert.throws(
-    () => revenueOverview([], "invalid"),
-    (error) => error.status === 422,
-  );
-  assert.throws(
-    () =>
-      revenueOverview(
-        [invoice("A", Number.MAX_SAFE_INTEGER), invoice("A", 1)],
-        "2026",
-      ),
-    (error) => error.status === 422,
+test("supplier groups normalize names, preserve distinct CRM identities and handle a net zero total", () => {
+  const rows = [
+    invoice("A", "Äudit Studio", 4000),
+    invoice("B", " A\u0308UDIT  STUDIO ", -500),
+    invoice("C", "Äudit Studio", 1500, { customer_id: "one" }),
+    invoice("D", "Äudit Studio", -5000, { customer_id: "two" }),
+  ].map((row) => ({ ...row, category: "payable", currency: "CHF" }));
+  const result = report(rows, { category: "payable" });
+  assert.equal(result.currency, "CHF");
+  assert.equal(result.total.total_amount_minor, 0);
+  assert.deepEqual(
+    result.items.map(({ customer_id, total_amount_minor, share }) => [
+      customer_id,
+      total_amount_minor,
+      share,
+    ]),
+    [
+      [null, 3500, null],
+      ["one", 1500, null],
+      ["two", -5000, null],
+    ],
   );
 });
 
-test("revenue overview API uses effective invoice corrections and preserves original currencies and money", async (t) => {
-  const app = await buildApp({ databasePath: ":memory:" });
+test("invalid filters and unsafe sums are rejected, with no cross-currency overflow", () => {
+  const empty = report([]);
+  assert.deepEqual(empty.total, { invoice_count: 0, total_amount_minor: 0 });
+  assert.deepEqual(empty.items, []);
+  assert.deepEqual(empty.currencies, ["EUR"]);
+  for (const filters of [
+    { year: "bad" },
+    { year: "0000" },
+    { currency: "all" },
+    { status: "paid" },
+    { category: "other" },
+  ])
+    assert.throws(() => report([], filters), { status: 422 });
+  const first = invoice("A", "A", Number.MAX_SAFE_INTEGER);
+  assert.throws(() => report([first, invoice("B", "B", 1)]), { status: 422 });
+  assert.equal(
+    report([first, invoice("B", "B", 1, { currency: "USD" })]).total
+      .total_amount_minor,
+    Number.MAX_SAFE_INTEGER,
+  );
+});
+
+test("API applies corrections, returns compact rows and uses the Vienna due-date boundary for both tabs", async (t) => {
+  const app = await buildApp({
+    databasePath: ":memory:",
+    clock: () => "2026-10-01T22:30:00.000Z",
+    financeOptions: { watchEnabled: false },
+  });
   t.after(() => app.close());
   const customer = app.crm.createEntity("customers", {
-    name: "Combined customer",
+    name: "Corrected identity",
+    logo: demoCustomerLogo,
   });
-  const eur = app.finance.record({
-    counterparty_name: customer.name,
-    total_amount_minor: 10000,
-    currency: "EUR",
-    invoice_date: "2026-01-01",
-  });
-  const usd = app.finance.record({
-    counterparty_name: customer.name,
-    total_amount_minor: 5000,
-    currency: "USD",
-    invoice_date: "2026-01-01",
-  });
-  app.finance.update(usd.id, { total_amount_minor: 7500 });
-  const previous = app.finance.record({
-    counterparty_name: customer.name,
-    total_amount_minor: 3000,
-    currency: "EUR",
-    invoice_date: "2025-01-01",
-  });
-  const response = await app.inject("/api/finance/revenue-overview?year=2026");
-  assert.equal(response.statusCode, 200);
-  assert.equal(response.json().overall_revenue.total_amount_minor, 20500);
-  assert.equal(response.json().top_revenue.length, 1);
-  assert.equal(response.json().top_revenue[0].total_amount_minor, 17500);
-  assert.equal(response.json().top_revenue[0].customer_id, customer.id);
-  assert.equal(app.finance.get(eur.id).total_amount_minor, 10000);
-  assert.equal(app.finance.get(usd.id).currency, "USD");
-  assert.equal(app.finance.get(usd.id).original.total_amount_minor, 5000);
-  assert.equal(app.finance.get(previous.id).invoice_date, "2025-01-01");
-  assert.equal(
-    (await app.inject("/api/finance/revenue-overview?year=bad")).statusCode,
-    422,
-  );
+  const get = async (filters) => {
+    const response = await app.inject(
+      "/api/finance/revenue-overview?" + new URLSearchParams(filters),
+    );
+    assert.equal(response.statusCode, 200, response.body);
+    return response.json();
+  };
+  for (const category of ["revenue", "payable"]) {
+    const row = app.finance.record({
+      category: category === "revenue" ? "payable" : "revenue",
+      counterparty_name: "Source",
+      invoice_date: "2025-12-01",
+      currency: "USD",
+      total_amount_minor: 9999,
+      file_name: "example.pdf",
+      ocr_text: "Unrelated private text",
+    });
+    app.finance.update(row.id, {
+      category,
+      customer_id: customer.id,
+      invoice_number: "C-1",
+      invoice_date: "2026-09-10",
+      due_date: "2026-10-01",
+      currency: "EUR",
+      total_amount_minor: 3000,
+    });
+    for (const fields of [
+      { due_date: "2026-10-02", total_amount_minor: 1500 },
+      { due_date: null, total_amount_minor: 500 },
+      { due_date: "2026-09-30", total_amount_minor: 4000, status: "paid" },
+    ])
+      app.finance.record({
+        category,
+        invoice_date: "2026-09-28",
+        counterparty_name: "Other",
+        ...fields,
+      });
+    const all = await get({ category });
+    assert.equal(all.year, "2026");
+    assert.deepEqual(all.currencies, ["EUR"]);
+    assert.deepEqual(all.years, ["2026"]);
+    assert.deepEqual(all.total, { invoice_count: 4, total_amount_minor: 9000 });
+    assert.deepEqual(all.open, { invoice_count: 3, total_amount_minor: 5000 });
+    assert.deepEqual(all.overdue, {
+      invoice_count: 1,
+      total_amount_minor: 3000,
+    });
+    const open = await get({ category, status: "open" });
+    assert.deepEqual(
+      open.items.map((item) => item.share),
+      [0.6, 0.4],
+    );
+    assert.equal(open.items[1].invoices.length, 2);
+    const overdue = await get({ category, status: "overdue" });
+    for (const metric of ["total", "open", "overdue"]) {
+      assert.deepEqual(open[metric], all[metric]);
+      assert.deepEqual(overdue[metric], all[metric]);
+    }
+    assert.equal(overdue.items.length, 1);
+    const group = overdue.items[0];
+    assert.equal(group.name, customer.name);
+    assert.equal(group.logo_url, customer.logo_url);
+    assert.ok(group.logo_url);
+    assert.equal(group.share, 1);
+    assert.deepEqual(group.invoices, [
+      {
+        id: row.id,
+        file_name: "example.pdf",
+        invoice_number: "C-1",
+        invoice_date: "2026-09-10",
+        due_date: "2026-10-01",
+        total_amount_minor: 3000,
+        currency: "EUR",
+        status: "open",
+        is_overdue: true,
+      },
+    ]);
+    assert.equal(app.finance.get(row.id).original.currency, "USD");
+    assert.equal(app.finance.get(row.id).original.total_amount_minor, 9999);
+    app.finance.update(row.id, { status: "paid" });
+    assert.deepEqual((await get({ category, status: "overdue" })).items, []);
+  }
+  for (const query of ["year=bad", "currency=eur", "year=2026&year=2025"]) {
+    assert.equal(
+      (await app.inject("/api/finance/revenue-overview?" + query)).statusCode,
+      422,
+    );
+  }
 });

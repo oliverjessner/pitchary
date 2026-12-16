@@ -25,6 +25,8 @@ export default {
     "pipeline.stages_other": "{count} Phasen",
     "invoice.expenses_one": "{count} Ausgabe",
     "invoice.expenses_other": "{count} Ausgaben",
+    "invoice.count_one": "{count} Rechnung",
+    "invoice.count_other": "{count} Rechnungen",
     "invoice.revenue_one": "{count} Einnahme",
     "invoice.revenue_other": "{count} Einnahmen",
     "tag.delete":
@@ -63,6 +65,8 @@ export default {
     "pipeline.stages_other": "{count} stages",
     "invoice.expenses_one": "{count} expense",
     "invoice.expenses_other": "{count} expenses",
+    "invoice.count_one": "{count} invoice",
+    "invoice.count_other": "{count} invoices",
     "invoice.revenue_one": "{count} revenue invoice",
     "invoice.revenue_other": "{count} revenue invoices",
     "tag.delete":
