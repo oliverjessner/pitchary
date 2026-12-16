@@ -112,12 +112,13 @@ export const transitions = {
   done: [],
   rejected: ["pitched"],
 };
-export const money = (value, currency = "EUR") =>
+export const money = (value, currency = "EUR", currencyDisplay = "symbol") =>
   value === null || value === undefined
     ? "–"
     : new Intl.NumberFormat(getLocale(), {
         style: "currency",
         currency,
+        currencyDisplay,
       }).format(value / 100);
 export const decimal = (value) =>
   value === null || value === undefined
@@ -313,11 +314,15 @@ export function sortableTable(caption, columns, rows, renderRow, sorting) {
   );
   const result = table(caption, headers, []);
   const cells = result.querySelectorAll("thead th");
+  const groups =
+    sorting.groupBy && rows.length
+      ? Map.groupBy(rows, sorting.groupBy)
+      : new Map([[null, rows]]);
   function render() {
     const column = columns.find(({ key }) => key === sorting.sort);
     const value = column.value ?? ((row) => row[column.key]);
     const direction = sorting.order === "asc" ? 1 : -1;
-    const sorted = [...rows].sort((a, b) => {
+    function compare(a, b) {
       const left = value(a),
         right = value(b);
       const leftEmpty = left === null || left === undefined || left === "";
@@ -333,10 +338,24 @@ export function sortableTable(caption, columns, rows, renderRow, sorting) {
         tableCollator.compare(a.name ?? "", b.name ?? "") ||
         tableCollator.compare(a.id ?? "", b.id ?? "")
       );
-    });
-    result
-      .querySelector("tbody")
-      .replaceWith(tableBody(sorted.map(renderRow), columns.length));
+    }
+    const tableElement = result.querySelector("table");
+    for (const body of [...tableElement.tBodies]) body.remove();
+    for (const [label, group] of groups) {
+      const body = tableBody(
+        group.toSorted(compare).map(renderRow),
+        columns.length,
+      );
+      if (label !== null)
+        body.prepend(
+          el(
+            "tr",
+            {},
+            el("th", { scope: "rowgroup", colspan: columns.length }, label),
+          ),
+        );
+      tableElement.append(body);
+    }
     columns.forEach(({ key }, index) => {
       if (!key) return;
       const active = sorting.sort === key;

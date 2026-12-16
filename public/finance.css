@@ -94,7 +94,7 @@
   inline-size: 9.5rem;
 }
 .report-filters [name="currency"] {
-  inline-size: 5.5rem;
+  inline-size: 6rem;
 }
 .report-metrics {
   display: grid;
@@ -121,6 +121,12 @@
 .report-metrics button:last-child .oj-metric-value {
   color: var(--oj-danger);
 }
+.report-amount {
+  display: block;
+}
+.report-amount + .report-amount {
+  margin-block-start: var(--oj-space-1);
+}
 .report-results {
   margin-block-start: var(--oj-space-3);
 }
@@ -133,6 +139,11 @@
 }
 .report-table .table-sort .fa-sort {
   display: none;
+}
+.report-table th[scope="rowgroup"] {
+  border-block-start: 1px solid var(--oj-border);
+  color: var(--oj-text);
+  font-weight: var(--oj-weight-bold);
 }
 .report-table :is(th, td):not(:first-child) {
   text-align: end;
@@ -255,6 +266,10 @@
   .report-table th {
     padding: var(--oj-space-1) var(--oj-space-2);
     border: 0;
+  }
+  .report-table th[scope="rowgroup"] {
+    display: block;
+    padding: var(--oj-space-2) var(--oj-space-3);
   }
   .report-table .report-group {
     display: grid;

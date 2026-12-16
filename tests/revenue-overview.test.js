@@ -76,6 +76,62 @@ test("year, currency and category scope every metric and detail, without a ranki
   assert.deepEqual(rows, before);
 });
 
+test("mixed reports keep totals, shares and invoice details separate for each currency", () => {
+  const rows = [
+    invoice("A1", "Alpha", 3000, { currency: "USD", status: "paid" }),
+    invoice("A2", "Alpha", 1000, { is_overdue: true }),
+    invoice("B", "Beta", 3000),
+    invoice("C", "Gamma", 1000, { currency: "USD" }),
+    invoice("D", "Delta", 2000, {
+      currency: "CHF",
+      invoice_date: "2025-01-01",
+    }),
+    invoice("P", "Supplier", 500, { currency: "GBP", category: "payable" }),
+  ];
+  const filters = { currency: "mixed" };
+  const mixed = report(rows, filters);
+  assert.equal(mixed.currency, "mixed");
+  assert.deepEqual(mixed.currencies, ["CHF", "EUR", "GBP", "USD"]);
+  assert.deepEqual(mixed.years, ["2026", "2025"]);
+  for (const key of ["total", "open", "overdue"])
+    assert.equal(Object.hasOwn(mixed, key), false);
+  assert.deepEqual(
+    mixed.by_currency.map(({ currency }) => currency),
+    ["EUR", "USD"],
+  );
+  const [eur, usd] = mixed.by_currency;
+  assert.deepEqual(eur.total, { invoice_count: 2, total_amount_minor: 4000 });
+  assert.deepEqual(usd.open, { invoice_count: 1, total_amount_minor: 1000 });
+  assert.equal(eur.items[1].share, 0.25);
+  assert.equal(usd.items[0].share, 0.75);
+  assert.deepEqual(
+    eur.items[1].invoices.map((row) => row.id),
+    ["A2"],
+  );
+  assert.deepEqual(
+    usd.items[0].invoices.map((row) => row.id),
+    ["A1"],
+  );
+  for (const status of ["all", "open", "overdue"]) {
+    const result = report(rows, { ...filters, status });
+    const expected = ["EUR", "USD"].map((currency) => {
+      const { total, open, overdue, items } = report(rows, {
+        currency,
+        status,
+      });
+      return { currency, total, open, overdue, items };
+    });
+    assert.deepEqual(result.by_currency, expected);
+  }
+  assert.deepEqual(
+    report(rows, { ...filters, year: "all" }).by_currency.map(
+      (row) => row.currency,
+    ),
+    ["CHF", "EUR", "USD"],
+  );
+  assert.deepEqual(report(rows, { ...filters, year: "2024" }).by_currency, []);
+});
+
 test("supplier groups normalize names, preserve distinct CRM identities and handle a net zero total", () => {
   const rows = [
     invoice("A", "Äudit Studio", 4000),
@@ -115,10 +171,17 @@ test("invalid filters and unsafe sums are rejected, with no cross-currency overf
     assert.throws(() => report([], filters), { status: 422 });
   const first = invoice("A", "A", Number.MAX_SAFE_INTEGER);
   assert.throws(() => report([first, invoice("B", "B", 1)]), { status: 422 });
-  assert.equal(
-    report([first, invoice("B", "B", 1, { currency: "USD" })]).total
-      .total_amount_minor,
-    Number.MAX_SAFE_INTEGER,
+  const rows = [first, invoice("B", "B", 1, { currency: "USD" })];
+  assert.equal(report(rows).total.total_amount_minor, Number.MAX_SAFE_INTEGER);
+  assert.deepEqual(
+    report(rows, { currency: "mixed" }).by_currency.map(
+      (row) => row.total.total_amount_minor,
+    ),
+    [Number.MAX_SAFE_INTEGER, 1],
+  );
+  assert.throws(
+    () => report([...rows, invoice("C", "C", 1)], { currency: "mixed" }),
+    { status: 422 },
   );
 });
 
@@ -215,7 +278,36 @@ test("API applies corrections, returns compact rows and uses the Vienna due-date
     app.finance.update(row.id, { status: "paid" });
     assert.deepEqual((await get({ category, status: "overdue" })).items, []);
   }
-  for (const query of ["year=bad", "currency=eur", "year=2026&year=2025"]) {
+  app.finance.record({
+    category: "payable",
+    invoice_date: "2026-09-10",
+    counterparty_name: "Example Studio, LLC",
+    currency: "USD",
+    total_amount_minor: 2000,
+    status: "paid",
+  });
+  const expenses = await get({
+    category: "payable",
+    year: "2026",
+    currency: "mixed",
+  });
+  assert.deepEqual(
+    expenses.by_currency.map(({ currency, total }) => [
+      currency,
+      total.invoice_count,
+    ]),
+    [
+      ["EUR", 4],
+      ["USD", 1],
+    ],
+  );
+  assert.equal(expenses.by_currency[1].items[0].name, "Example Studio, LLC");
+  for (const query of [
+    "year=bad",
+    "currency=eur",
+    "currency=mixed&currency=USD",
+    "year=2026&year=2025",
+  ]) {
     assert.equal(
       (await app.inject("/api/finance/revenue-overview?" + query)).statusCode,
       422,

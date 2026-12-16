@@ -130,6 +130,7 @@ export default {
   Suchen: "Search",
   "Firma, Nummer oder Datei": "Company, number or file",
   "Alle Jahre": "All years",
+  Mixed: "Mixed",
   "Alle Status": "All statuses",
   Rechnungsart: "Invoice type",
   "PDFs, Zahlungsstatus und erkannte Rechnungsdaten.":
@@ -203,6 +204,7 @@ export default {
   Lieferanten: "Suppliers",
   Belege: "Invoices",
   Anteil: "Share",
+  "Anteil je Währung": "Share by currency",
   "Kunde suchen": "Search customers",
   "Lieferant suchen": "Search suppliers",
   "Kunden suchen": "Search customers",
