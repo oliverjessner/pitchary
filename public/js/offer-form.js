@@ -221,6 +221,12 @@ export function createOfferForm({ customers, services, customer, service }) {
       // The picker reports selection through oj:change, including resets and bulk actions.
       if (event && picker?.node.contains(event.target)) return;
       const selected = customerIds(form).length;
+      const selectedService =
+        service ??
+        services.find(
+          (s) => s.id === form.elements.namedItem("service_id").value,
+        );
+      const exclusiveConflict = selectedService?.exclusive && selected > 1;
       let amount = null,
         priceMessage = "";
       try {
@@ -237,31 +243,38 @@ export function createOfferForm({ customers, services, customer, service }) {
         billing = form.elements.namedItem("billing_type").value;
       setText(
         summaryTitle,
-        selected === 0
-          ? picker
-            ? t("Kunden auswählen")
-            : t("Kunde auswählen")
-          : t("offer.separate", { count: selected }),
+        exclusiveConflict
+          ? t("Exklusive Dienstleistung")
+          : selected === 0
+            ? picker
+              ? t("Kunden auswählen")
+              : t("Kunde auswählen")
+            : t("offer.separate", { count: selected }),
       );
       setText(
         summaryDetail,
-        selected > 100
-          ? t("Maximal 100 Kunden pro Durchgang.")
-          : amount === null
-            ? t("Angebotspreis eintragen.")
-            : picker
-              ? t("{amount} pro Kunde · {billing}", {
-                  amount: money(amount, currency),
-                  billing: labels.billing[billing],
-                })
-              : t("{amount} · {billing}", {
-                  amount: money(amount, currency),
-                  billing: labels.billing[billing],
-                }),
+        exclusiveConflict
+          ? t(
+              "Eine exklusive Dienstleistung kann nur einem Kunden gleichzeitig angeboten werden.",
+            )
+          : selected > 100
+            ? t("Maximal 100 Kunden pro Durchgang.")
+            : amount === null
+              ? t("Angebotspreis eintragen.")
+              : picker
+                ? t("{amount} pro Kunde · {billing}", {
+                    amount: money(amount, currency),
+                    billing: labels.billing[billing],
+                  })
+                : t("{amount} · {billing}", {
+                    amount: money(amount, currency),
+                    billing: labels.billing[billing],
+                  }),
       );
       if (!save.hasAttribute("aria-busy"))
         save.disabled =
           !selected ||
+          exclusiveConflict ||
           selected > 100 ||
           amount === null ||
           !form.checkValidity();
@@ -296,6 +309,9 @@ export function createOfferForm({ customers, services, customer, service }) {
       picker ? "oj:change" : "change",
       selectionChanged,
     );
+    form.elements
+      .namedItem("service_id")
+      .addEventListener("change", () => loadContacts(customerIds(form), true));
     if (picker)
       form
         .closest("dialog")

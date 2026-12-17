@@ -1,5 +1,6 @@
 import { t, getLocale, localizedMessage } from "./i18n.js";
 import { api } from "./api.js";
+import { outreachPanel } from "./service-outreach.js";
 import { formatDate } from "./calendar.js";
 import {
   financeDashboard,
@@ -479,7 +480,17 @@ export async function entityList(type, actions) {
       ? t("customer.count", { count: filtered.length })
       : t("service.count", { count: filtered.length });
     const renderRow = (r) => [
-      isCustomer ? customerIdentity(r) : link(r.name, "#/" + type + "/" + r.id),
+      isCustomer
+        ? customerIdentity(r)
+        : r.exclusive
+          ? el(
+              "div",
+              {},
+              link(r.name, "#/services/" + r.id),
+              " ",
+              el("span", { class: "oj-badge oj-badge-info" }, t("Exklusiv")),
+            )
+          : link(r.name, "#/services/" + r.id),
       ...(isCustomer
         ? [
             el(
@@ -1158,12 +1169,31 @@ export async function employeeDetail(id, actions) {
   ];
 }
 export async function serviceDetail(id, actions) {
-  const row = await api("/services/" + id);
+  const [row, outreach] = await Promise.all([
+    api("/services/" + id),
+    api("/services/" + id + "/outreach"),
+  ]);
   return [
     heading(
       row.name,
-      row.archived_at ? t("Archivierte Dienstleistung") : t("Dienstleistung"),
-      entityState(row, "services", actions),
+      row.archived_at
+        ? t("Archivierte Dienstleistung")
+        : row.exclusive
+          ? t("Exklusive Dienstleistung")
+          : t("Dienstleistung"),
+      [
+        ...entityState(row, "services", actions),
+        !row.archived_at && !outreach.blocker
+          ? button(
+              t("Angebot anlegen"),
+              () => actions.offer({ service: row }),
+              {
+                primary: true,
+                iconName: "plus",
+              },
+            )
+          : null,
+      ],
     ),
     row.url
       ? panel(
@@ -1210,24 +1240,8 @@ export async function serviceDetail(id, actions) {
           )
         : el("p", { class: "oj-muted" }, t("Noch keine Tags zugewiesen.")),
     ),
-    panel(
-      t("Kundenbeziehungen"),
-      !row.archived_at
-        ? el(
-            "div",
-            { class: "section-actions" },
-            button(
-              t("Angebot anlegen"),
-              () => actions.offer({ service: row }),
-              {
-                primary: true,
-                iconName: "plus",
-              },
-            ),
-          )
-        : null,
-      offerTable(row.relationships),
-    ),
+    !row.archived_at ? outreachPanel(row, outreach, actions) : null,
+    panel(t("Kundenbeziehungen"), offerTable(row.relationships)),
   ];
 }
 export async function serviceTagManagement(actions, type = "services") {
@@ -1726,6 +1740,9 @@ export async function relationshipDetail(id, actions) {
           ? t("Archiviertes Angebot")
           : t("Angebot {id}", { id: r.id.slice(0, 8) })),
       [
+        r.service_exclusive
+          ? link(t("Vormerkliste"), "#/services/" + r.service_id)
+          : null,
         ...(r.archived_at
           ? [
               button(t("Wiederherstellen"), () =>

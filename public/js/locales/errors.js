@@ -1,4 +1,20 @@
 export default {
+  "Bitte einen Wahrheitswert angeben.": "Enter a boolean value.",
+  "Diese Dienstleistung hat bereits mehrere laufende oder konkurrierende Angebote.":
+    "This service already has multiple active or conflicting offers.",
+  "Eine exklusive Dienstleistung kann nur einem Kunden gleichzeitig angeboten werden.":
+    "You can only offer an exclusive service to one customer at a time.",
+  "Diese exklusive Dienstleistung wurde bereits verkauft.":
+    "This exclusive service has already been sold.",
+  "Bitte das als Ghosted markierte Angebot zuerst freigeben.":
+    "Release the ghosted offer first.",
+  "Dieser Kunde wurde bereits kontaktiert oder vorgemerkt.":
+    "This customer has already been contacted or added to the waiting list.",
+  "Die Vormerkliste hat sich geändert. Bitte neu laden.":
+    "The waiting list has changed. Please reload.",
+  "Dieses Angebot kann nicht freigegeben werden. Bitte neu laden.":
+    "This offer cannot be released. Please reload.",
+  "Bitte eine Liste von Kunden-IDs angeben.": "Enter a list of customer IDs.",
   "Die Angebote haben sich geändert. Bitte die Archivierung erneut prüfen.":
     "The offers have changed. Please review the archive preview again.",
   "Bitte Angebote auswählen.": "Select offers.",

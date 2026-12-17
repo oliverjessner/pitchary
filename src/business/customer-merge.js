@@ -362,6 +362,9 @@ export function createCustomerMerge(db) {
           profiles: sourceProfile ? 1 : 0,
           aliases: redirected,
         };
+        // Keep the target's slot on duplicates. Deleting the source clears its leftovers.
+        repo.moveReservations.run(target, source);
+        repo.removeContactedReservations.run(target, target);
         repo.moveDocuments.run(target, target, source);
         if (sourceProfile && !targetProfile)
           db.prepare(

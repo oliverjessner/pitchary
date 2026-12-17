@@ -1,3 +1,4 @@
+import { removeServiceOutreachSchema } from "./fixtures/invoice-schema.js";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
@@ -252,6 +253,7 @@ test("migration 016 backfills customer numbers and converts old drafts while pre
     if (db.isOpen) db.close();
   });
   // Reconstruct schema 015 only inside this isolated historical fixture.
+  removeServiceOutreachSchema(db);
   db.exec(
     `DROP TABLE mcp_action_logs; DROP TABLE planned_follow_ups; DROP TRIGGER customer_number_on_create; DROP TRIGGER customer_number_profile_insert; DROP TRIGGER customer_number_profile_update; DROP INDEX finance_customer_number_unique; DROP TABLE customer_number_sequence; PRAGMA user_version=15;`,
   );

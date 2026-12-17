@@ -362,7 +362,7 @@ test("migration 009 backfills effective revenue assignments and preserves every 
   db.close();
   db = openDatabase(filename);
   try {
-    assert.equal(db.prepare("PRAGMA user_version").get().user_version, 20);
+    assert.equal(db.prepare("PRAGMA user_version").get().user_version, 21);
     for (const table of tables) {
       const actual = db
         .prepare(`SELECT rowid,* FROM ${table} ORDER BY rowid`)
@@ -370,7 +370,11 @@ test("migration 009 backfills effective revenue assignments and preserves every 
         .map((row) => {
           const value = { ...row };
           if (table === "customers") delete value.customer_type;
-          if (table === "services") delete value.url;
+          if (table === "services") {
+            assert.equal(value.exclusive, 0);
+            delete value.exclusive;
+            delete value.url;
+          }
           if (table === "employees") delete value.phone;
           if (table === "customer_services") {
             assert.equal(value.offer_date, value.created_at.slice(0, 10));

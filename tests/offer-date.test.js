@@ -230,7 +230,7 @@ test("migration 013 backfills all existing offer dates without changing archived
   db.close();
   db = openDatabase(filename);
   t.after(() => db.close());
-  assert.equal(db.prepare("PRAGMA user_version").get().user_version, 20);
+  assert.equal(db.prepare("PRAGMA user_version").get().user_version, 21);
   for (const [table, rows] of before) {
     const actual = db
       .prepare(`SELECT rowid,* FROM ${table} ORDER BY rowid`)
@@ -243,7 +243,11 @@ test("migration 013 backfills all existing offer dates without changing archived
               offer_date: row.created_at.slice(0, 10),
             }),
           )
-        : rows,
+        : table === "services"
+          ? rows.map((row) =>
+              Object.assign(Object.create(null), row, { exclusive: 0 }),
+            )
+          : rows,
     );
   }
   assert.equal(createCRM(db).relationship(active.id).offer_date, "2026-11-08");

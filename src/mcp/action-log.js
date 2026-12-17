@@ -12,7 +12,16 @@ const text = (value, limit) =>
     ? value.replace(/[\u0000-\u001f\u007f]/g, " ").slice(0, limit)
     : "";
 const contactFields = ["name", "email", "phone", "position", "linkedin"];
+const outreachActions = new Set([
+  "get_service_outreach",
+  "set_service_exclusive",
+  "add_service_reservation",
+  "remove_service_reservation",
+  "reorder_service_reservations",
+  "release_service_ghost",
+]);
 const actions = new Set([
+  ...outreachActions,
   "create_customer",
   "create_person",
   "create_service",
@@ -58,6 +67,9 @@ const errors = {
   internal_error: "Internal tool error.",
   tool_error: "Tool execution failed.",
   batch_skipped: "No selected records could be changed.",
+  exclusive_conflict: "Existing offers conflict with exclusivity.",
+  reservation_conflict: "Check the current customer queue.",
+  ghost_conflict: "The ghosted offer cannot be released.",
 };
 const entityType = (action) =>
   action.includes("customer")
@@ -100,6 +112,10 @@ export function createMCPActionLogger(db, definitionFor) {
         before = db
           .prepare("SELECT completed_at FROM planned_follow_ups WHERE id=?")
           .get(args.follow_up_id);
+      if (action === "set_service_exclusive" && uuid(args?.service_id))
+        before = db
+          .prepare("SELECT exclusive FROM services WHERE id=?")
+          .get(args.service_id);
     } catch {
       /* Missing diagnostics must not stop tool execution. */
     }
@@ -134,7 +150,25 @@ export function createMCPActionLogger(db, definitionFor) {
         error_message = errors[error_code];
         status = "error";
       }
-      if (
+      if (outreachActions.has(action)) {
+        addEntity("service", { id: args?.service_id });
+        if (
+          action === "add_service_reservation" ||
+          action === "remove_service_reservation"
+        )
+          addEntity("customer", { id: args?.customer_id });
+        if (action === "add_service_reservation")
+          addEntity("person", { id: args?.primary_employee_id });
+        if (action === "release_service_ghost")
+          addEntity("offer", { id: args?.offer_id });
+        if (
+          action === "set_service_exclusive" &&
+          status !== "error" &&
+          before &&
+          Boolean(before.exclusive) === data?.record?.exclusive
+        )
+          status = "noop";
+      } else if (
         ["archive_offers", "archive_all_offers", "restore_offers"].includes(
           action,
         )

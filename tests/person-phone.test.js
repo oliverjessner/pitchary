@@ -1,3 +1,4 @@
+import { removeServiceOutreachSchema } from "./fixtures/invoice-schema.js";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync, rmSync } from "node:fs";
@@ -76,6 +77,7 @@ test("schema 16 people migrate losslessly and phone numbers survive archives and
     position: "Sales",
     linkedin: "https://www.linkedin.com/in/contact/",
   });
+  removeServiceOutreachSchema(db);
   db.exec(
     "DROP TABLE mcp_action_logs; DROP TABLE planned_follow_ups; ALTER TABLE employees DROP COLUMN phone; ALTER TABLE app_settings DROP COLUMN theme; PRAGMA user_version=16;",
   );
@@ -84,7 +86,7 @@ test("schema 16 people migrate losslessly and phone numbers survive archives and
   db.close();
   db = openDatabase(filename);
   crm = createCRM(db);
-  assert.equal(db.prepare("PRAGMA user_version").get().user_version, 20);
+  assert.equal(db.prepare("PRAGMA user_version").get().user_version, 21);
   const { phone, ...migrated } = db.prepare("SELECT * FROM employees").get();
   assert.equal(phone, "");
   assert.deepEqual(migrated, { ...before });

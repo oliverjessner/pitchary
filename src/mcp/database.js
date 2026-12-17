@@ -7,6 +7,8 @@ const readableTables = new Set([
   "customers",
   "employees",
   "services",
+  "service_reservations",
+  "service_ghost_releases",
   "service_tags",
   "customer_tag_assignments",
   "service_tag_assignments",
@@ -85,7 +87,7 @@ const functions = new Set([
 const initializingProfile = new WeakSet();
 const insertingEntity = new WeakSet();
 const updatingPerson = new WeakSet();
-const writingOffer = new WeakMap();
+const scopedWrites = new WeakMap();
 const insertingActionLog = new WeakSet();
 const personUpdateColumns = new Set([
   "name",
@@ -194,19 +196,43 @@ export function createMCPPersonUpdate(db) {
 
 // These capabilities use the application's repository statements. They open
 // only one table/operation/column set at a time and never authorize triggers.
-export function createMCPOfferWrites(db) {
+export function createMCPScopedWrites(db) {
   const repository = createRepository(db);
   function write(operation, table, columns, callback) {
     if (!db.isTransaction)
-      throw new Error("Offer writes require their own transaction.");
-    writingOffer.set(db, { operation, table, columns: new Set(columns) });
+      throw new Error("Scoped writes require their own transaction.");
+    scopedWrites.set(db, { operation, table, columns: new Set(columns) });
     try {
       return callback();
     } finally {
-      writingOffer.delete(db);
+      scopedWrites.delete(db);
     }
   }
   return {
+    addServiceReservation(serviceId, customerId, employeeId) {
+      return write(constants.SQLITE_INSERT, "service_reservations", [], () =>
+        repository.addServiceReservation(serviceId, customerId, employeeId),
+      );
+    },
+    removeServiceReservation(serviceId, customerId) {
+      return write(constants.SQLITE_DELETE, "service_reservations", [], () =>
+        repository.removeServiceReservation(serviceId, customerId),
+      );
+    },
+    setReservationPosition(serviceId, customerId, position) {
+      return write(
+        constants.SQLITE_UPDATE,
+        "service_reservations",
+        ["position"],
+        () =>
+          repository.setReservationPosition(serviceId, customerId, position),
+      );
+    },
+    releaseServiceGhost(offerId) {
+      return write(constants.SQLITE_INSERT, "service_ghost_releases", [], () =>
+        repository.releaseServiceGhost(offerId),
+      );
+    },
     insert(table, record) {
       const columns =
         table === "activities"
@@ -258,16 +284,18 @@ export function createMCPOfferWrites(db) {
       const columns =
         table === "customer_services"
           ? ["archived_at", "updated_at"]
-          : table === "planned_follow_ups"
-            ? ["completed_at"]
-            : [];
+          : table === "services"
+            ? ["exclusive", "updated_at"]
+            : table === "planned_follow_ups"
+              ? ["completed_at"]
+              : [];
       if (
         !columns.length ||
         Object.keys(values).length !== columns.length ||
         columns.some((key) => !Object.hasOwn(values, key))
       )
         throw new Error(
-          "Only offer archive state or explicit follow-up completion may be updated.",
+          "Only service exclusivity, offer archive state or explicit follow-up completion may be updated.",
         );
       return write(constants.SQLITE_UPDATE, table, columns, () =>
         repository.update(table, id, values),
@@ -282,10 +310,9 @@ export function restrictMCPDatabase(db) {
       "Pitchary MCP requires Node.js 26 with SQLite authorization support.",
     );
   db.setAuthorizer((action, table, value, database, trigger) => {
+    const scoped = scopedWrites.get(db);
     if (
-      (updatingPerson.has(db) ||
-        writingOffer.has(db) ||
-        insertingActionLog.has(db)) &&
+      (updatingPerson.has(db) || scoped || insertingActionLog.has(db)) &&
       trigger &&
       [
         constants.SQLITE_INSERT,
@@ -305,6 +332,10 @@ export function restrictMCPDatabase(db) {
     )
       return constants.SQLITE_DENY;
     if (database && database !== "main") return constants.SQLITE_DENY;
+    if (!trigger && scoped?.operation === action && scoped.table === table)
+      return action !== constants.SQLITE_UPDATE || scoped.columns.has(value)
+        ? constants.SQLITE_OK
+        : constants.SQLITE_DENY;
     if (action === constants.SQLITE_READ)
       return readableTables.has(table) ||
         (table === "customer_number_sequence" &&
@@ -326,12 +357,7 @@ export function restrictMCPDatabase(db) {
         : constants.SQLITE_DENY;
     if (action === constants.SQLITE_INSERT)
       return insertableTables.has(table) ||
-        (!trigger &&
-          insertingActionLog.has(db) &&
-          table === "mcp_action_logs") ||
-        (!trigger &&
-          writingOffer.get(db)?.operation === action &&
-          writingOffer.get(db)?.table === table)
+        (!trigger && insertingActionLog.has(db) && table === "mcp_action_logs")
         ? constants.SQLITE_OK
         : constants.SQLITE_DENY;
     if (action === constants.SQLITE_FUNCTION)
@@ -354,11 +380,7 @@ export function restrictMCPDatabase(db) {
         (table === "employees" &&
           !trigger &&
           updatingPerson.has(db) &&
-          personUpdateColumns.has(value)) ||
-        (!trigger &&
-          writingOffer.get(db)?.operation === action &&
-          writingOffer.get(db)?.table === table &&
-          writingOffer.get(db)?.columns.has(value))
+          personUpdateColumns.has(value))
         ? constants.SQLITE_OK
         : constants.SQLITE_DENY;
     if (

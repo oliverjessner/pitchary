@@ -6,6 +6,12 @@ const actionLabels = () => ({
   create_customer: t("Kunde angelegt"),
   create_person: t("Person angelegt"),
   create_service: t("Dienstleistung angelegt"),
+  get_service_outreach: t("Vormerkliste und Kundenvorschläge gelesen"),
+  set_service_exclusive: t("Exklusivität geändert"),
+  add_service_reservation: t("Kunde vorgemerkt"),
+  remove_service_reservation: t("Vormerkung entfernt"),
+  reorder_service_reservations: t("Vormerkliste neu sortiert"),
+  release_service_ghost: t("Nach Ghosting für den nächsten Kunden freigegeben"),
   update_person: t("Person bearbeitet"),
   list_customers: t("Kunden gelesen"),
   list_persons: t("Personen gelesen"),
@@ -59,6 +65,11 @@ const errorLabels = () => ({
   internal_error: t("interner Fehler"),
   tool_error: t("Tool-Fehler"),
   batch_skipped: t("Keine ausgewählten Datensätze konnten geändert werden."),
+  exclusive_conflict: t("Bestehende Angebote verhindern die Exklusivität."),
+  reservation_conflict: t("Bitte die aktuelle Vormerkliste prüfen."),
+  ghost_conflict: t(
+    "Das Angebot mit Status Ghosted kann nicht freigegeben werden.",
+  ),
 });
 const errorMessages = () => ({
   "Invalid input.": t("Ungültige Eingabe."),
@@ -73,6 +84,15 @@ const errorMessages = () => ({
   ),
   "Internal tool error.": t("Interner Tool-Fehler."),
   "Tool execution failed.": t("Tool-Ausführung fehlgeschlagen."),
+  "Existing offers conflict with exclusivity.": t(
+    "Bestehende Angebote verhindern die Exklusivität.",
+  ),
+  "Check the current customer queue.": t(
+    "Bitte die aktuelle Vormerkliste prüfen.",
+  ),
+  "The ghosted offer cannot be released.": t(
+    "Das Angebot mit Status Ghosted kann nicht freigegeben werden.",
+  ),
   "No selected records could be changed.": t(
     "Keine ausgewählten Datensätze konnten geändert werden.",
   ),

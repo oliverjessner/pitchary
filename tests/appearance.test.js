@@ -1,3 +1,4 @@
+import { removeServiceOutreachSchema } from "./fixtures/invoice-schema.js";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync, rmSync, readFileSync } from "node:fs";
@@ -113,6 +114,7 @@ test("schema 17 migration preserves contacts and preferences while MCP cannot ch
     name: "Existing person",
     phone: "+43 1234",
   });
+  removeServiceOutreachSchema(db);
   db.exec(
     "DROP TABLE mcp_action_logs; DROP TABLE planned_follow_ups; UPDATE app_settings SET language='en'; ALTER TABLE app_settings DROP COLUMN theme; PRAGMA user_version=17",
   );
@@ -124,7 +126,7 @@ test("schema 17 migration preserves contacts and preferences while MCP cannot ch
   assert.equal(theme, null);
   assert.deepEqual(saved, { ...preferences });
   assert.deepEqual(db.prepare("SELECT * FROM employees").all(), people);
-  assert.equal(db.prepare("PRAGMA user_version").get().user_version, 20);
+  assert.equal(db.prepare("PRAGMA user_version").get().user_version, 21);
   assert.deepEqual(db.prepare("PRAGMA foreign_key_check").all(), []);
   restrictMCPDatabase(db);
   assert.throws(

@@ -3,6 +3,7 @@ import {
   saveCustomerBilling,
 } from "../business/customer-billing.js";
 import { invalid } from "../business/validation.js";
+import { createServiceOutreachRepository } from "./service-outreach-repository.js";
 
 const tables = new Set([
   "customers",
@@ -14,7 +15,7 @@ const tables = new Set([
   "service_tags",
   "planned_follow_ups",
 ]);
-const joins = `SELECT cs.*, c.name AS customer_name, c.archived_at AS customer_archived_at, c.logo_data IS NOT NULL AS customer_has_logo, c.updated_at AS customer_updated_at, s.name AS service_name, s.archived_at AS service_archived_at, e.name AS employee_name FROM customer_services cs JOIN customers c ON c.id=cs.customer_id JOIN services s ON s.id=cs.service_id LEFT JOIN employees e ON e.id=cs.primary_employee_id`;
+const joins = `SELECT cs.*, c.name AS customer_name, c.archived_at AS customer_archived_at, c.logo_data IS NOT NULL AS customer_has_logo, c.updated_at AS customer_updated_at, s.name AS service_name, s.exclusive AS service_exclusive, s.archived_at AS service_archived_at, e.name AS employee_name FROM customer_services cs JOIN customers c ON c.id=cs.customer_id JOIN services s ON s.id=cs.service_id LEFT JOIN employees e ON e.id=cs.primary_employee_id`;
 // The current status of every offer counts, including archived offers.
 const serviceSalesStatus = `(
   SELECT CASE
@@ -41,11 +42,14 @@ const projection = (name) =>
         ? "id,name,note,color,created_at,updated_at"
         : "*";
 export function createRepository(db) {
+  const serviceRecord = (row) =>
+    row && { ...row, exclusive: Boolean(row.exclusive) };
   const table = (name) => {
     if (!tables.has(name)) throw new Error("Unknown repository");
     return name;
   };
   return {
+    ...createServiceOutreachRepository(db),
     pitchChannels: () =>
       db
         .prepare("SELECT id,label FROM pitch_channels ORDER BY sort_order,id")
@@ -90,10 +94,12 @@ export function createRepository(db) {
     },
     deleteTag: (id) =>
       db.prepare("DELETE FROM service_tags WHERE id=?").run(id),
-    get: (name, id) =>
-      db
+    get(name, id) {
+      const row = db
         .prepare(`SELECT ${projection(name)} FROM ${table(name)} WHERE id=?`)
-        .get(id),
+        .get(id);
+      return name === "services" ? serviceRecord(row) : row;
+    },
     customerLogo: (id) =>
       db
         .prepare("SELECT logo_data,logo_mime FROM customers WHERE id=?")
@@ -155,11 +161,12 @@ export function createRepository(db) {
         clauses.push("customer_id=?");
         params.push(customer_id);
       }
-      return db
+      const rows = db
         .prepare(
           `SELECT ${projection(name)}${name === "employees" ? ",(SELECT name FROM customers WHERE id=employees.customer_id) AS customer_name,(SELECT archived_at FROM customers WHERE id=employees.customer_id) AS customer_archived_at" : ""} FROM ${table(name)} WHERE ${clauses.join(" AND ")} ORDER BY name COLLATE NOCASE,id`,
         )
         .all(...params);
+      return name === "services" ? rows.map(serviceRecord) : rows;
     },
     insert(name, record) {
       const keys = Object.keys(record);
