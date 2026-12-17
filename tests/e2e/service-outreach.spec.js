@@ -112,6 +112,7 @@ test("queue matching customers, choose a contact and prepare the next exclusive 
   await page.getByRole("link", { name: "Vormerkliste" }).click();
   await expect(byButton(page, "Angebot anlegen")).toHaveCount(0);
   await byButton(page, "Manuell freigeben").click();
+  await expect(dialog).toContainText(second.name);
   await byButton(dialog, "Freigeben").click();
   await expect(byButton(page, "Angebot anlegen")).toBeVisible();
   await expect(page.getByText("Ghosted", { exact: true })).toBeVisible();
@@ -177,6 +178,14 @@ test("exclusive offers reject multiple selections, stop after a sale and preserv
     "Remove " + customers[0].name + " from the waiting list",
   ).click();
   await expect(queue).toHaveCount(0);
+  const contact = await create(request, "employees", {
+    name: "Sam Editor",
+    customer_id: customers[0].id,
+  });
+  await create(request, "services/" + service.id + "/reservations", {
+    customer_id: customers[0].id,
+    primary_employee_id: contact.id,
+  });
   await page.goto("/#/pipeline");
   await byButton(page, "New offer").click();
   await dialog.locator('[name="service_id"]').selectOption(service.id);
@@ -189,12 +198,23 @@ test("exclusive offers reject multiple selections, stop after a sale and preserv
     "one customer at a time",
   );
   await expect(dialog.locator('[type="submit"]')).toBeDisabled();
+  await dialog.locator(".oj-multiselect-trigger").click();
+  await dialog.getByLabel(customers[1].name, { exact: true }).uncheck();
   await page.keyboard.press("Escape");
-  const offer = await create(request, "customer-services", {
-    customer_id: customers[0].id,
-    service_id: service.id,
-    current_offered_price_minor: 70000,
-  });
+  const person = dialog.locator('[name="primary_employee_id"]');
+  await expect(person).toHaveValue(contact.id);
+  await dialog.locator('[name="service_id"]').selectOption("");
+  await expect(person).toHaveValue("");
+  await dialog.locator('[name="service_id"]').selectOption(service.id);
+  await expect(person).toHaveValue(contact.id);
+  await dialog.locator('[type="submit"]').click();
+  await expect(page).toHaveURL(/#\/relationships\//);
+  const offer = await (
+    await request.get(
+      "/api/customer-services/" + page.url().split("/relationships/")[1],
+    )
+  ).json();
+  expect(offer.primary_employee_id).toBe(contact.id);
   for (const status of ["pitched", "accepted"]) {
     expect(
       (

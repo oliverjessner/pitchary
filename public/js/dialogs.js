@@ -488,10 +488,16 @@ export function createActions(refresh, navigate) {
     });
     await refresh();
   }
-  function contactLoader(form, customer, primaryEmployeeId) {
+  function contactLoader(form) {
     const select = form.elements.namedItem("primary_employee_id");
     let generation = 0;
-    const load = async (ids) => {
+    let manuallySelected = false;
+    select.addEventListener("change", () => {
+      manuallySelected = true;
+    });
+    const load = async (ids, serviceChanged = false) => {
+      if (serviceChanged && manuallySelected) return;
+      manuallySelected = false;
       const token = ++generation;
       select.disabled = true;
       select.replaceChildren(
@@ -507,18 +513,20 @@ export function createActions(refresh, navigate) {
       );
       if (ids.length !== 1) return;
       try {
-        const items = await api("/employees", {
-          query: { customer_id: ids[0] },
-        });
+        const serviceId = form.elements.namedItem("service_id")?.value;
+        const [items, outreach] = await Promise.all([
+          api("/employees", { query: { customer_id: ids[0] } }),
+          serviceId ? api(`/services/${serviceId}/outreach`) : null,
+        ]);
         if (token !== generation || !form.isConnected) return;
         select.append(
           ...items.map((e) => el("option", { value: e.id }, e.name)),
         );
-        if (
-          customer?.id === ids[0] &&
-          items.some((e) => e.id === primaryEmployeeId)
-        )
-          select.value = primaryEmployeeId;
+        const reserved = outreach?.queue.find(
+          (entry) => entry.customer_id === ids[0],
+        );
+        if (items.some((e) => e.id === reserved?.primary_employee_id))
+          select.value = reserved.primary_employee_id;
         select.disabled = false;
       } catch (err) {
         if (token !== generation || !form.isConnected) return;
@@ -603,12 +611,13 @@ export function createActions(refresh, navigate) {
       .querySelector(`[data-reservation="${CSS.escape(focusId)}"]`)
       ?.focus();
   }
-  async function releaseGhost(service, offer_id) {
+  async function releaseGhost(service, offer_id, name) {
     if (
       !(await confirmDialog({
         title: t("Exklusivität freigeben?"),
         message: t(
-          "Das Angebot bleibt als Ghosted markiert. Du kannst die Dienstleistung anschließend einem anderen Kunden anbieten.",
+          "Das Angebot für {name} bleibt als Ghosted markiert und blockiert die Dienstleistung nicht mehr.",
+          { name },
         ),
         confirmLabel: t("Freigeben"),
         cancelLabel: t("Abbrechen"),
@@ -621,7 +630,7 @@ export function createActions(refresh, navigate) {
     });
     await refresh();
   }
-  async function offer({ customer, service, primaryEmployeeId } = {}) {
+  async function offer({ customer, service } = {}) {
     const [customers, services] = await Promise.all([
       api("/customers"),
       api("/services"),
@@ -677,7 +686,7 @@ export function createActions(refresh, navigate) {
           else navigate("/relationships/" + r.id);
         },
         onMount: (form, controls) => {
-          const load = contactLoader(form, customer, primaryEmployeeId);
+          const load = contactLoader(form);
           return ui.setup(form, controls, load);
         },
       },

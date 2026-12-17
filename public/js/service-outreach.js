@@ -5,7 +5,6 @@ export function queuedOffer(service, entry) {
   return {
     service,
     customer: { id: entry.customer_id, name: entry.customer_name },
-    primaryEmployeeId: entry.primary_employee_id,
   };
 }
 
@@ -89,10 +88,14 @@ function queueRow(service, { queue, next }, actions, item, index) {
 
 export function outreachPanel(service, outreach, actions) {
   const { queue, suggestions, blocker, offer_id } = outreach;
+  const name =
+    service.relationships.find((row) => row.id === offer_id)?.customer_name ??
+    offer_id;
   const explanation = {
     active: t("Für diese Dienstleistung läuft bereits ein exklusives Angebot."),
     ghosted: t(
-      "Das Angebot ist als Ghosted markiert. Gib die Dienstleistung für den nächsten Kunden frei, wenn du nicht länger warten möchtest.",
+      "Das Angebot für {name} ist als Ghosted markiert und wartet auf deine Freigabe.",
+      { name },
     ),
     sold: t(
       "Exklusiv verkauft. Es werden keine weiteren Kunden vorgeschlagen.",
@@ -114,7 +117,7 @@ export function outreachPanel(service, outreach, actions) {
           blocker === "ghosted"
             ? button(
                 t("Manuell freigeben"),
-                () => actions.releaseGhost(service, offer_id),
+                () => actions.releaseGhost(service, offer_id, name),
                 { compact: true },
               )
             : null,

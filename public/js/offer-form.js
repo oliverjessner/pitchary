@@ -243,11 +243,13 @@ export function createOfferForm({ customers, services, customer, service }) {
         billing = form.elements.namedItem("billing_type").value;
       setText(
         summaryTitle,
-        selected === 0
-          ? picker
-            ? t("Kunden auswählen")
-            : t("Kunde auswählen")
-          : t("offer.separate", { count: selected }),
+        exclusiveConflict
+          ? t("Exklusive Dienstleistung")
+          : selected === 0
+            ? picker
+              ? t("Kunden auswählen")
+              : t("Kunde auswählen")
+            : t("offer.separate", { count: selected }),
       );
       setText(
         summaryDetail,
@@ -307,6 +309,9 @@ export function createOfferForm({ customers, services, customer, service }) {
       picker ? "oj:change" : "change",
       selectionChanged,
     );
+    form.elements
+      .namedItem("service_id")
+      .addEventListener("change", () => loadContacts(customerIds(form), true));
     if (picker)
       form
         .closest("dialog")

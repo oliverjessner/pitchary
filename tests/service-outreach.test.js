@@ -200,6 +200,29 @@ test("exclusive offers check both creation paths, archives, reopening, rejection
   assert.throws(() => pitch(first.id), exclusiveConflict);
 });
 
+test("each historical ghost must be released separately when enabling exclusivity", (t) => {
+  const { crm, service, a, b, c, offer, reserve, pitch, enable, outreach } =
+    fixture(t, false);
+  for (const customerId of [a, b]) {
+    const { id } = offer(customerId);
+    pitch(id);
+    crm.changeStatus(id, { status: "ghosted" });
+  }
+  reserve(c);
+  enable(true);
+  const first = outreach();
+  const second = crm.releaseServiceGhost(service, { offer_id: first.offer_id });
+  assert.equal(second.blocker, "ghosted");
+  assert.notEqual(second.offer_id, first.offer_id);
+  assert.equal(second.next, null);
+  assert.throws(() => offer(c), exclusiveConflict);
+  assert.equal(
+    crm.releaseServiceGhost(service, { offer_id: second.offer_id }).next
+      .customer_id,
+    c,
+  );
+});
+
 test("a ghost release is offer-specific, survives archive and expires on the next status change", (t) => {
   const { crm, service, a, b, c, reserve, outreach, offer, pitch } = fixture(t);
   reserve(b);
