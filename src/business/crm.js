@@ -28,6 +28,7 @@ import {
   billingTypes,
   currencies,
   statuses,
+  salesStatusFilters,
   rejectionCodes,
 } from "./validation.js";
 export const transitions = {
@@ -242,6 +243,14 @@ export function createCRM(
     prepareEntityCreation,
     ...serviceTags,
     listEntities(table, filters = {}) {
+      const salesStatus =
+        table === "services"
+          ? choice(
+              filters.sales_status ?? "all",
+              salesStatusFilters,
+              "sales_status",
+            )
+          : "all";
       const tagIds = serviceTags.validateTagIds(
         filters.tag_ids === undefined || filters.tag_ids === ""
           ? []
@@ -258,6 +267,9 @@ export function createCRM(
       });
       const tags = table === "services" ? tagsByService() : tagsByCustomer();
       return rows
+        .filter(
+          (row) => salesStatus === "all" || row.sales_status === salesStatus,
+        )
         .map((row) => ({
           ...(table === "customers" ? customerRecord(row) : row),
           [table === "employees" ? "customer_tags" : "tags"]:

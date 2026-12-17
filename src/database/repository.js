@@ -15,6 +15,17 @@ const tables = new Set([
   "planned_follow_ups",
 ]);
 const joins = `SELECT cs.*, c.name AS customer_name, c.archived_at AS customer_archived_at, c.logo_data IS NOT NULL AS customer_has_logo, c.updated_at AS customer_updated_at, s.name AS service_name, s.archived_at AS service_archived_at, e.name AS employee_name FROM customer_services cs JOIN customers c ON c.id=cs.customer_id JOIN services s ON s.id=cs.service_id LEFT JOIN employees e ON e.id=cs.primary_employee_id`;
+// The current status of every offer counts, including archived offers.
+const serviceSalesStatus = `(
+  SELECT CASE
+    WHEN count(*) = 0 THEN 'never_offered'
+    WHEN count(*) FILTER (WHERE status IN ('accepted','done')) > 0 THEN 'sold'
+    WHEN count(*) FILTER (WHERE status IN ('open','pitched')) > 0 THEN 'in_negotiation'
+    WHEN count(DISTINCT customer_id) >= 2
+      AND count(*) FILTER (WHERE status IN ('rejected','ghosted')) = count(*) THEN 'unsold'
+    ELSE NULL
+  END FROM customer_services WHERE service_id=services.id
+) AS sales_status`;
 const projection = (name) =>
   name === "customers"
     ? "id,name,note,website,logo_mime,created_at,updated_at,archived_at,customer_type,logo_data IS NOT NULL AS has_logo," +
@@ -25,7 +36,7 @@ const projection = (name) =>
         )
         .join(",")
     : name === "services"
-      ? "services.*,(SELECT count(*) FROM customer_service_status_history h JOIN customer_services cs ON cs.id=h.customer_service_id WHERE cs.service_id=services.id AND h.to_status='pitched')+(SELECT count(*) FROM activities a JOIN customer_services cs ON cs.id=a.customer_service_id WHERE cs.service_id=services.id AND a.type='pitch') AS pitched_count"
+      ? `services.*, ${serviceSalesStatus}, (SELECT count(*) FROM customer_service_status_history h JOIN customer_services cs ON cs.id=h.customer_service_id WHERE cs.service_id=services.id AND h.to_status='pitched')+(SELECT count(*) FROM activities a JOIN customer_services cs ON cs.id=a.customer_service_id WHERE cs.service_id=services.id AND a.type='pitch') AS pitched_count`
       : name === "service_tags"
         ? "id,name,note,color,created_at,updated_at"
         : "*";

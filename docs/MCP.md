@@ -59,6 +59,8 @@ Version 1.2.0 adds application-owned migration `019_planned_follow_ups.sql`. It 
 
 Entity lists accept optional `search`, `archived`, `tag_ids`, `limit` and `offset`. `archived: false` is the default and selects active records; `archived: true` selects archived records. Tag lists accept `limit` and `offset`. The default page size is 50 and the maximum is 100. Results contain `items`, `total`, `limit`, `offset` and `next_offset`; use `next_offset` for the next page until it is `null`.
 
+`pitchary_list_services` accepts `sales_status` before pagination. Use `all` (default), `never_offered`, `unsold`, `in_negotiation` or `sold`. Each service returns its current `sales_status`, including archived offers in the calculation. An accepted or completed offer takes precedence over open or pitched offers. A service is `unsold` only if all offers were rejected or ghosted by at least two distinct customers. If only one customer was approached and all offers were rejected or ghosted, the status is `null` and only `all` includes the service.
+
 Creation and person editing return the saved `record`; creation includes its generated UUID. For example:
 
 ```json

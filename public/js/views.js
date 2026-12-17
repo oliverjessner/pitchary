@@ -389,6 +389,20 @@ export async function entityList(type, actions) {
   const saved = readFilters(type);
   const isCustomer = type === "customers";
   const title = isCustomer ? t("Kunden") : t("Dienstleistungen");
+  const statusField = isCustomer ? "customer_type" : "sales_status";
+  const statusOptions = isCustomer
+    ? [
+        ["", t("Alle")],
+        ["customer", t("Kunden")],
+        ["lead", t("Leads")],
+      ]
+    : [
+        ["all", t("Alle")],
+        ["never_offered", t("Noch nie angeboten")],
+        ["unsold", t("Noch nicht verkauft")],
+        ["in_negotiation", t("In Verhandlung")],
+        ["sold", t("Verkauft")],
+      ];
   const sorting = { sort: "name", order: "asc" };
   let archiveMode = saved.archived === "true";
   const search = field(t("Suchen"), "search", {
@@ -405,18 +419,16 @@ export async function entityList(type, actions) {
         ["true", t("Archiviert")],
       ],
     }),
-    customerType = isCustomer
-      ? selectField(t("Status"), "customer_type", {
-          value: ["customer", "lead"].includes(saved.customer_type)
-            ? saved.customer_type
-            : "",
-          options: [
-            ["", t("Alle")],
-            ["customer", t("Kunden")],
-            ["lead", t("Leads")],
-          ],
-        })
-      : null,
+    statusFilter = selectField(
+      isCustomer ? t("Status") : t("Verkaufsstatus"),
+      statusField,
+      {
+        value: statusOptions.some(([key]) => key === saved[statusField])
+          ? saved[statusField]
+          : statusOptions[0][0],
+        options: statusOptions,
+      },
+    ),
     content = el("div", {}),
     count = el("p", { class: "oj-small oj-muted", role: "status" });
   let [rows, tags] = await Promise.all([
@@ -438,12 +450,13 @@ export async function entityList(type, actions) {
     const term = search
       .querySelector("input")
       .value.toLocaleLowerCase(getLocale());
-    const selectedType = customerType?.querySelector("select").value;
+    const selectedStatus = statusFilter.querySelector("select").value;
     const selectedTags = tagSelection.value();
     saveSelection();
     const filtered = rows.filter(
       (r) =>
-        (!selectedType || r.customer_type === selectedType) &&
+        (selectedStatus === statusOptions[0][0] ||
+          r[statusField] === selectedStatus) &&
         (!selectedTags.length ||
           (r.tags ?? []).some((tag) => selectedTags.includes(tag.id))) &&
         (
@@ -542,11 +555,11 @@ export async function entityList(type, actions) {
     saveFilters(type, {
       search: search.querySelector("input").value,
       archived: archived.querySelector("select").value,
-      customer_type: customerType?.querySelector("select").value || "",
+      [statusField]: statusFilter.querySelector("select").value,
       tagIds: tagSelection.value(),
     });
   }
-  customerType?.querySelector("select").addEventListener("change", render);
+  statusFilter.querySelector("select").addEventListener("change", render);
   archived.querySelector("select").addEventListener("change", async () => {
     archiveMode = archived.querySelector("select").value === "true";
     saveSelection();
@@ -590,7 +603,7 @@ export async function entityList(type, actions) {
       "div",
       { class: "filters" },
       search,
-      customerType,
+      statusFilter,
       tagSelection.node,
       archived,
     ),

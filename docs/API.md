@@ -60,6 +60,19 @@ Personen unterstützen das optionale Textfeld `phone` (bis 100 Zeichen), das sic
 
 Kunden- und Dienstleistungslisten und -details enthalten `tags: [{id,name,note,color}]`. `search` findet auch zugewiesene Tag-Namen. `POST/PATCH /customers` und `POST/PATCH /services` akzeptieren zusätzlich `tag_ids` (bis zu 100 UUIDs; Duplikate werden zusammengefasst). Beim PATCH erhält ein weggelassenes `tag_ids` die Zuordnung; `[]` entfernt alle Zuordnungen. Änderungen sind atomar mit den übrigen Feldern. Kunden-Zusammenführungen übernehmen die Vereinigungsmenge beider Tagzuordnungen.
 
+`GET /services?sales_status=unsold` filtert nach dem schreibgeschützten Feld `sales_status` aus Liste und Detail. Der Standard `all` zeigt alle Dienstleistungen der gewählten Ansicht. Unbekannte Werte liefern **422**. Suche, Tags und Archivansicht lassen sich mit diesem Filter kombinieren.
+
+Für den Verkaufsstatus zählt der aktuelle Status jedes Angebots einschließlich archivierter Angebote. Die erste passende Regel gilt.
+
+| Filter           | Bedeutung                                                                                                 |
+| ---------------- | --------------------------------------------------------------------------------------------------------- |
+| `never_offered`  | Noch nie angeboten, kein Angebot vorhanden                                                                |
+| `sold`           | Verkauft, mindestens eine Zusage (`accepted`) oder ein Abschluss (`done`)                                 |
+| `in_negotiation` | In Verhandlung, mindestens ein Angebot in `open` oder `pitched`                                           |
+| `unsold`         | Noch nicht verkauft, mindestens zwei unterschiedliche Kunden und ausschließlich `rejected` oder `ghosted` |
+
+Bei Absagen oder Ghosting durch nur einen Kunden bleibt `sales_status` auch bei wiederholten Angeboten `null`. Diese Dienstleistungen erscheinen nur unter „Alle“.
+
 Dienstleistungen enthalten zusätzlich das schreibgeschützte Feld `pitched_count`: Es zählt jeden gespeicherten Statuswechsel nach `pitched` und jede zusätzlich erfasste Aktivität vom Typ `pitch`, einschließlich erneuter Pitches nach Ablehnung oder Ghosting und einschließlich archivierter Angebote und Kunden. Angebote ohne Pitch zählen nicht; spätere Zusagen oder Absagen verringern den Wert nicht. Die Dienstleistungstabelle zeigt diesen Wert unter „Pitched“. Beim endgültigen Löschen eines Angebots werden dessen Pitch-Ereignisse mit entfernt. Analytics zählt dagegen weiterhin jedes mindestens einmal gepitchte Angebot einmal.
 
 `GET /customers`, `GET /employees` und `GET /services` unterstützen `tag_ids=UUID,UUID` als ODER-Filter. Die IDs müssen existieren; ungültige Auswahlen liefern **422**. Ohne Auswahl bleiben auch Datensätze ohne Tags sichtbar. Bei Mitarbeitern wird nach den Tags ihres Unternehmens gefiltert. Die Filter lassen sich mit `search`, `archived=true` und bei Mitarbeitern `customer_id` kombinieren. Die Kunden-, Personen- und Dienstleistungsübersichten bieten dieselbe Mehrfachauswahl, einschließlich Tagsuche und Zurücksetzen, sowie eine eigene Tagspalte; übrige Filter und die Sortierung in Kunden- und Personenübersichten bleiben bei einer Tag-Auswahl erhalten.
