@@ -2,6 +2,7 @@
 // plural suffix from the numeric count before formatting it for display.
 export default {
   de: {
+    "directory.companies": "Unternehmen",
     "invoice.subject": "{month} Rechnung {year}",
     "duration.days_one": "{count} Tag",
     "duration.days_other": "{count} Tage",
@@ -42,6 +43,7 @@ export default {
       "{summary}, {skipped} übersprungen, {unchanged} unverändert",
   },
   en: {
+    "directory.companies": "Companies",
     "invoice.subject": "{month} Invoice {year}",
     "duration.days_one": "{count} day",
     "duration.days_other": "{count} days",

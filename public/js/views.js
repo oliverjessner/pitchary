@@ -24,6 +24,7 @@ import {
   options,
   field,
   selectField,
+  viewSwitch,
   table,
   sortableTable,
   panel,
@@ -357,6 +358,33 @@ export async function dashboard(actions, params) {
   content.dispose = () => finances.dispose?.();
   return content;
 }
+function customerDirectoryHeader(selected, controls = []) {
+  return el(
+    "div",
+    { class: "oj-stack customer-directory-header" },
+    heading(t("Kunden")),
+    el(
+      "div",
+      { class: "oj-section-header" },
+      viewSwitch(
+        "customer-directory",
+        t("Kundenansicht"),
+        selected,
+        [
+          ["customers", t("directory.companies"), "building"],
+          ["employees", t("Personen"), "users"],
+        ],
+        (value) => {
+          location.hash = "#/" + value;
+        },
+      ),
+      controls.length
+        ? el("div", { class: "section-actions" }, controls)
+        : null,
+    ),
+  );
+}
+
 export async function entityList(type, actions) {
   const saved = readFilters(type);
   const isCustomer = type === "customers";
@@ -540,23 +568,24 @@ export async function entityList(type, actions) {
     }
   });
   render();
-  const result = [
-    heading(
-      title,
-      isCustomer
-        ? t("Kunden und ihre Ansprechpartner an einem Ort.")
-        : t("Wiederverwendbare Leistungen mit eigenständigen Angeboten."),
-      [
-        button(t("Tags verwalten"), () => actions.manageTags(type), {
-          iconName: "tags",
-        }),
-        button(
-          isCustomer ? t("Kunde anlegen") : t("Dienstleistung anlegen"),
-          () => actions.entity(type),
-          { primary: true, iconName: "plus" },
-        ),
-      ],
+  const controls = [
+    button(t("Tags verwalten"), () => actions.manageTags(type), {
+      iconName: "tags",
+    }),
+    button(
+      isCustomer ? t("Kunde anlegen") : t("Dienstleistung anlegen"),
+      () => actions.entity(type),
+      { primary: true, iconName: "plus" },
     ),
+  ];
+  const result = [
+    isCustomer
+      ? customerDirectoryHeader(type, controls)
+      : heading(
+          title,
+          t("Wiederverwendbare Leistungen mit eigenständigen Angeboten."),
+          controls,
+        ),
     el(
       "div",
       { class: "filters" },
@@ -925,12 +954,7 @@ export async function employeeList() {
   archiveSelect.addEventListener("change", load);
   render();
   const result = [
-    heading(
-      t("Personen"),
-      t(
-        "Alle Ansprechpartner durchsuchen. Öffne eine Person für Kontaktdaten, Angebote und Aktivitäten.",
-      ),
-    ),
+    customerDirectoryHeader("employees"),
     el("div", { class: "filters" }, search, tagSelection.node, archived),
     count,
     content,

@@ -149,6 +149,10 @@ export async function generateScreenshots() {
         );
         await capture(`${name}-${tab.name || tab.id}`);
       }
+      if (name === "customers") {
+        await page.goto(origin + "/#/employees");
+        await capture("employees");
+      }
       if (name === "invoices") {
         await page.goto(origin + "/#/invoices?category=payable");
         await capture("invoices-payable");

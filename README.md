@@ -54,7 +54,7 @@ Open **About Pitchary** in Settings or from the native app menu to view the app 
 
 ## Customers and contacts
 
-Keep company details, contact people and notes together, and group companies with colored tags. Search contacts by name, company, role or email, then open their contact details, offers and activity history.
+Open **Customers** and switch between **Companies** and **People**. Group companies with colored tags. Search contacts by name, company, role or email, then open their contact details, offers and activity history. Each view keeps its own search and filters.
 
 Each customer receives a sequential customer number that you can edit on the customer record, alongside the billing address. Invoice creation takes these details from the selected customer.
 
