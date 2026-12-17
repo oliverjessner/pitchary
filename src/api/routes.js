@@ -71,6 +71,41 @@ export async function registerAPI(app, crm) {
       crm.archive(name, request.params.id, false),
     );
   }
+  app.get("/api/services/:id/outreach", { schema }, ({ params }) =>
+    crm.serviceOutreach(params.id),
+  );
+  app.post(
+    "/api/services/:id/reservations",
+    { schema: bodySchema },
+    ({ params, body }, reply) =>
+      reply.code(201).send(crm.addServiceReservation(params.id, body)),
+  );
+  app.put(
+    "/api/services/:id/reservations",
+    { schema: bodySchema },
+    ({ params, body }) => crm.reorderServiceReservations(params.id, body),
+  );
+  app.delete(
+    "/api/services/:id/reservations/:customer_id",
+    {
+      schema: {
+        params: {
+          ...idSchema,
+          required: ["id", "customer_id"],
+          properties: {
+            ...idSchema.properties,
+            customer_id: idSchema.properties.id,
+          },
+        },
+      },
+    },
+    ({ params }) => crm.removeServiceReservation(params.id, params.customer_id),
+  );
+  app.post(
+    "/api/services/:id/release-ghost",
+    { schema: bodySchema },
+    ({ params, body }) => crm.releaseServiceGhost(params.id, body),
+  );
   app.get("/api/customer-services", (request) =>
     crm.relationships(request.query),
   );

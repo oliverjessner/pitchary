@@ -1,6 +1,6 @@
 # 2.1.0
 
-- Filter services by sales status, including archived offers.
+- Filter services by sales status and manage exclusive offers with waiting lists and tag-based customer suggestions.
 - Switch between Companies and People under Customers in one shared directory.
 - Archive eligible offers in the visible Rejected or Done column, or preview and archive a whole phase via MCP.
 - Select one or more customers when creating offers from a service or the pipeline.

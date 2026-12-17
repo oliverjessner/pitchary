@@ -9,6 +9,7 @@ import {
   relationshipRecord,
 } from "./customer-branding.js";
 import { createServiceTags } from "./service-tags.js";
+import { createServiceOutreach } from "./service-outreach.js";
 import { createOfferManagement } from "./offer-management.js";
 import {
   customerBillingFields,
@@ -86,6 +87,7 @@ export function createCRM(
       );
     return id;
   }
+  const outreach = createServiceOutreach(db, repo, { requireRecord, contact });
   function entityData(table, data, creating = false) {
     const keys =
       table === "employees"
@@ -101,6 +103,7 @@ export function createCRM(
     allowedKeys(data, [
       ...keys,
       ...(table === "customers" ? ["logo"] : []),
+      ...(table === "services" ? ["exclusive"] : []),
       ...(table === "services" || table === "customers" ? ["tag_ids"] : []),
       ...(table === "employees" && creating ? ["customer_id"] : []),
     ]);
@@ -133,7 +136,14 @@ export function createCRM(
         invalid("Ungültige E-Mail-Adresse.", "general_email");
       if ("logo" in data) Object.assign(out, logo(data.logo));
     }
-    if (table === "services" && "url" in out) out.url = website(out.url, "url");
+    if (table === "services") {
+      if ("url" in out) out.url = website(out.url, "url");
+      if ("exclusive" in data) {
+        if (typeof data.exclusive !== "boolean")
+          invalid("Bitte einen Wahrheitswert angeben.", "exclusive");
+        out.exclusive = Number(data.exclusive);
+      }
+    }
     if (table === "employees") {
       if (out.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(out.email))
         invalid("Ungültige E-Mail-Adresse.", "email");
@@ -242,6 +252,7 @@ export function createCRM(
     repo,
     prepareEntityCreation,
     ...serviceTags,
+    ...outreach.methods,
     listEntities(table, filters = {}) {
       const salesStatus =
         table === "services"
@@ -358,7 +369,7 @@ export function createCRM(
     },
     updateEntity(table, id, data) {
       const save = () => {
-        requireRecord(table, id, true);
+        const current = requireRecord(table, id, true);
         const tagIds =
           (table === "services" || table === "customers") &&
           data.tag_ids !== undefined
@@ -368,6 +379,8 @@ export function createCRM(
           table,
           entityData(table, data),
         );
+        if (table === "services" && values.exclusive && !current.exclusive)
+          outreach.assertCanEnable(id);
         const at = now();
         repo.update(table, id, {
           ...values,
@@ -463,17 +476,11 @@ export function createCRM(
         "pitch_channel",
         "offer_date",
       ]);
-      requireRecord("customers", data.customer_id, true);
-      requireRecord("services", data.service_id, true);
       const at = now();
       const row = {
         id: idFactory(),
         customer_id: data.customer_id,
         service_id: data.service_id,
-        primary_employee_id: contact(
-          data.primary_employee_id,
-          data.customer_id,
-        ),
         status: "open",
         offer_date: offerDate(data.offer_date, at),
         first_pitched_price_minor: null,
@@ -500,6 +507,12 @@ export function createCRM(
         archived_at: null,
       };
       transaction(db, () => {
+        outreach.assertCanOffer(row.service_id, 1);
+        row.primary_employee_id = outreach.consumeReservation(
+          row.service_id,
+          row.customer_id,
+          data.primary_employee_id,
+        );
         repo.insert("customer_services", row);
         event(row.id, null, "open", null, at, at);
       });
@@ -521,12 +534,6 @@ export function createCRM(
         data.customer_ids.length > 100
       )
         invalid("Bitte 1 bis 100 Kunden auswählen.", "customer_ids");
-      // Validate the entire batch before writing; each relationship has its own history.
-      const rows = data.customer_ids.map((id) => {
-        requireRecord("customers", id, true);
-        return id;
-      });
-      requireRecord("services", data.service_id, true);
       money(data.current_offered_price_minor, "current_offered_price_minor");
       choice(data.currency ?? "EUR", currencies, "currency");
       choice(data.billing_type ?? "one_time", billingTypes, "billing_type");
@@ -535,12 +542,16 @@ export function createCRM(
         date = offerDate(data.offer_date, at),
         ids = [];
       transaction(db, () => {
-        for (const customer_id of rows) {
+        outreach.assertCanOffer(data.service_id, data.customer_ids.length);
+        for (const customer_id of data.customer_ids) {
           const row = {
             id: idFactory(),
             customer_id,
             service_id: data.service_id,
-            primary_employee_id: null,
+            primary_employee_id: outreach.consumeReservation(
+              data.service_id,
+              customer_id,
+            ),
             status: "open",
             offer_date: date,
             first_pitched_price_minor: null,
@@ -628,6 +639,9 @@ export function createCRM(
             "invalid_transition",
             `Statuswechsel ${row.status} → ${to} ist nicht erlaubt.`,
           );
+        if (["rejected", "ghosted"].includes(row.status) && to !== "rejected")
+          outreach.assertCanOffer(row.service_id, 1, id);
+        if (row.status === "ghosted") repo.resetServiceGhost(id);
         const at = now(),
           occurred = dateTime(data.occurred_at ?? at, row.status_since),
           out = {

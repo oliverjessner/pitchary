@@ -1,6 +1,15 @@
 // Only used when rebuilding historical test databases from a current schema.
 // The fixtures contain no authored invoices; production never downgrades data.
+export function removeServiceOutreachSchema(db) {
+  db.exec(`
+    DROP TABLE service_ghost_releases;
+    DROP TABLE service_reservations;
+    ALTER TABLE services DROP COLUMN exclusive;
+  `);
+}
+
 export function removeInvoiceCreationSchema(db) {
+  removeServiceOutreachSchema(db);
   db.exec("DROP TABLE mcp_action_logs");
   db.exec("DROP TABLE planned_follow_ups");
   db.exec(

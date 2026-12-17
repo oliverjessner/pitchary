@@ -96,10 +96,12 @@ export function customerRecord(row) {
 export function relationshipRecord({
   customer_has_logo,
   customer_updated_at,
+  service_exclusive,
   ...row
 }) {
   return {
     ...row,
+    service_exclusive: Boolean(service_exclusive),
     customer_logo_url: logoUrl(
       row.customer_id,
       customer_has_logo,

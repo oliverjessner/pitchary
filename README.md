@@ -24,7 +24,7 @@ Add your customers and contacts, define your services and create an offer for ea
 - Import invoice PDFs, read scanned text locally with OCR and optionally recognize expense invoice details with AI.
 - Monitor the expense invoice folder and track open, paid and overdue invoices.
 - Review income, expenses, customer revenue and sales win rates.
-- [Connect an MCP client](docs/MCP.md) to find and add customers, contacts and services, and edit people's contact details.
+- [Connect an MCP client](docs/MCP.md) to find and add customers, contacts and services, edit contact details and manage service waiting lists.
 
 ## Install
 
@@ -63,6 +63,10 @@ Each customer receives a sequential customer number that you can edit on the cus
 ## Services, offers and negotiations
 
 Reuse your services across offers, set a price and billing period for each job, and follow its progress in the pipeline. Record pitches, follow-ups and negotiated prices so you can review how each agreement developed.
+
+Filter services by sales status to find ideas worth pitching again. **Not yet sold** includes services offered to at least two different customers where every offer was rejected or ghosted, including archived offers.
+
+Turn on **Offer exclusively** to pitch one customer at a time. Build a waiting list with optional contacts, reorder it or add customers suggested by shared tags. After rejection, you can prepare an offer for the next customer. A ghosted offer needs manual release. Acceptance or completion stops suggestions. Waiting list entries stay out of the pipeline and statistics until you create an offer. Pitchary never sends a pitch automatically.
 
 ![Sales pipeline with offers grouped by stage, prices, contact people and time in each stage](src-tauri/screenshots/pipeline.png)
 

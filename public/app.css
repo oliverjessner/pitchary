@@ -645,6 +645,21 @@ img.customer-logo {
   flex-wrap: wrap;
   gap: var(--oj-space-2);
 }
+.outreach-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--oj-space-3);
+}
+.outreach-row > :first-child {
+  min-width: 0;
+  flex: 1 1 15rem;
+  overflow-wrap: anywhere;
+}
+.outreach-row .section-actions {
+  align-items: center;
+}
 .phase-duration {
   white-space: nowrap;
 }

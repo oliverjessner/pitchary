@@ -1021,7 +1021,7 @@ test("migration 008 preserves every populated schema 7 CRM row and immutable his
   db.close();
   db = openDatabase(filename);
   try {
-    assert.equal(db.prepare("PRAGMA user_version").get().user_version, 20);
+    assert.equal(db.prepare("PRAGMA user_version").get().user_version, 21);
     for (const [index, table] of tables.entries())
       assert.deepEqual(
         db.prepare(`SELECT rowid,* FROM ${table} ORDER BY rowid`).all(),
@@ -1037,7 +1037,10 @@ test("migration 008 preserves every populated schema 7 CRM row and immutable his
               )
             : table === "services"
               ? before[index].map((row) =>
-                  Object.assign(Object.create(null), row, { url: "" }),
+                  Object.assign(Object.create(null), row, {
+                    url: "",
+                    exclusive: 0,
+                  }),
                 )
               : table === "customer_services"
                 ? before[index].map((row) =>

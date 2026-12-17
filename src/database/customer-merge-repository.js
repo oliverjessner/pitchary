@@ -20,6 +20,12 @@ export function createCustomerMergeRepository(db) {
     moveRelationships: db.prepare(
       "UPDATE customer_services SET customer_id=? WHERE customer_id=?",
     ),
+    moveReservations: db.prepare(
+      "UPDATE OR IGNORE service_reservations SET customer_id=? WHERE customer_id=?",
+    ),
+    removeContactedReservations: db.prepare(
+      "DELETE FROM service_reservations WHERE customer_id=? AND service_id IN (SELECT service_id FROM customer_services WHERE customer_id=?)",
+    ),
     moveInvoices: db.prepare(
       "UPDATE finance_invoices SET customer_id=? WHERE customer_id=?",
     ),

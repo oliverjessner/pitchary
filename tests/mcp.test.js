@@ -113,6 +113,7 @@ test("MCP creates customers, people and services with CRM validation, tags and n
     tag_ids: [tag.id],
   });
   assert.equal(service.isError, false);
+  assert.equal(service.structuredContent.record.exclusive, false);
   assert.equal(service.structuredContent.record.tags[0].id, tag.id);
   assert.deepEqual(
     contents(db, "customers").slice(0, original.length),
@@ -451,6 +452,11 @@ test("MCP exposes scoped writes while rejecting unrelated mutations", async (t) 
       "pitchary_archive_offers",
       "pitchary_archive_all_offers",
       "pitchary_restore_offers",
+      "pitchary_set_service_exclusive",
+      "pitchary_add_service_reservation",
+      "pitchary_remove_service_reservation",
+      "pitchary_reorder_service_reservations",
+      "pitchary_release_service_ghost",
     ],
   );
   for (const definition of definitions)
@@ -544,6 +550,191 @@ test("restricted MCP service counts and offer reads preserve event write restric
   );
   assert.deepEqual(contents(db, "customer_service_status_history"), history);
   assert.deepEqual(contents(db, "activities"), activities);
+});
+
+test("MCP manages exclusive service queues and explicit ghost release separately from offers", async (t) => {
+  const filename = path.join(directory(t), "outreach.sqlite");
+  const { db, crm, customer, tag } = fixture(t, filename);
+  const match = crm.createEntity("customers", {
+    name: "Shared interest",
+    tag_ids: [tag.id],
+  });
+  const contact = crm.createEntity("employees", {
+    customer_id: match.id,
+    name: "Private contact",
+  });
+  const other = crm.createEntity("customers", { name: "Second" });
+  const restricted = openMCPDatabase(filename);
+  t.after(() => restricted.close());
+  const tools = offlineTools(restricted);
+  t.after(() => tools.close());
+  const session = await initialized(tools);
+  const call = async (name, args, expectedError) => {
+    const { result } = await session({
+      jsonrpc: "2.0",
+      id: randomUUID(),
+      method: "tools/call",
+      params: { name: "pitchary_" + name, arguments: args },
+    });
+    const data = result.structuredContent;
+    assert.equal(result.isError, Boolean(expectedError), JSON.stringify(data));
+    if (expectedError) assert.equal(data.error.code, expectedError);
+    return data.record;
+  };
+  const service = await call("create_service", {
+    name: "Exclusive test",
+    tag_ids: [tag.id],
+    exclusive: true,
+  });
+  assert.equal(service.exclusive, true);
+  const service_id = service.id;
+  const initial = await call("get_service_outreach", { service_id });
+  assert.equal(initial.service_id, service_id);
+  assert.deepEqual(
+    initial.suggestions.map((row) => row.customer_id),
+    [match.id],
+  );
+  assert.deepEqual(initial.suggestions[0].shared_tags, [tag.name]);
+  const appended = await call("add_service_reservation", {
+    service_id,
+    customer_id: match.id,
+    primary_employee_id: contact.id,
+  });
+  assert.equal(appended.queue[0].primary_employee_id, contact.id);
+  assert.equal(appended.suggestions.length, 0);
+  await call(
+    "add_service_reservation",
+    { service_id, customer_id: other.id, primary_employee_id: contact.id },
+    "validation_error",
+  );
+  await call("add_service_reservation", { service_id, customer_id: other.id });
+  const reordered = await call("reorder_service_reservations", {
+    service_id,
+    customer_ids: [other.id, match.id],
+  });
+  assert.equal(reordered.next.customer_id, other.id);
+  await call(
+    "reorder_service_reservations",
+    {
+      service_id,
+      customer_ids: [other.id, other.id],
+    },
+    "reservation_conflict",
+  );
+  const remaining = await call("remove_service_reservation", {
+    service_id,
+    customer_id: other.id,
+  });
+  assert.equal(remaining.next.customer_id, match.id);
+  assert.equal(contents(db, "customer_services").length, 0);
+  const disabled = await call("set_service_exclusive", {
+    service_id,
+    exclusive: false,
+  });
+  assert.equal(disabled.exclusive, false);
+  assert.equal(disabled.name, service.name);
+  assert.equal(disabled.tags[0].id, tag.id);
+  await call("set_service_exclusive", { service_id, exclusive: false });
+  await call("set_service_exclusive", { service_id, exclusive: true });
+
+  const offer = crm.createRelationship({
+    service_id,
+    customer_id: customer.id,
+    current_offered_price_minor: 10000,
+  });
+  crm.changeStatus(offer.id, { status: "pitched" });
+  crm.changeStatus(offer.id, { status: "ghosted" });
+  const offers = contents(db, "customer_services");
+  const history = contents(db, "customer_service_status_history");
+  const blocked = await call("get_service_outreach", { service_id });
+  assert.equal(blocked.blocker, "ghosted");
+  assert.equal(blocked.offer_id, offer.id);
+  assert.equal(blocked.next, null);
+  await call(
+    "release_service_ghost",
+    { service_id, offer_id: randomUUID() },
+    "ghost_conflict",
+  );
+  const released = await call("release_service_ghost", {
+    service_id,
+    offer_id: offer.id,
+  });
+  assert.equal(released.next.customer_id, match.id);
+  assert.deepEqual(contents(db, "customer_services"), offers);
+  assert.deepEqual(contents(db, "customer_service_status_history"), history);
+  const logs = contents(db, "mcp_action_logs");
+  assert.deepEqual(
+    logs
+      .filter((row) => row.tool_name === "pitchary_set_service_exclusive")
+      .map((row) => row.status),
+    ["success", "noop", "success"],
+  );
+  assert.equal(
+    logs.find((row) => row.tool_name === "pitchary_get_service_outreach")
+      .operation,
+    "read",
+  );
+  const releaseLog = logs.at(-1);
+  assert.equal(releaseLog.operation, "write");
+  assert.equal(
+    JSON.parse(releaseLog.details_json).action,
+    "release_service_ghost",
+  );
+  assert.deepEqual(JSON.parse(releaseLog.entities_json), [
+    { type: "service", id: service_id },
+    { type: "offer", id: offer.id },
+  ]);
+  assert.doesNotMatch(JSON.stringify(logs), /Shared interest|Private contact/);
+  for (const sql of [
+    "UPDATE services SET exclusive=0",
+    "INSERT INTO service_reservations(service_id,customer_id,position) VALUES('a','b',0)",
+    "DELETE FROM service_reservations",
+    "UPDATE service_reservations SET position=4",
+    "INSERT INTO service_ghost_releases VALUES('a')",
+    "DELETE FROM service_ghost_releases",
+  ])
+    assert.throws(() => restricted.exec(sql), /not authorized/i);
+});
+
+test("MCP rejects broad service edits and rolls back hostile reservation triggers", async (t) => {
+  const { db, crm, customer } = fixture(t);
+  const { id: service_id } = crm.createEntity("services", {
+    name: "Unchanged",
+  });
+  db.exec(`CREATE TRIGGER blocked_service_edit AFTER UPDATE OF exclusive ON services
+      BEGIN UPDATE services SET name='Injected'; END;
+    CREATE TRIGGER blocked_reservation AFTER INSERT ON service_reservations
+      BEGIN DELETE FROM service_reservations; END;`);
+  const before = contents(db, "services");
+  const tools = offlineTools(restrictMCPDatabase(db));
+  t.after(() => tools.close());
+  for (const args of [
+    { service_id, exclusive: true, name: "Overwrite" },
+    { service_id, exclusive: true, tag_ids: [] },
+    { service_id, exclusive: true, archived_at: "2026" },
+    { service_id, exclusive: 1 },
+    { service_id },
+  ]) {
+    const result = await tools.call("pitchary_set_service_exclusive", args);
+    assert.equal(result.structuredContent.error.code, "validation_error");
+  }
+  for (const [name, args] of [
+    ["pitchary_set_service_exclusive", { service_id, exclusive: true }],
+    [
+      "pitchary_add_service_reservation",
+      { service_id, customer_id: customer.id },
+    ],
+  ]) {
+    const result = await tools.call(name, args);
+    assert.equal(result.structuredContent.error.code, "database_error");
+    assert.equal(db.isTransaction, false);
+    assert.throws(
+      () => db.exec("DELETE FROM service_reservations"),
+      /not authorized/i,
+    );
+  }
+  assert.deepEqual(contents(db, "services"), before);
+  assert.deepEqual(contents(db, "service_reservations"), []);
 });
 
 test("MCP refuses invalid input and people without an existing active customer without partial writes", async (t) => {
@@ -1278,7 +1469,10 @@ test("real MCP child process persists all three entity types, has clean JSON std
         "pitchary_create_person",
         { name: "Transport person", customer_id: customer.id },
       ],
-      ["pitchary_create_service", { name: "Transport service" }],
+      [
+        "pitchary_create_service",
+        { name: "Transport service", exclusive: true },
+      ],
     ].map(([name, args], index) => ({
       jsonrpc: "2.0",
       id: index + 3,
@@ -1303,7 +1497,7 @@ test("real MCP child process persists all three entity types, has clean JSON std
     .split("\n")
     .map((line) => JSON.parse(line));
   assert.equal(messages.length, 5);
-  assert.equal(messages[1].result.tools.length, 17);
+  assert.equal(messages[1].result.tools.length, 23);
   for (const message of messages.slice(2))
     assert.equal(message.result.isError, false);
   const verification = new DatabaseSync(filename, { readOnly: true });
@@ -1316,10 +1510,11 @@ test("real MCP child process persists all three entity types, has clean JSON std
     verification.prepare("SELECT name FROM employees").get().name,
     "Transport person",
   );
-  assert.equal(
-    verification.prepare("SELECT name FROM services").get().name,
-    "Transport service",
-  );
+  const service = verification
+    .prepare("SELECT name,exclusive FROM services")
+    .get();
+  assert.equal(service.name, "Transport service");
+  assert.equal(service.exclusive, 1);
   assert.equal(
     verification
       .prepare(

@@ -10,6 +10,7 @@ import { t } from "./i18n.js";
 import { el, field, options, labels, minor, decimal } from "./dom.js";
 import { logoEditor, invoiceContactFields } from "./customer-branding.js";
 import { createOfferForm } from "./offer-form.js";
+import { queuedOffer } from "./service-outreach.js";
 import { tagPicker } from "./service-tags.js";
 let modalNumber = 0;
 export function showForm(
@@ -331,6 +332,18 @@ export function createActions(refresh, navigate) {
               maxlength: 2048,
               placeholder: "https://example.com",
             }),
+            el(
+              "label",
+              { class: "oj-switch wide" },
+              el("input", {
+                type: "checkbox",
+                name: "exclusive",
+                role: "switch",
+                checked: row?.exclusive,
+              }),
+              el("span", { class: "oj-switch-track", "aria-hidden": "true" }),
+              t("Exklusiv anbieten"),
+            ),
           ]
         : []),
       ...(employee
@@ -376,6 +389,11 @@ export function createActions(refresh, navigate) {
       fields,
       async (data) => {
         if (tags) data.tag_ids = tags.value();
+        if (type === "services") {
+          const exclusive = data.exclusive === "on";
+          if (row?.exclusive === exclusive) delete data.exclusive;
+          else data.exclusive = exclusive;
+        }
         if (customer) {
           const value = await branding.value();
           delete data.logo;
@@ -470,7 +488,140 @@ export function createActions(refresh, navigate) {
     });
     await refresh();
   }
-  async function offer({ customer, service } = {}) {
+  function contactLoader(form, customer, primaryEmployeeId) {
+    const select = form.elements.namedItem("primary_employee_id");
+    let generation = 0;
+    const load = async (ids) => {
+      const token = ++generation;
+      select.disabled = true;
+      select.replaceChildren(
+        el(
+          "option",
+          { value: "" },
+          ids.length > 1
+            ? t("Nur bei einem Kunden")
+            : ids.length === 0
+              ? t("Zuerst Kunde auswählen")
+              : t("Kein Ansprechpartner"),
+        ),
+      );
+      if (ids.length !== 1) return;
+      try {
+        const items = await api("/employees", {
+          query: { customer_id: ids[0] },
+        });
+        if (token !== generation || !form.isConnected) return;
+        select.append(
+          ...items.map((e) => el("option", { value: e.id }, e.name)),
+        );
+        if (
+          customer?.id === ids[0] &&
+          items.some((e) => e.id === primaryEmployeeId)
+        )
+          select.value = primaryEmployeeId;
+        select.disabled = false;
+      } catch (err) {
+        if (token !== generation || !form.isConnected) return;
+        toast(err.message, {
+          type: "error",
+          dismissLabel: t("Schließen"),
+        });
+      }
+    };
+    return load;
+  }
+  async function reserve(service, queue) {
+    const excluded = new Set(
+      [...service.relationships, ...queue].map((r) => r.customer_id),
+    );
+    const customers = (await api("/customers")).filter(
+      (c) => !excluded.has(c.id),
+    );
+    if (!customers.length) {
+      toast(t("Alle Kunden wurden bereits kontaktiert oder vorgemerkt."), {
+        dismissLabel: t("Schließen"),
+      });
+      return;
+    }
+    showForm(
+      t("Kunde vormerken"),
+      [
+        field(t("Kunde"), "customer_id", {
+          options: [
+            ["", t("Kunde auswählen")],
+            ...customers.map((c) => [c.id, c.name]),
+          ],
+          required: true,
+          autofocus: true,
+        }),
+        field(t("Ansprechpartner"), "primary_employee_id", {
+          options: [["", t("Zuerst Kunde auswählen")]],
+          disabled: true,
+        }),
+      ],
+      (data) =>
+        api(`/services/${service.id}/reservations`, {
+          method: "POST",
+          body: {
+            customer_id: data.customer_id,
+            primary_employee_id: data.primary_employee_id || null,
+          },
+        }),
+      {
+        submitLabel: t("Vormerken"),
+        onSaved: refresh,
+        onMount: (form) => {
+          const select = form.elements.namedItem("customer_id");
+          const load = contactLoader(form);
+          select.addEventListener("change", () =>
+            load([select.value].filter(Boolean)),
+          );
+        },
+      },
+    );
+  }
+  async function addReservation(service, customer_id) {
+    await api(`/services/${service.id}/reservations`, {
+      method: "POST",
+      body: { customer_id },
+    });
+    await refresh();
+  }
+  async function removeReservation(service, customerId) {
+    await api(`/services/${service.id}/reservations/${customerId}`, {
+      method: "DELETE",
+    });
+    await refresh();
+  }
+  async function reorderReservations(service, customer_ids, focusId) {
+    await api(`/services/${service.id}/reservations`, {
+      method: "PUT",
+      body: { customer_ids },
+    });
+    await refresh();
+    document
+      .querySelector(`[data-reservation="${CSS.escape(focusId)}"]`)
+      ?.focus();
+  }
+  async function releaseGhost(service, offer_id) {
+    if (
+      !(await confirmDialog({
+        title: t("Exklusivität freigeben?"),
+        message: t(
+          "Das Angebot bleibt als Ghosted markiert. Du kannst die Dienstleistung anschließend einem anderen Kunden anbieten.",
+        ),
+        confirmLabel: t("Freigeben"),
+        cancelLabel: t("Abbrechen"),
+      }))
+    )
+      return;
+    await api(`/services/${service.id}/release-ghost`, {
+      method: "POST",
+      body: { offer_id },
+    });
+    await refresh();
+  }
+  async function offer({ customer, service, primaryEmployeeId } = {}) {
     const [customers, services] = await Promise.all([
       api("/customers"),
       api("/services"),
@@ -507,7 +658,8 @@ export function createActions(refresh, navigate) {
         if (batch) body.customer_ids = ids;
         else {
           body.customer_id = ids[0];
-          body.primary_employee_id = data.primary_employee_id || null;
+          if (data.primary_employee_id !== undefined)
+            body.primary_employee_id = data.primary_employee_id || null;
         }
         return api("/customer-services" + (batch ? "/batch" : ""), {
           method: "POST",
@@ -525,40 +677,7 @@ export function createActions(refresh, navigate) {
           else navigate("/relationships/" + r.id);
         },
         onMount: (form, controls) => {
-          const select = form.elements.namedItem("primary_employee_id");
-          let generation = 0;
-          const load = async (ids) => {
-            const token = ++generation;
-            select.disabled = true;
-            select.replaceChildren(
-              el(
-                "option",
-                { value: "" },
-                ids.length > 1
-                  ? t("Nur bei einem Kunden")
-                  : ids.length === 0
-                    ? t("Zuerst Kunde auswählen")
-                    : t("Kein Ansprechpartner"),
-              ),
-            );
-            if (ids.length !== 1) return;
-            try {
-              const items = await api("/employees", {
-                query: { customer_id: ids[0] },
-              });
-              if (token !== generation || !form.isConnected) return;
-              select.append(
-                ...items.map((e) => el("option", { value: e.id }, e.name)),
-              );
-              select.disabled = false;
-            } catch (err) {
-              if (token !== generation || !form.isConnected) return;
-              toast(err.message, {
-                type: "error",
-                dismissLabel: t("Schließen"),
-              });
-            }
-          };
+          const load = contactLoader(form, customer, primaryEmployeeId);
           return ui.setup(form, controls, load);
         },
       },
@@ -630,7 +749,32 @@ export function createActions(refresh, navigate) {
                 : {}),
           },
         }),
-      { onSaved: refresh },
+      {
+        onSaved: async (result) => {
+          await refresh();
+          if (!rejected || !result.service_exclusive) return;
+          const { next } = await api(`/services/${row.service_id}/outreach`);
+          if (
+            next &&
+            (await confirmDialog({
+              title: t("Nächster Kunde"),
+              message: t(
+                "Möchtest du „{service}“ als Nächstes {name} anbieten?",
+                { service: row.service_name, name: next.customer_name },
+              ),
+              confirmLabel: t("Angebot vorbereiten"),
+              cancelLabel: t("Später"),
+            }))
+          ) {
+            await offer(
+              queuedOffer(
+                { id: row.service_id, name: row.service_name, exclusive: true },
+                next,
+              ),
+            );
+          }
+        },
+      },
     );
   }
   function prices(row) {
@@ -820,6 +964,11 @@ export function createActions(refresh, navigate) {
     archive,
     archivePhase,
     entity,
+    reserve,
+    addReservation,
+    removeReservation,
+    reorderReservations,
+    releaseGhost,
     offer,
     status,
     prices,

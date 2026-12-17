@@ -3,6 +3,20 @@ export default {
   "Kunde angelegt": "Customer created",
   "Person angelegt": "Person created",
   "Dienstleistung angelegt": "Service created",
+  "Vormerkliste und Kundenvorschläge gelesen":
+    "Queue and customer suggestions read",
+  "Exklusivität geändert": "Exclusivity changed",
+  "Kunde vorgemerkt": "Customer queued",
+  "Vormerkung entfernt": "Reservation removed",
+  "Vormerkliste neu sortiert": "Customer queue reordered",
+  "Nach Ghosting für den nächsten Kunden freigegeben":
+    "Released for the next customer after ghosting",
+  "Bestehende Angebote verhindern die Exklusivität.":
+    "Existing offers conflict with exclusivity.",
+  "Bitte die aktuelle Vormerkliste prüfen.":
+    "Check the current customer queue.",
+  "Das Angebot mit Status Ghosted kann nicht freigegeben werden.":
+    "The ghosted offer cannot be released.",
   "Person bearbeitet": "Person edited",
   "Kunden gelesen": "Customers read",
   "Personen gelesen": "People read",

@@ -1,3 +1,4 @@
+import { removeServiceOutreachSchema } from "./fixtures/invoice-schema.js";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
@@ -408,13 +409,14 @@ test("migration 019 adds only empty planned follow-ups and preserves the existin
       (table) => [table, rows(db, table)],
     ),
   );
+  removeServiceOutreachSchema(db);
   db.exec(
     "DROP TABLE mcp_action_logs; DROP TABLE planned_follow_ups; PRAGMA user_version=18;",
   );
   db.close();
   const migrated = openDatabase(filename);
   t.after(() => migrated.close());
-  assert.equal(migrated.prepare("PRAGMA user_version").get().user_version, 20);
+  assert.equal(migrated.prepare("PRAGMA user_version").get().user_version, 21);
   assert.deepEqual(rows(migrated, "planned_follow_ups"), []);
   for (const [table, content] of Object.entries(snapshot))
     assert.deepEqual(rows(migrated, table), content);

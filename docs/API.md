@@ -89,6 +89,24 @@ Tag anlegen mit `POST /service-tags` (**201**):
 
 Name erforderlich (maximal 80 Zeichen), Notiz optional (maximal 2000 Zeichen), Farbe optional mit Standard `#4d8dff`. Namen sind nach Unicode-Normalisierung und Kleinschreibung eindeutig; doppelte Namen/ungültige Farben liefern **422**. Die Liste enthält zusätzlich `service_count` und `customer_count`, einschließlich archivierter Datensätze. Der Katalog ist gemeinsam, die Zuordnungen zu Unternehmen und Dienstleistungen sind unabhängig. PATCH erlaubt `name`, `note` und `color`. DELETE entfernt den Tag mit allen Unternehmens- und Dienstleistungszuordnungen und liefert **200**: `{id,deleted:true}`. Fehlende Tags liefern **404**.
 
+**Exklusive Dienstleistungen und Vormerkungen**
+
+`POST /services` und `PATCH /services/:id` akzeptieren `exclusive` als booleschen Wert. Neue und bestehende Dienstleistungen sind standardmäßig nicht exklusiv. Ein PATCH ohne das Feld behält den bisherigen Wert. Angebote enthalten `service_exclusive`.
+
+| Methode und Pfad                                 | Eingabe oder Funktion                                                           |
+| ------------------------------------------------ | ------------------------------------------------------------------------------- |
+| `GET /services/:id/outreach`                     | Vormerkliste, Kundenvorschläge und aktuelle Sperre lesen                        |
+| `POST /services/:id/reservations`                | `customer_id` und optional `primary_employee_id` am Ende vormerken (**201**)    |
+| `PUT /services/:id/reservations`                 | `customer_ids` mit allen sichtbaren Vormerkungen in der gewünschten Reihenfolge |
+| `DELETE /services/:id/reservations/:customer_id` | Nur die Vormerkung entfernen                                                    |
+| `POST /services/:id/release-ghost`               | Mit `offer_id` die aktuelle Ghosted-Sperre aufheben                             |
+
+Alle fünf Endpunkte liefern den aktuellen Stand mit `service_id`, `exclusive`, `queue`, `suggestions`, `next`, `blocker` und `offer_id`. Vormerkungen enthalten `customer_id`, `customer_name` und gegebenenfalls `primary_employee_id` und `employee_name`. Archivierte Kunden bleiben bis zur Wiederherstellung ausgeblendet. Vorschläge enthalten Kunden-ID, Name und `shared_tags` mit den Namen gemeinsamer Tags. Sie sind nach der Anzahl gemeinsamer Tags sortiert. Kunden mit einem bestehenden oder archivierten Angebot für diese Dienstleistung und bereits vorgemerkte Kunden sind ausgeschlossen.
+
+`next` enthält den ersten Eintrag einer freien exklusiven Dienstleistung, sonst `null`. `blocker` ist `null`, `active` (offen oder gepitcht), `ghosted`, `sold` (zugesagt oder abgeschlossen) oder `archived` (archivierte Dienstleistung). Archivierte Angebote zählen mit. Eine Absage gibt den nächsten Vorschlag frei. Die manuelle Freigabe lässt den Status Ghosted und die Historie unverändert. Nach einem exklusiven Verkauf enden die Vorschläge. Konkurrierende Angebote, Mehrfachzuweisungen und widersprüchliche Wiederaufnahmen werden mit **409** abgewiesen.
+
+Vormerkungen erzeugen weder Angebote noch Aktivitäten. Beim Anlegen eines Angebots wird die passende Vormerkung in derselben Transaktion entfernt. Ohne `primary_employee_id` übernimmt das Angebot die aktive Kontaktperson aus der Vormerkung, mit `null` entfällt sie ausdrücklich. Migration `021_service_outreach.sql` speichert Vormerkungen und Freigaben separat.
+
 Analytics unterstützt `from`/`to` (`YYYY-MM-DD`, inklusive, Angebots-Anlagedatum UTC), `customer_id`, `service_id` und `pitch_channel`. Archivierte Angebote sind immer enthalten. Aktivitäten unterstützen dieselben Filter; hier filtern die Datumsgrenzen den Aktivitätszeitpunkt.
 
 `DELETE /customer-services/:id/permanent` löscht aktive oder archivierte Angebote, einschließlich ihrer Statushistorie und Aktivitäten, atomar. Antwort **200**: `{ "id": "…", "deleted": true }`. Unbekannte oder bereits gelöschte IDs liefern **404**. Kunden, Dienstleistungen, Mitarbeiter und andere Angebote werden nicht gelöscht. Die UI verlangt eine ausdrückliche Bestätigung und navigiert danach zur Pipeline.
