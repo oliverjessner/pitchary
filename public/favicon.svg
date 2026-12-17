@@ -1,1 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="8" fill="#4d8dff"/><path d="m7 12 9-5 9 5-9 5zm0 5 9 5 9-5m-18 5 9 5 9-5" fill="none" stroke="#111" stroke-width="2.5" stroke-linejoin="round"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 128 128" role="img" aria-labelledby="title">
+  <title id="title">Pitchary</title>
+  <rect id="tile" width="128" height="128" rx="30" fill="#4d8dff"/>
+  <g id="megaphone" fill="#111111">
+    <path d="M41 51L45.3 78.1L43.4 78.4L48.7 96.5C49.6 99.5 47.4 102.3 44.4 102.3H40.1C38.1 102.3 36.3 100.9 35.9 98.9L31.9 80.4A13.85 13.85 0 0 1 30.5 52.7Z"/>
+    <path d="M44.7 50.6L95.3 26.4C98.4 24.9 102 26.9 102.5 30.3L109.1 75.6C109.6 78.9 106.9 81.7 103.6 81.3Q66 77.3 48.9 77.1Z"/>
+  </g>
+</svg>

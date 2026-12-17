@@ -38,8 +38,9 @@
   font-weight: 700;
   text-decoration: none;
 }
-.brand > i {
-  color: var(--oj-accent);
+.brand > img {
+  flex: none;
+  object-fit: contain;
 }
 .brand-subtitle {
   display: block;

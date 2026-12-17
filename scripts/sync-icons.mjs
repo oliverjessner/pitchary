@@ -56,8 +56,19 @@ export async function syncIcons(destination = join(root, "src-tauri/icons")) {
   const stage = await mkdtemp(join(tmpdir(), "tauri-icons-"));
   try {
     const png = join(stage, "source.png");
+    // Leave room around the Dock tile while keeping the in-app SVG full size.
+    const canvas = 1024;
+    const inset = Math.round((canvas * (1 - 0.81)) / 2);
+    const tile = canvas - 2 * inset;
     await sharp(join(root, "public/favicon.svg"))
-      .resize(1024, 1024)
+      .resize(tile, tile, { fit: "contain", background: "transparent" })
+      .extend({
+        top: inset,
+        bottom: inset,
+        left: inset,
+        right: inset,
+        background: "transparent",
+      })
       .png()
       .toFile(png);
     execFileSync(

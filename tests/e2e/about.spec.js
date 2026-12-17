@@ -20,6 +20,13 @@ async function fixture(page, { language = "de", theme = null } = {}) {
   return app;
 }
 async function check(page) {
+  const mark = await page.locator(".brand > img").boundingBox();
+  const wordmark = await page.locator(".brand > span").boundingBox();
+  expect(mark).toMatchObject({ width: 32, height: 32 });
+  expect(mark.y + mark.height / 2).toBeCloseTo(
+    wordmark.y + wordmark.height / 2,
+    0,
+  );
   expect(
     (
       await new AxeBuilder({ page })
@@ -59,11 +66,17 @@ for (const scheme of ["light", "dark"]) {
       await expect(modal(page)).toContainText(
         "Kunden, Angebote und Finanzen lokal verwalten.",
       );
-      expect(
-        await modal(page)
-          .locator("img")
-          .evaluate((image) => image.complete && image.naturalWidth > 0),
-      ).toBe(true);
+      await expect(page.locator('link[rel="icon"]')).toHaveAttribute(
+        "href",
+        "/favicon.svg",
+      );
+      for (const logo of [
+        page.locator(".brand > img"),
+        modal(page).locator("img"),
+      ]) {
+        await expect(logo).toHaveAttribute("src", "/favicon.svg");
+        await logo.evaluate((image) => image.decode());
+      }
       const close = modal(page).getByRole("button", {
         name: "Schließen",
         exact: true,

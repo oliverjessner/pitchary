@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { mkdtemp, readFile, rm, stat, utimes } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import sharp from "sharp";
 import { stableIcns, syncIcons } from "../scripts/sync-icons.mjs";
 
 test("ICNS normalization preserves the tracked layout and all image bytes", async () => {
@@ -37,6 +38,21 @@ test("repeated desktop preparation leaves generated icons untouched", async (t) 
     (name) => join(dir, name),
   );
   const originals = await Promise.all(paths.map((path) => readFile(path)));
+  // Measure the tile across both center lines, allowing for antialiased edges.
+  for (const [index, size] of [32, 128, 256].entries()) {
+    const { data: alpha, info } = await sharp(originals[index])
+      .extractChannel("alpha")
+      .raw()
+      .toBuffer({ resolveWithObject: true });
+    assert.equal(info.width, size);
+    assert.equal(info.height, size);
+    const inset = Math.round((size * 0.19) / 2);
+    for (let i = 0; i < size; i++) {
+      const inside = i >= inset && i < size - inset;
+      assert.equal(alpha[(size / 2) * size + i] >= 128, inside);
+      assert.equal(alpha[i * size + size / 2] >= 128, inside);
+    }
+  }
   const stamp = new Date("2020-01-01T00:00:00Z");
   for (const path of paths) await utimes(path, stamp, stamp);
   await syncIcons(dir);
