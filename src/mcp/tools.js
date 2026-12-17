@@ -9,6 +9,7 @@ import {
   allowedKeys,
   invalid,
   statuses,
+  salesStatusFilters,
 } from "../business/validation.js";
 import {
   createMCPProfileInitialization,
@@ -131,6 +132,17 @@ const listDefinitions = [
     search: string(200),
     archived: { type: "boolean", default: false },
     ...(table === "employees" ? { customer_id: id } : {}),
+    ...(table === "services"
+      ? {
+          sales_status: {
+            type: "string",
+            enum: salesStatusFilters,
+            default: "all",
+            description:
+              "Includes archived offers. Unsold requires at least two distinct customers and only rejected or ghosted offers.",
+          },
+        }
+      : {}),
     tag_ids: tagIds,
     ...pagination,
   }),

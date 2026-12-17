@@ -45,6 +45,11 @@ export default {
   Aktiv: "Active",
   Archiviert: "Archived",
   Alle: "All",
+  Verkaufsstatus: "Sales status",
+  "Noch nie angeboten": "Never offered",
+  "Noch nicht verkauft": "Not yet sold",
+  "In Verhandlung": "In negotiation",
+  Verkauft: "Sold",
   Leads: "Leads",
   "Zeigt Unternehmen mit mindestens einem ausgewählten Tag.":
     "Shows companies with at least one selected tag.",

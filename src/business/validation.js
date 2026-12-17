@@ -7,6 +7,13 @@ export const statuses = [
   "done",
   "rejected",
 ];
+export const salesStatusFilters = [
+  "all",
+  "never_offered",
+  "unsold",
+  "in_negotiation",
+  "sold",
+];
 export const channels = pitchChannels.map(({ id }) => id);
 export const billingTypes = [
   "one_time",
