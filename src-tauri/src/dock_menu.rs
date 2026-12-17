@@ -11,7 +11,6 @@ use tauri::{AppHandle, Manager, Url};
 const ENTRIES: &[(&str, &str, &str)] = &[
     ("dock-dashboard", "Dashboard", "/dashboard"),
     ("dock-customers", "Kunden", "/customers"),
-    ("dock-employees", "Personen", "/employees"),
     ("dock-services", "Dienstleistungen", "/services"),
     ("dock-pipeline", "Pipeline", "/pipeline"),
     ("dock-invoices", "Rechnungen", "/invoices"),
@@ -117,6 +116,7 @@ mod tests {
                 assert_eq!(target.fragment(), Some(route));
             }
             assert!(destination(current.clone(), "dock-analytics").is_none());
+            assert!(destination(current.clone(), "dock-employees").is_none());
             assert!(destination(current, "unrelated-menu-item").is_none());
         }
     }

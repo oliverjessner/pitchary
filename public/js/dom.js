@@ -233,6 +233,30 @@ export const options = (map, empty) => [
 export function selectField(...args) {
   return field(...args);
 }
+export function viewSwitch(name, label, selected, choices, onChange) {
+  return el(
+    "div",
+    {
+      class: "oj-segmented view-switch " + name,
+      role: "radiogroup",
+      "aria-label": label,
+    },
+    choices.map(([value, text, iconName]) =>
+      el(
+        "label",
+        {},
+        el("input", {
+          type: "radio",
+          name,
+          value,
+          checked: value === selected,
+          onchange: () => onChange(value),
+        }),
+        el("span", {}, icon(iconName), text),
+      ),
+    ),
+  );
+}
 function tableBody(rows, columnCount) {
   return el(
     "tbody",

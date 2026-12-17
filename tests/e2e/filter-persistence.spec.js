@@ -47,7 +47,17 @@ for (const [route, title, searchLabel] of [
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(
       "Dashboard",
     );
-    await page.getByRole("link", { name: title, exact: true }).click();
+    await page
+      .getByRole("link", {
+        name: route === "employees" ? "Kunden" : title,
+        exact: true,
+      })
+      .click();
+    if (route === "employees")
+      await page
+        .getByRole("radiogroup", { name: "Kundenansicht" })
+        .getByText("Personen", { exact: true })
+        .click();
     for (let pass = 0; pass < 2; pass++) {
       if (pass) await page.reload();
       await expect(page.getByLabel(searchLabel, { exact: true })).toHaveValue(

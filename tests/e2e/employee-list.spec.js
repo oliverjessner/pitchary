@@ -8,7 +8,45 @@ async function create(request, resource, data) {
   return response.json();
 }
 
-test("person menu searches all contact fields, opens profiles and companies, and includes archives", async ({
+test("the Customers switch supports keyboard navigation, separate searches and browser history", async ({
+  page,
+}) => {
+  await page.goto("/#/customers");
+  const nav = page.getByRole("navigation", { name: "Hauptnavigation" });
+  const view = page.getByRole("radiogroup", { name: "Kundenansicht" });
+  const companies = view.getByRole("radio", { name: "Unternehmen" });
+  const people = view.getByRole("radio", { name: "Personen" });
+  const companySearch = page.getByRole("searchbox", {
+    name: "Suchen",
+    exact: true,
+  });
+  const personSearch = page.getByRole("searchbox", { name: "Personen suchen" });
+  await expect(
+    nav.getByRole("link", { name: "Kunden", exact: true }),
+  ).toHaveAttribute("href", "#/customers");
+  await expect(nav.getByRole("link", { name: "Personen" })).toHaveCount(0);
+  await expect(companies).toBeChecked();
+  await companySearch.fill("Firma");
+  await companies.press("ArrowRight");
+  await expect(page).toHaveURL(/#\/employees$/);
+  await expect(personSearch).toHaveValue("");
+  await expect(people).toBeChecked();
+  await expect(people).toBeFocused();
+  await expect(nav.locator('a[aria-current="page"]')).toHaveText("Kunden");
+  await personSearch.fill("Person");
+  await people.press("ArrowLeft");
+  await expect(page).toHaveURL(/#\/customers$/);
+  await expect(companySearch).toHaveValue("Firma");
+  await expect(companies).toBeFocused();
+  await page.goBack();
+  await expect(personSearch).toHaveValue("Person");
+  await expect(people).toBeChecked();
+  await page.goForward();
+  await expect(companySearch).toHaveValue("Firma");
+  await expect(companies).toBeChecked();
+});
+
+test("the People view searches all contact fields, opens profiles and companies, and includes archives", async ({
   page,
   request,
 }, testInfo) => {
@@ -35,9 +73,13 @@ test("person menu searches all contact fields, opens profiles and companies, and
   );
   await page.goto("/#/customers");
   const nav = page.getByRole("navigation", { name: "Hauptnavigation" });
-  const menu = nav.getByRole("link", { name: "Personen", exact: true });
-  await menu.click();
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Personen");
+  const menu = nav.getByRole("link", { name: "Kunden", exact: true });
+  const people = page
+    .getByRole("radiogroup", { name: "Kundenansicht" })
+    .getByText("Personen", { exact: true });
+  await people.click();
+  await expect(page).toHaveURL(/#\/employees$/);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Kunden");
   await expect(menu).toHaveAttribute("aria-current", "page");
   const search = page.getByRole("searchbox", {
     name: "Personen suchen",
@@ -88,7 +130,11 @@ test("person menu searches all contact fields, opens profiles and companies, and
   await search.fill(customer.name);
   await table.getByRole("link", { name: customer.name, exact: true }).click();
   await expect(page).toHaveURL(new RegExp("#/customers/" + customer.id + "$"));
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+    customer.name,
+  );
   await menu.click();
+  await people.click();
   await search.fill("Nicht vorhandener Suchkontakt");
   await expect(
     page.getByRole("heading", { name: "Keine Personen gefunden", exact: true }),
@@ -105,6 +151,7 @@ test("person menu searches all contact fields, opens profiles and companies, and
     "Archivierter Mitarbeiter",
   );
   await menu.click();
+  await people.click();
   await search.fill(customer.name);
   mkdirSync("artifacts/screenshots", { recursive: true });
   for (const width of [1440, 390, 320]) {
@@ -130,7 +177,7 @@ test("person menu searches all contact fields, opens profiles and companies, and
   expect(errors).toEqual([]);
 });
 
-test("person menu shows an empty directory and retries archive loading after an error", async ({
+test("the People view shows an empty directory and retries archive loading after an error", async ({
   page,
 }) => {
   await page.route("**/api/employees*", (route) => route.fulfill({ json: [] }));

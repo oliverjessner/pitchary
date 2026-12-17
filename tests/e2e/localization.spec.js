@@ -249,7 +249,6 @@ test("language selection persists and translates every screen and form without c
     await expect(nav.getByRole("link")).toHaveText([
       "Dashboard",
       "Customers",
-      "People",
       "Services",
       "Pipeline",
       "Invoices",
@@ -270,7 +269,7 @@ test("language selection persists and translates every screen and form without c
       ["/customers", "Customers"],
       ["/customers/" + customer.id, customer.name],
       ["/customers/tags", "Tags"],
-      ["/employees", "People"],
+      ["/employees", "Customers"],
       ["/employees/" + employee.id, employee.name],
       ["/services", "Services"],
       ["/services/" + service.id, service.name],
@@ -420,6 +419,15 @@ test("language selection persists and translates every screen and form without c
     ]) {
       await page.goto("/#" + route);
       await expect(page.locator("#main")).toHaveAttribute("aria-busy", "false");
+      if (route === "/customers" || route === "/employees") {
+        const view = page.getByRole("radiogroup", { name: "Customer view" });
+        await expect(
+          view.getByRole("radio", { checked: true }),
+        ).toHaveAccessibleName(route === "/customers" ? "Companies" : "People");
+        await expect(nav.locator('a[aria-current="page"]')).toHaveText(
+          "Customers",
+        );
+      }
       await page.evaluate(() => document.fonts.ready);
       expect(
         await page.evaluate(

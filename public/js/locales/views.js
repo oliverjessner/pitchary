@@ -36,6 +36,7 @@ export default {
     "Create a customer and a service first.",
   "Kunde anlegen": "Create customer",
   Kunden: "Customers",
+  Kundenansicht: "Customer view",
   Dienstleistungen: "Services",
   Suchen: "Search",
   "Name, Website, E-Mail, Notiz oder Tag": "Name, website, email, note or tag",
@@ -61,8 +62,6 @@ export default {
   Notiz: "Note",
   Angelegt: "Created",
   Aktionen: "Actions",
-  "Kunden und ihre Ansprechpartner an einem Ort.":
-    "Customers and their contacts in one place.",
   "Wiederverwendbare Leistungen mit eigenständigen Angeboten.":
     "Reusable services with independent offers.",
   "Tags verwalten": "Manage tags",
@@ -102,8 +101,6 @@ export default {
   "Personen werden geladen…": "Loading people…",
   "Personen konnten nicht geladen werden.": "People could not be loaded.",
   "Erneut laden": "Retry",
-  "Alle Ansprechpartner durchsuchen. Öffne eine Person für Kontaktdaten, Angebote und Aktivitäten.":
-    "Search all contacts. Open a person to view contact details, offers and activities.",
   "Dienstleistungen & Angebote": "Services & offers",
   "Dienstleistung / Angebot": "Service / offer",
   "Bezug zur Person": "Relationship to person",

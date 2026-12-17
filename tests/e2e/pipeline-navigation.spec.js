@@ -132,7 +132,7 @@ test("desktop navigation stays visible while content scrolls", async ({
     0,
   );
   const navigation = page.getByRole("navigation", { name: "Hauptnavigation" });
-  await expect(navigation.getByRole("link")).toHaveCount(9);
+  await expect(navigation.getByRole("link")).toHaveCount(8);
   await expect(
     navigation.getByRole("link", { name: "Auswertung", exact: true }),
   ).toHaveAttribute("href", "#/finance-customers");

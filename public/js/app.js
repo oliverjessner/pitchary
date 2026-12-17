@@ -164,19 +164,26 @@ async function render(focus = true) {
       content.dispose?.();
       cleanupOJ();
     };
+    const activeSection =
+      section === "employees"
+        ? "customers"
+        : section === "relationships"
+          ? "pipeline"
+          : section;
     document.querySelectorAll(".oj-sidebar-nav a").forEach((a) => {
-      if (
-        a.hash ===
-        "#/" + (section === "relationships" ? "pipeline" : section)
-      )
+      if (a.hash === "#/" + activeSection)
         a.setAttribute("aria-current", "page");
       else a.removeAttribute("aria-current");
     });
     const title = main.querySelector("h1:not([hidden] *)");
     document.title = (title?.textContent ?? "CRM") + " · Pitchary";
     if (focus && title) {
+      // Keep arrow-key navigation in the segmented control across view changes.
+      const selected = focused?.matches(".view-switch input")
+        ? main.querySelector(".view-switch input:checked")
+        : null;
       title.tabIndex = -1;
-      title.focus({ preventScroll: true });
+      (selected ?? title).focus({ preventScroll: true });
     } else if (focusLabel) {
       [...main.querySelectorAll("button,a")]
         .find((n) => n.textContent === focusLabel)

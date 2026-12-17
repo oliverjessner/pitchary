@@ -10,6 +10,7 @@ import {
   button,
   field,
   selectField,
+  viewSwitch,
   table,
   sortableTable,
   percent,
@@ -966,28 +967,16 @@ export async function financeDashboard(
 }
 
 function invoiceCategoryControl(category, onChange) {
-  const categoryId = "finance-category-" + ++groupNumber;
-  return el(
-    "div",
-    {
-      class: "oj-segmented finance-category",
-      role: "group",
-      "aria-label": t("Rechnungsart"),
-    },
-    Object.entries(categories()).map(([value, label]) =>
-      el(
-        "label",
-        {},
-        el("input", {
-          type: "radio",
-          name: categoryId,
-          value,
-          checked: value === category,
-          onchange: () => onChange(value),
-        }),
-        el("span", {}, icon("arrow-right"), label),
-      ),
-    ),
+  return viewSwitch(
+    "finance-category",
+    t("Rechnungsart"),
+    category,
+    Object.entries(categories()).map(([value, label]) => [
+      value,
+      label,
+      "arrow-right",
+    ]),
+    onChange,
   );
 }
 

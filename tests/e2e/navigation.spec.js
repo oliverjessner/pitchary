@@ -23,7 +23,6 @@ test("navigation omits Analytics in both languages and old links open the workin
       [
         "Dashboard",
         "Kunden",
-        "Personen",
         "Dienstleistungen",
         "Pipeline",
         "Rechnungen",
@@ -37,7 +36,6 @@ test("navigation omits Analytics in both languages and old links open the workin
       [
         "Dashboard",
         "Customers",
-        "People",
         "Services",
         "Pipeline",
         "Invoices",
