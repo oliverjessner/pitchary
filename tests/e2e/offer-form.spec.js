@@ -182,6 +182,7 @@ test("the pipeline creates one offer per selected customer for the chosen servic
   const second = await create("customers", prefix + " B");
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/#/pipeline");
+  await page.locator("[data-oj-sidebar-toggle]").click();
   await page.getByRole("button", { name: "Neues Angebot" }).click();
   const dialog = page.getByRole("dialog", { name: "Neues Angebot" });
   await dialog.locator(".oj-multiselect-trigger").click();
@@ -373,6 +374,7 @@ test("English customer picker enforces the batch limit and supports correcting t
     }),
   );
   await page.goto("/#/services/" + service.id);
+  await page.locator("[data-oj-sidebar-toggle]").click();
   await page.getByRole("button", { name: "Create offer", exact: true }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel("Offer price", { exact: true }).fill("75.50");

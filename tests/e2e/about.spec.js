@@ -276,10 +276,9 @@ for (const size of [
     await page.setViewportSize(size);
     const app = await fixture(page);
     try {
-      await expect(page.locator("[data-oj-sidebar-toggle]")).toHaveAttribute(
-        "aria-expanded",
-        String(size.width > 560),
-      );
+      const toggle = page.locator("[data-oj-sidebar-toggle]");
+      await expect(toggle).toHaveAttribute("aria-expanded", "true");
+      if (size.width === 320) await toggle.click();
       await trigger(page).click();
       await expect(modal(page)).toBeVisible();
       await expect(modal(page).getByRole("button")).toHaveText([

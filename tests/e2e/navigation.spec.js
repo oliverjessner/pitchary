@@ -155,6 +155,21 @@ test("the sidebar keeps its route, focus and compact preference across renders",
   await expect(toggle).toHaveAttribute("aria-expanded", "true");
 });
 
+test("a narrow window restores either choice across reloads", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 640 });
+  await page.goto("/#/pipeline");
+  const toggle = page.locator("[data-oj-sidebar-toggle]");
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+  for (const expanded of ["false", "true"]) {
+    await toggle.click();
+    await page.reload();
+    await expect(toggle).toHaveAttribute("aria-expanded", expanded);
+    await expect(page.locator(".pipeline-board")).toBeVisible();
+  }
+});
+
 test("sidebar finishes its width transition without moving the page or changing the route", async ({
   page,
 }) => {

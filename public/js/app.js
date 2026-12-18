@@ -28,7 +28,6 @@ const narrow = matchMedia("(max-width: 35rem)");
 const onResize = (event) => {
   if (event.matches) setSidebarCollapsed(sidebar, true);
 };
-onResize(narrow);
 narrow.addEventListener("change", onResize);
 const description = document.querySelector('meta[name="description"]');
 if (description)

@@ -423,6 +423,7 @@ test("customers without invoices and archived customer history remain accessible
   });
   await page.setViewportSize({ width: 320, height: 800 });
   await page.goto("/#/customers/" + customer.id);
+  await page.locator("[data-oj-sidebar-toggle]").click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
     customer.name,
   );

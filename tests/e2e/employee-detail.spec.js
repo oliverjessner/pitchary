@@ -322,6 +322,7 @@ test("employee detail has clear empty states and recoverable errors for unknown 
   });
   await page.setViewportSize({ width: 320, height: 1000 });
   await page.goto("/#/employees/" + employee.id);
+  await page.locator("[data-oj-sidebar-toggle]").click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
     employee.name,
   );
