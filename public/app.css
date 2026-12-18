@@ -23,18 +23,6 @@
   font-size: var(--oj-text-xs);
   font-weight: 400;
 }
-.local-notice {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  gap: var(--oj-space-2);
-  white-space: nowrap;
-  overflow: hidden;
-  padding-block: var(--oj-space-1);
-}
-[data-oj-collapsed="true"] .local-notice span {
-  display: none;
-}
 .app-content {
   min-width: 0;
   container-type: inline-size;

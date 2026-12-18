@@ -106,7 +106,7 @@ test("the sidebar keeps its route, focus and compact preference across renders",
     "href",
     "#/pipeline",
   );
-  await expect(sidebar.getByText("Lokal auf deinem Rechner")).toBeVisible();
+  await expect(sidebar.locator(".oj-sidebar-footer > *")).toHaveCount(2);
   const expanded = (await content.boundingBox()).width;
   await toggle.focus();
   await page.keyboard.press("Space");

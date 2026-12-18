@@ -3,7 +3,6 @@ import { t } from "./i18n.js";
 import {
   initOJ,
   setSidebarCollapsed,
-  initTooltips,
   toast,
 } from "../vendor/oli-designsystem/index.js";
 import { el, heading, button } from "./dom.js";
@@ -20,10 +19,6 @@ for (const node of document.querySelectorAll("[data-i18n]"))
   node.textContent = t(node.dataset.i18n);
 for (const node of document.querySelectorAll("[data-i18n-aria-label]"))
   node.setAttribute("aria-label", t(node.dataset.i18nAriaLabel));
-document.querySelector(".local-notice").dataset.ojTooltip = t(
-  "Lokal auf deinem Rechner",
-);
-const cleanupNotice = initTooltips(sidebar);
 const narrow = matchMedia("(max-width: 35rem)");
 const onResize = (event) => {
   if (event.matches) setSidebarCollapsed(sidebar, true);
@@ -219,7 +214,6 @@ window.addEventListener("pagehide", (event) => {
   if (event.persisted) return;
   cleanup();
   narrow.removeEventListener("change", onResize);
-  cleanupNotice();
   cleanupSidebar();
   cleanupTheme();
 });

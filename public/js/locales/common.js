@@ -51,7 +51,6 @@ export default {
   "Leiste einklappen": "Collapse sidebar",
   "Leiste ausklappen": "Expand sidebar",
   Hauptnavigation: "Main navigation",
-  "Lokal auf deinem Rechner": "Local on your computer",
   "Pitchary – Kunden, Angebote und Finanzen lokal verwalten.":
     "Pitchary – manage customers, offers and finances locally.",
   Sprache: "Language",
