@@ -837,6 +837,10 @@ th[aria-sort] .table-sort i {
   }
 }
 @container (max-width: 32rem) {
+  .page-title {
+    font-size: var(--oj-text-2xl);
+    overflow-wrap: anywhere;
+  }
   .pipeline-controls > .filters {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }

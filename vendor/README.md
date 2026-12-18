@@ -12,4 +12,4 @@ npm run update:designsystem
 
 Der Befehl verwendet `--save-exact` und synchronisiert anschließend die Browser-Assets. Danach `package.json`, `package-lock.json` und die Änderungen in `public/vendor/oli-designsystem` zusammen committen. Zum reinen erneuten Synchronisieren: `npm run sync:designsystem`.
 
-Die Sidebar wird einmal neben dem dynamischen `main` initialisiert. `oli-designsystem` übernimmt Animation, Tooltips und den lokalen Zustand unter `pitchary.sidebar.collapsed`. Da der Desktop-Server bei jedem Start einen anderen Port wählt, übernimmt die Webview den letzten Wert beim Start zusätzlich aus einem Cookie mit demselben Namen.
+Die Sidebar wird einmal neben dem dynamischen `main` initialisiert. Sie startet auf dem Desktop ausgeklappt. Bis einschließlich 35rem Fensterbreite wechselt sie beim Öffnen oder Verkleinern zur Symbolansicht. `oli-designsystem` übernimmt Animation, Tooltips und den lokalen Zustand unter `pitchary.sidebar.collapsed`. Da der Desktop-Server bei jedem Start einen anderen Port wählt, übernimmt die Webview den letzten Wert beim Start zusätzlich aus einem Cookie mit demselben Namen.

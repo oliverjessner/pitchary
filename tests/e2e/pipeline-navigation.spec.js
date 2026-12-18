@@ -242,10 +242,11 @@ test("pipeline heading, filters and toolbar stay fixed while the board scrolls",
     await page.setViewportSize({ width, height });
     await page.goto("/#/pipeline?status=open");
     await page.evaluate(() => document.fonts.ready);
-    if (width <= 700) {
-      const toggle = page.locator("[data-oj-sidebar-toggle]");
-      if ((await toggle.getAttribute("aria-expanded")) === "true")
-        await toggle.click();
+    if (width <= 560) {
+      await expect(page.locator("[data-oj-sidebar-toggle]")).toHaveAttribute(
+        "aria-expanded",
+        "false",
+      );
       const nav = page.getByRole("navigation", { name: "Hauptnavigation" });
       const current = nav.getByRole("link", { name: "Pipeline", exact: true });
       expect(
