@@ -1,3 +1,4 @@
+import { resizeBeforeNavigation } from "./viewport.js";
 import { test, expect } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { mkdirSync } from "node:fs";
@@ -37,7 +38,7 @@ test("dashboard offer metrics span a four-card row without recent contacts", asy
   });
   mkdirSync("artifacts/screenshots", { recursive: true });
   for (const width of [2560, 1440, 737, 390, 320]) {
-    await page.setViewportSize({ width, height: 1000 });
+    await resizeBeforeNavigation(page, { width, height: 1000 });
     await page.goto("http://127.0.0.1:3218/#/dashboard");
     await expect(page.locator("#main")).toHaveAttribute("aria-busy", "false");
     await expect(page.locator("#main")).toHaveClass(/view-dashboard/);

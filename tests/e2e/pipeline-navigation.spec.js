@@ -1,3 +1,4 @@
+import { resizeBeforeNavigation } from "./viewport.js";
 import { test, expect } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { mkdirSync } from "node:fs";
@@ -239,7 +240,7 @@ test("pipeline heading, filters and toolbar stay fixed while the board scrolls",
     [390, 800],
     [320, 600],
   ]) {
-    await page.setViewportSize({ width, height });
+    await resizeBeforeNavigation(page, { width, height });
     await page.goto("/#/pipeline?status=open");
     await page.evaluate(() => document.fonts.ready);
     if (width <= 560) {

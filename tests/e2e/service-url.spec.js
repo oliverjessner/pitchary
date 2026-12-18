@@ -1,3 +1,4 @@
+import { resizeBeforeNavigation } from "./viewport.js";
 import { test, expect } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 
@@ -10,7 +11,7 @@ test("optional service URL can be created, edited, searched and cleared on deskt
     const url =
       `https://${testInfo.project.name}.services.example/` +
       "service-page/".repeat(20);
-    await page.setViewportSize({ width, height: 1000 });
+    await resizeBeforeNavigation(page, { width, height: 1000 });
     await page.goto("/#/services");
     await page
       .getByRole("button", { name: "Dienstleistung anlegen", exact: true })

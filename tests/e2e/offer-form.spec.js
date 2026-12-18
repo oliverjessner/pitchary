@@ -1,3 +1,4 @@
+import { resizeBeforeNavigation } from "./viewport.js";
 import { test, expect } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import AxeBuilder from "@axe-core/playwright";
@@ -29,7 +30,7 @@ test("offer dialog reviews each customer, aligns prices and keeps actions visibl
     [737, 705],
     [390, 844],
   ]) {
-    await page.setViewportSize({ width, height });
+    await resizeBeforeNavigation(page, { width, height });
     await page.goto(origin + "/#/services/" + service.id);
     const opener = page.getByRole("button", {
       name: "Angebot anlegen",
@@ -321,7 +322,7 @@ test("one-customer dialog stays compact with an explicit offer count", async ({
     [737, 705],
     [390, 844],
   ]) {
-    await page.setViewportSize({ width, height });
+    await resizeBeforeNavigation(page, { width, height });
     await page.goto(origin + "/#/services/" + service.id);
     await page
       .getByRole("button", { name: "Angebot anlegen", exact: true })

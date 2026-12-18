@@ -1,3 +1,4 @@
+import { resizeBeforeNavigation } from "./viewport.js";
 import { test, expect } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { mkdirSync } from "node:fs";
@@ -22,7 +23,7 @@ test("pipeline cards stay readable and all phases remain reachable in narrow win
   });
   mkdirSync("artifacts/screenshots", { recursive: true });
   for (const width of [1440, 737, 390, 320]) {
-    await page.setViewportSize({ width, height: 1000 });
+    await resizeBeforeNavigation(page, { width, height: 1000 });
     await page.goto("http://127.0.0.1:3218/#/pipeline");
     await expect(page.locator("#main")).toHaveAttribute("aria-busy", "false");
     await page.getByLabel("Status", { exact: true }).selectOption("");

@@ -1,3 +1,4 @@
+import { resizeBeforeNavigation } from "./viewport.js";
 import { test, expect } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { mkdirSync } from "node:fs";
@@ -150,11 +151,7 @@ test("original pitch channel can be corrected after a pitch with cancel, failure
       await request.post(endpoint + "/status", { data: { status: "done" } })
     ).ok(),
   ).toBe(true);
-  await page.setViewportSize({ width: 390, height: 1000 });
-  await expect(page.locator("[data-oj-sidebar-toggle]")).toHaveAttribute(
-    "aria-expanded",
-    "false",
-  );
+  await resizeBeforeNavigation(page, { width: 390, height: 1000 });
   await page.reload();
   await edit.click();
   await expect(channel).toHaveValue("linkedin");

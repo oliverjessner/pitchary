@@ -1,3 +1,4 @@
+import { resizeBeforeNavigation } from "./viewport.js";
 import { test, expect } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { mkdirSync, readFileSync } from "node:fs";
@@ -258,7 +259,7 @@ test("dashboard combines CRM and finance, keeps EUR metrics and shows open invoi
     },
   );
   for (const width of [2560, 1440, 390, 320]) {
-    await page.setViewportSize({ width, height: 1000 });
+    await resizeBeforeNavigation(page, { width, height: 1000 });
     await page.goto("/#/finance?year=2026&month=10&currency=USD");
     await expect(page).toHaveURL(
       /#\/dashboard\?year=2026&month=10&currency=USD$/,
@@ -612,7 +613,7 @@ test("expenses can be edited in place from the invoice list and report without l
     );
     await expect(page).toHaveURL(/#\/invoices\?category=payable/);
 
-    await page.setViewportSize({ width: 320, height: 900 });
+    await resizeBeforeNavigation(page, { width: 320, height: 900 });
     await page.goto(
       "/#/finance-customers?category=payable&year=2026&currency=USD&search=" +
         label,
@@ -710,7 +711,7 @@ test("reports keep currencies and years separate and drill into the selected inv
         .filter({ hasText: label })
         .click();
     for (const width of [1440, 768, 320]) {
-      await page.setViewportSize({ width, height: 1000 });
+      await resizeBeforeNavigation(page, { width, height: 1000 });
       await page.goto(
         "/#/finance-customers?year=2021&currency=EUR&category=revenue&status=all",
       );

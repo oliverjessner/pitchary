@@ -1,3 +1,4 @@
+import { resizeBeforeNavigation } from "./viewport.js";
 import { test, expect } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 
@@ -232,11 +233,7 @@ test("MCP activity table filters, paginates, translates and safely discloses act
   expect(calls.length).toBe(before + 1);
 
   language = "en";
-  await page.setViewportSize({ width: 390, height: 900 });
-  await expect(page.locator("[data-oj-sidebar-toggle]")).toHaveAttribute(
-    "aria-expanded",
-    "false",
-  );
+  await resizeBeforeNavigation(page, { width: 390, height: 900 });
   await page.reload();
   const englishTable = page.getByRole("table", {
     name: "MCP activities",

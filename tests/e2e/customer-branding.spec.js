@@ -1,3 +1,4 @@
+import { resizeBeforeNavigation } from "./viewport.js";
 import { test, expect } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { mkdirSync } from "node:fs";
@@ -20,7 +21,7 @@ test("customer icon refetch replaces an existing logo through Fetchary and persi
     });
     expect(response.ok()).toBe(true);
     const customer = await response.json();
-    await page.setViewportSize({ width, height: 1000 });
+    await resizeBeforeNavigation(page, { width, height: 1000 });
     await page.goto("/#/customers/" + customer.id);
     const image = page.getByAltText("Logo von " + customer.name);
     await expect(image).toBeVisible();
@@ -190,7 +191,7 @@ test("a customer email automatically supplies a persistent logo from the company
 }, testInfo) => {
   for (const width of [1440, 320]) {
     const name = `Automatisches Logo ${testInfo.project.name} ${width}`;
-    await page.setViewportSize({ width, height: 1000 });
+    await resizeBeforeNavigation(page, { width, height: 1000 });
     await page.goto("/#/customers");
     await page
       .getByRole("button", { name: "Kunde anlegen", exact: true })

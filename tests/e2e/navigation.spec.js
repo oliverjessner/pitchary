@@ -1,3 +1,4 @@
+import { resizeBeforeNavigation } from "./viewport.js";
 import { test, expect } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { mkdirSync } from "node:fs";
@@ -47,7 +48,7 @@ test("navigation omits Analytics in both languages and old links open the workin
   ]) {
     language = current;
     for (const width of [1440, 320]) {
-      await page.setViewportSize({ width, height: 900 });
+      await resizeBeforeNavigation(page, { width, height: 900 });
       await page.goto(
         `/?navigation=${language}-${width}#/analytics?customer_id=old-customer`,
       );

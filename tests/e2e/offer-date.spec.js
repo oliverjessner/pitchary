@@ -1,3 +1,4 @@
+import { resizeBeforeNavigation } from "./viewport.js";
 import { test, expect } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { randomUUID } from "node:crypto";
@@ -19,7 +20,7 @@ test("new, edited and batch offers accept historical business dates while preser
   await page.clock.setFixedTime(new Date("2026-11-08T23:30:00.000Z"));
   mkdirSync("artifacts/screenshots", { recursive: true });
   for (const width of [1440, 320]) {
-    await page.setViewportSize({ width, height: 1000 });
+    await resizeBeforeNavigation(page, { width, height: 1000 });
     await page.goto("/#/services/" + service.id);
     await page
       .getByRole("button", { name: "Angebot anlegen", exact: true })
