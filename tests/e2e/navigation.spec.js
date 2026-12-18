@@ -154,3 +154,37 @@ test("the sidebar keeps its route, focus and compact preference across renders",
   await page.reload();
   await expect(toggle).toHaveAttribute("aria-expanded", "true");
 });
+
+test("sidebar finishes its width transition without moving the page or changing the route", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.goto("/#/customers");
+  await expect(page.locator("#main")).toHaveAttribute("aria-busy", "false");
+  const sidebar = page.locator("[data-oj-sidebar]");
+  const toggle = sidebar.locator("[data-oj-sidebar-toggle]");
+  const initial = await sidebar.boundingBox();
+  for (const expanded of ["false", "true"]) {
+    await toggle.click();
+    await expect(toggle).toHaveAttribute("aria-expanded", expanded);
+    await sidebar.evaluate((node) =>
+      Promise.all(
+        node
+          .getAnimations({ subtree: true })
+          .map((animation) => animation.finished),
+      ),
+    );
+    const bounds = await sidebar.boundingBox();
+    if (expanded === "true") expect(bounds.width).toBeCloseTo(initial.width);
+    else expect(bounds.width).toBeLessThan(initial.width);
+    expect((await page.locator(".app-content").boundingBox()).x).toBeCloseTo(
+      bounds.width,
+    );
+    await expect(page).toHaveURL(/#\/customers$/);
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    ).toBe(true);
+  }
+});

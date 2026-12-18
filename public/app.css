@@ -12,6 +12,11 @@
   block-size: 100dvh;
   align-self: start;
 }
+/* Restore the saved width without animating the first route into place. */
+.app-shell:has(#main:empty) > .oj-sidebar {
+  --oj-duration-normal: 0s;
+  --oj-duration-fast: 0s;
+}
 .brand-subtitle {
   display: block;
   margin-block-start: var(--oj-space-2);
