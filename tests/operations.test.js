@@ -142,7 +142,7 @@ test("online backup includes WAL data; restore validates and never overwrites fi
   );
 });
 test("asset synchronization is reproducible and includes notices and local fonts", () => {
-  const directory = path.join(projectRoot, "public/vendor/oj-designsystem");
+  const directory = path.join(projectRoot, "public/vendor/oli-designsystem");
   const before = readFileSync(path.join(directory, "styles.css"));
   const result = spawnSync(
     process.execPath,
@@ -154,7 +154,7 @@ test("asset synchronization is reproducible and includes notices and local fonts
   assert.deepEqual(
     before,
     readFileSync(
-      path.join(projectRoot, "node_modules/oj-designsystem/dist/styles.css"),
+      path.join(projectRoot, "node_modules/oli-designsystem/dist/styles.css"),
     ),
   );
   assert.match(readFileSync(path.join(directory, "LICENSE"), "utf8"), /MIT/);

@@ -1,3 +1,4 @@
+import { resizeBeforeNavigation } from "./viewport.js";
 import { test, expect } from "@playwright/test";
 
 test("service table displays zero, repeated and archived customer pitches on desktop and mobile", async ({
@@ -53,7 +54,7 @@ test("service table displays zero, repeated and archived customer pitches on des
     200,
   );
   for (const width of [1440, 320]) {
-    await page.setViewportSize({ width, height: 1000 });
+    await resizeBeforeNavigation(page, { width, height: 1000 });
     await page.goto("/#/services");
     await page.getByLabel("Suchen", { exact: true }).fill(suffix);
     const table = page.getByRole("table", {

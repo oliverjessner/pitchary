@@ -44,6 +44,7 @@ test("the Follow-up badge appears only after five full days in Open, even withou
   });
   await page.setViewportSize({ width: 320, height: 900 });
   await page.goto("/#/pipeline");
+  await page.locator("[data-oj-sidebar-toggle]").click();
   const badge = (label) =>
     page
       .locator(".offer-card")

@@ -7,6 +7,9 @@ import net from "node:net";
 import { buildApp } from "../../src/server/app.js";
 import { createScreenshotApp } from "../../scripts/screenshot-demo.js";
 
+// Exercise the real sidebar transition before auditing the final contrast.
+test.use({ reducedMotion: "no-preference" });
+
 const theme = (page) => page.locator("html");
 const choice = (page, name) => page.getByRole("radio", { name, exact: true });
 const selectTheme = (page, name) =>
@@ -412,6 +415,15 @@ for (const selected of ["light", "dark"]) {
       await page.goto(origin + "/#/finance-settings");
       await ready(page);
       await page.setViewportSize({ width: 320, height: 1000 });
+      // Measure contrast after the library has finished fading out labels.
+      await expect(page.locator("[data-oj-sidebar-toggle]")).toHaveAttribute(
+        "aria-expanded",
+        "false",
+      );
+      await expect(page.locator(".oj-sidebar-brand > span")).toHaveCSS(
+        "opacity",
+        "0",
+      );
       await check(page);
       await screenshot(page, `${selected}-appearance-320`, testInfo);
       expect(errors).toEqual([]);

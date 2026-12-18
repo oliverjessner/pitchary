@@ -1,3 +1,4 @@
+import { resizeBeforeNavigation } from "./viewport.js";
 import { test, expect } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { invoicePDF } from "../fixtures/finance-pdf.js";
@@ -57,7 +58,7 @@ test("customer list persists invoice-based lead/customer classification after in
         .customer_type,
     ).toBe("lead");
     for (const width of [1440, 320]) {
-      await page.setViewportSize({ width, height: 900 });
+      await resizeBeforeNavigation(page, { width, height: 900 });
       await page.goto("/#/customers");
       await page.getByLabel("Suchen", { exact: true }).fill(prefix);
       const table = page.getByRole("table", { name: "Kunden", exact: true });

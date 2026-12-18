@@ -11,7 +11,7 @@
     <title>Pitchary</title>
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <script src="/js/theme-init.js"></script>
-    <link rel="stylesheet" href="/vendor/oj-designsystem/styles.css" />
+    <link rel="stylesheet" href="/vendor/oli-designsystem/styles.css" />
     <link rel="stylesheet" href="/app.css" />
     <link rel="stylesheet" href="/finance.css" />
     <script type="module" src="/js/app.js"></script>
@@ -21,8 +21,12 @@
       ><span data-i18n="Zum Inhalt">Zum Inhalt</span></a
     >
     <div class="app-shell">
-      <aside class="app-sidebar">
-        <a class="brand oj-link" href="#/dashboard"
+      <aside
+        class="oj-sidebar"
+        data-oj-sidebar
+        data-oj-sidebar-storage-key="pitchary.sidebar.collapsed"
+      >
+        <a class="oj-sidebar-brand" href="#/dashboard"
           ><img src="/favicon.svg" alt="" width="32" height="32" /><span
             >pitchary<span class="brand-subtitle oj-muted"
               ><span data-i18n="CRM &amp; Finanzen"
@@ -64,16 +68,29 @@
             ><i class="fa-solid fa-list-check" aria-hidden="true"></i
             ><span data-i18n="MCP-Aktivitäten">MCP-Aktivitäten</span></a
           >
+        </nav>
+        <div class="oj-sidebar-footer">
           <a class="oj-nav-link" href="#/finance-settings"
             ><i class="fa-solid fa-gear" aria-hidden="true"></i
             ><span data-i18n="Einstellungen">Einstellungen</span></a
           >
-        </nav>
-        <div class="sidebar-footer oj-small oj-muted">
-          <i class="fa-solid fa-lock" aria-hidden="true"></i
-          ><span data-i18n="Lokal auf deinem Rechner"
-            >Lokal auf deinem Rechner</span
-          >
+          <button type="button" class="oj-nav-link" data-oj-sidebar-toggle>
+            <i class="fa-solid fa-angles-left" aria-hidden="true"></i>
+            <span
+              class="oj-sidebar-collapse-label"
+              data-i18n="Leiste einklappen"
+              >Leiste einklappen</span
+            >
+            <span class="oj-sidebar-expand-label" data-i18n="Leiste ausklappen"
+              >Leiste ausklappen</span
+            >
+          </button>
+          <div class="local-notice oj-small oj-muted">
+            <i class="fa-solid fa-lock" aria-hidden="true"></i
+            ><span data-i18n="Lokal auf deinem Rechner"
+              >Lokal auf deinem Rechner</span
+            >
+          </div>
         </div>
       </aside>
       <div class="app-content">

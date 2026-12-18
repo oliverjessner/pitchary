@@ -1,3 +1,4 @@
+import { resizeBeforeNavigation } from "./viewport.js";
 import { test, expect } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import AxeBuilder from "@axe-core/playwright";
@@ -29,7 +30,7 @@ test("offer dialog reviews each customer, aligns prices and keeps actions visibl
     [737, 705],
     [390, 844],
   ]) {
-    await page.setViewportSize({ width, height });
+    await resizeBeforeNavigation(page, { width, height });
     await page.goto(origin + "/#/services/" + service.id);
     const opener = page.getByRole("button", {
       name: "Angebot anlegen",
@@ -182,6 +183,7 @@ test("the pipeline creates one offer per selected customer for the chosen servic
   const second = await create("customers", prefix + " B");
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/#/pipeline");
+  await page.locator("[data-oj-sidebar-toggle]").click();
   await page.getByRole("button", { name: "Neues Angebot" }).click();
   const dialog = page.getByRole("dialog", { name: "Neues Angebot" });
   await dialog.locator(".oj-multiselect-trigger").click();
@@ -320,7 +322,7 @@ test("one-customer dialog stays compact with an explicit offer count", async ({
     [737, 705],
     [390, 844],
   ]) {
-    await page.setViewportSize({ width, height });
+    await resizeBeforeNavigation(page, { width, height });
     await page.goto(origin + "/#/services/" + service.id);
     await page
       .getByRole("button", { name: "Angebot anlegen", exact: true })
@@ -373,6 +375,7 @@ test("English customer picker enforces the batch limit and supports correcting t
     }),
   );
   await page.goto("/#/services/" + service.id);
+  await page.locator("[data-oj-sidebar-toggle]").click();
   await page.getByRole("button", { name: "Create offer", exact: true }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel("Offer price", { exact: true }).fill("75.50");

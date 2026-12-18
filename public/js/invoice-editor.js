@@ -15,7 +15,7 @@ import { logoEditor, billingAddress } from "./customer-branding.js";
 import { showForm } from "./dialogs.js";
 import { invoiceLines } from "./invoice-lines.js";
 import { defaultInvoiceSubject } from "./invoice-subject.js";
-import { confirmDialog, toast } from "../vendor/oj-designsystem/index.js";
+import { confirmDialog, toast } from "../vendor/oli-designsystem/index.js";
 
 const base = "/finance/creation";
 const tell = (message) => toast(message, { dismissLabel: t("Schließen") });

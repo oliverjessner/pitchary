@@ -119,6 +119,7 @@ test("archive all respects the visible phase, protects unbilled work and allows 
   }
   await page.setViewportSize({ width: 320, height: 800 });
   await page.goto("/#/pipeline");
+  await page.locator("[data-oj-sidebar-toggle]").click();
   await page
     .getByLabel("Suchen", { exact: true })
     .fill(customer.name + " Visible");

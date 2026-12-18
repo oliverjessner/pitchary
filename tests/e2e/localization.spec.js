@@ -254,8 +254,8 @@ test("language selection persists and translates every screen and form without c
       "Invoices",
       "Reports",
       "MCP activities",
-      "Settings",
     ]);
+    await expect(page.locator(".oj-sidebar-footer a")).toHaveText("Settings");
     await expect(
       page.getByRole("link", { name: "Skip to content", exact: true }),
     ).toHaveAttribute("href", "#main");

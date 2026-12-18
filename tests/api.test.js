@@ -98,7 +98,7 @@ test("local host, origin, cross-site requests and CSP protect the single-user AP
   assert.equal(ok.statusCode, 200);
   assert.match(ok.headers["content-security-policy"], /script-src 'self'/);
   assert.equal(
-    (await app.inject("/vendor/oj-designsystem/index.js")).statusCode,
+    (await app.inject("/vendor/oli-designsystem/index.js")).statusCode,
     200,
   );
   assert.equal((await app.inject("/api/customers")).json().length, 0);

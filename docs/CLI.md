@@ -6,7 +6,7 @@ Node.js 26 wird benötigt. Abhängigkeiten und lokale Designsystem-Assets instal
 npm install
 ```
 
-Auf die neueste veröffentlichte OJ-Designsystem-Version aktualisieren, einschließlich Lockfile und lokaler Browser-Assets:
+Die festgelegte Version von `oli-designsystem` (1.1.0) installieren und die lokalen Browser-Assets synchronisieren
 
 ```sh
 npm run update:designsystem

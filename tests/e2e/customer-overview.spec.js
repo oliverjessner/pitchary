@@ -1,3 +1,4 @@
+import { resizeBeforeNavigation } from "./viewport.js";
 import { test, expect } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { mkdirSync } from "node:fs";
@@ -129,13 +130,17 @@ test("customer overview combines branding, contacts, offer history and editable 
   try {
     mkdirSync("artifacts/screenshots", { recursive: true });
     for (const width of [1440, 390, 320]) {
-      await page.setViewportSize({ width, height: 1000 });
+      await resizeBeforeNavigation(page, { width, height: 1000 });
       await page.goto("/#/customers/" + customer.id);
       await expect(page.getByRole("heading", { level: 1 })).toHaveText(
         customer.name,
       );
       await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
-      await expect(navigation.getByRole("link")).toHaveCount(8);
+      await expect(navigation.getByRole("link")).toHaveCount(7);
+      await expect(page.locator(".oj-sidebar-footer a")).toHaveAttribute(
+        "href",
+        "#/finance-settings",
+      );
       await expect(
         navigation.getByRole("link", { name: "Kunden", exact: true }),
       ).toHaveAttribute("aria-current", "page");
@@ -419,6 +424,7 @@ test("customers without invoices and archived customer history remain accessible
   });
   await page.setViewportSize({ width: 320, height: 800 });
   await page.goto("/#/customers/" + customer.id);
+  await page.locator("[data-oj-sidebar-toggle]").click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
     customer.name,
   );
@@ -480,7 +486,7 @@ test("customer details show saved billing data, including partial addresses, wit
   });
   const data = section(page, "Kundendaten");
   for (const width of [1440, 320]) {
-    await page.setViewportSize({ width, height: 900 });
+    await resizeBeforeNavigation(page, { width, height: 900 });
     await page.goto("/#/customers/" + customer.id);
     for (const field of [
       "customer_number",

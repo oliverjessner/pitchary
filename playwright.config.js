@@ -13,6 +13,8 @@ export default defineConfig({
     baseURL: "http://127.0.0.1:3217",
     timezoneId: "Europe/Vienna",
     locale: "de-AT",
+    // Capture stable layout and contrast when tests resize the window.
+    reducedMotion: "reduce",
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
   },

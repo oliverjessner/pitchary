@@ -251,6 +251,8 @@ test("pipeline tag multiselect combines tags, search, status and archives with k
   expect((await request.delete("/api/service-tags/" + unused.id)).ok()).toBe(
     true,
   );
+  // Leave the sidebar reachable while the picker is open for the route change.
+  await page.setViewportSize({ width: 1440, height: 1000 });
   await page.reload();
   await expect(trigger).toHaveAccessibleName("Tags Alle Tags");
   await trigger.click();

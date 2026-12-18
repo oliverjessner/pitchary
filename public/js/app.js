@@ -1,5 +1,11 @@
+import { sidebar, cleanupSidebar } from "./sidebar.js";
 import { t } from "./i18n.js";
-import { initOJ, toast } from "../vendor/oj-designsystem/index.js";
+import {
+  initOJ,
+  setSidebarCollapsed,
+  initTooltips,
+  toast,
+} from "../vendor/oli-designsystem/index.js";
 import { el, heading, button } from "./dom.js";
 import { createActions } from "./dialogs.js";
 import * as views from "./views.js";
@@ -14,6 +20,15 @@ for (const node of document.querySelectorAll("[data-i18n]"))
   node.textContent = t(node.dataset.i18n);
 for (const node of document.querySelectorAll("[data-i18n-aria-label]"))
   node.setAttribute("aria-label", t(node.dataset.i18nAriaLabel));
+document.querySelector(".local-notice").dataset.ojTooltip = t(
+  "Lokal auf deinem Rechner",
+);
+const cleanupNotice = initTooltips(sidebar);
+const narrow = matchMedia("(max-width: 35rem)");
+const onResize = (event) => {
+  if (event.matches) setSidebarCollapsed(sidebar, true);
+};
+narrow.addEventListener("change", onResize);
 const description = document.querySelector('meta[name="description"]');
 if (description)
   description.content = t(
@@ -21,42 +36,7 @@ if (description)
   );
 const main = document.querySelector("#main");
 let cleanup = () => {},
-  generation = 0,
-  navigationFrame = 0;
-function revealPipelineNavigation(token) {
-  if (
-    !main.classList.contains("view-pipeline") ||
-    !window.matchMedia("(max-width: 700px)").matches
-  )
-    return;
-  document.fonts.ready.then(() => {
-    if (token !== generation) return;
-    cancelAnimationFrame(navigationFrame);
-    navigationFrame = requestAnimationFrame(() => {
-      navigationFrame = 0;
-      if (
-        token !== generation ||
-        !main.classList.contains("view-pipeline") ||
-        !window.matchMedia("(max-width: 700px)").matches
-      )
-        return;
-      const current = document.querySelector(
-        '.oj-sidebar-nav a[aria-current="page"]',
-      );
-      if (!current) return;
-      const nav = current.parentElement,
-        target = current.getBoundingClientRect(),
-        bounds = nav.getBoundingClientRect();
-      const left =
-        target.left < bounds.left
-          ? target.left - bounds.left
-          : target.right > bounds.right
-            ? target.right - bounds.right
-            : 0;
-      if (left) nav.scrollBy({ left, behavior: "instant" });
-    });
-  });
-}
+  generation = 0;
 const navigate = (path) => {
   location.hash = "#" + path;
 };
@@ -82,7 +62,6 @@ function safeActions(actions) {
 }
 const guarded = safeActions(actions);
 async function render(focus = true) {
-  cancelAnimationFrame(navigationFrame);
   const token = ++generation;
   const [route, query = ""] = (location.hash.slice(1) || "/dashboard").split(
     "?",
@@ -169,8 +148,10 @@ async function render(focus = true) {
         ? "customers"
         : section === "relationships"
           ? "pipeline"
-          : section;
-    document.querySelectorAll(".oj-sidebar-nav a").forEach((a) => {
+          : section === "invoice-editor"
+            ? "invoices"
+            : section;
+    sidebar.querySelectorAll("a.oj-nav-link").forEach((a) => {
       if (a.hash === "#/" + activeSection)
         a.setAttribute("aria-current", "page");
       else a.removeAttribute("aria-current");
@@ -206,7 +187,6 @@ async function render(focus = true) {
     if (token === generation) {
       main.classList.toggle("view-pipeline", section === "pipeline");
       main.classList.toggle("view-dashboard", section === "dashboard");
-      if (section === "pipeline") revealPipelineNavigation(token);
       main.setAttribute("aria-busy", "false");
     }
   }
@@ -238,7 +218,9 @@ window.addEventListener("hashchange", () => render());
 window.addEventListener("pagehide", (event) => {
   if (event.persisted) return;
   cleanup();
+  narrow.removeEventListener("change", onResize);
+  cleanupNotice();
+  cleanupSidebar();
   cleanupTheme();
 });
-window.addEventListener("resize", () => revealPipelineNavigation(generation));
 await render();

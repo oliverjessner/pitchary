@@ -8,7 +8,7 @@ import {
   decimal,
   icon,
 } from "./dom.js";
-import { createMultiselect } from "../vendor/oj-designsystem/index.js";
+import { createMultiselect } from "../vendor/oli-designsystem/index.js";
 import { today } from "./calendar.js";
 import { t } from "./i18n.js";
 function setText(node, value) {

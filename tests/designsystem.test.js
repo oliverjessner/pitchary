@@ -17,8 +17,8 @@ async function fixture(t) {
     path.join(tmpdir(), "pitchary-designsystem-"),
   );
   t.after(() => rm(directory, { recursive: true, force: true }));
-  const source = path.join(directory, "node_modules/oj-designsystem");
-  const destination = path.join(directory, "public/vendor/oj-designsystem");
+  const source = path.join(directory, "node_modules/oli-designsystem");
+  const destination = path.join(directory, "public/vendor/oli-designsystem");
   await mkdir(path.join(source, "dist/assets/fonts"), { recursive: true });
   await mkdir(destination, { recursive: true });
   await writeFile(path.join(source, "package.json"), '{"version":"0.3.0"}');
@@ -60,7 +60,7 @@ test("design system updates replace old assets and preserve local fonts and noti
   );
   assert.equal((await readdir(f.destination)).includes("obsolete.js"), false);
   assert.deepEqual(await readdir(path.dirname(f.destination)), [
-    "oj-designsystem",
+    "oli-designsystem",
   ]);
 });
 
@@ -68,14 +68,14 @@ test("the shipped browser assets match the installed design system and expose it
   const root = new URL("../", import.meta.url);
   const metadata = JSON.parse(
     await readFile(
-      new URL("node_modules/oj-designsystem/package.json", root),
+      new URL("node_modules/oli-designsystem/package.json", root),
       "utf8",
     ),
   );
   assert.equal(
     (
       await readFile(
-        new URL("public/vendor/oj-designsystem/VERSION", root),
+        new URL("public/vendor/oli-designsystem/VERSION", root),
         "utf8",
       )
     ).trim(),
@@ -88,16 +88,19 @@ test("the shipped browser assets match the installed design system and expose it
     "theme-init.js",
   ]) {
     assert.deepEqual(
-      await readFile(new URL("public/vendor/oj-designsystem/" + name, root)),
+      await readFile(new URL("public/vendor/oli-designsystem/" + name, root)),
       await readFile(
-        new URL("node_modules/oj-designsystem/dist/" + name, root),
+        new URL("node_modules/oli-designsystem/dist/" + name, root),
       ),
       name,
     );
   }
-  const api = await import("../public/vendor/oj-designsystem/index.js");
+  assert.equal(metadata.version, "1.1.0");
+  const api = await import("../public/vendor/oli-designsystem/index.js");
   for (const name of [
     "initOJ",
+    "initSidebars",
+    "setSidebarCollapsed",
     "initTheme",
     "applyTheme",
     "createAboutPanel",
@@ -122,7 +125,7 @@ test("incomplete design system packages leave the working assets intact", async 
     "old module",
   );
   assert.deepEqual(await readdir(path.dirname(f.destination)), [
-    "oj-designsystem",
+    "oli-designsystem",
   ]);
 });
 

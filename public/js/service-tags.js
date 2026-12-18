@@ -1,4 +1,4 @@
-import { createMultiselect } from "../vendor/oj-designsystem/index.js";
+import { createMultiselect } from "../vendor/oli-designsystem/index.js";
 import { el } from "./dom.js";
 import { t } from "./i18n.js";
 let pickerNumber = 0;

@@ -1,4 +1,4 @@
-import { createAboutModal, toast } from "../vendor/oj-designsystem/index.js";
+import { createAboutModal, toast } from "../vendor/oli-designsystem/index.js";
 import { api } from "./api.js";
 import { getLanguage, t } from "./i18n.js";
 

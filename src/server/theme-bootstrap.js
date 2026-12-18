@@ -1,8 +1,11 @@
 import { readFileSync } from "node:fs";
-import { DEFAULT_THEME_STORAGE_KEY } from "oj-designsystem";
+import { DEFAULT_THEME_STORAGE_KEY } from "oli-designsystem";
 
 const sharedBootstrap = readFileSync(
-  new URL("../../public/vendor/oj-designsystem/theme-init.js", import.meta.url),
+  new URL(
+    "../../public/vendor/oli-designsystem/theme-init.js",
+    import.meta.url,
+  ),
   "utf8",
 );
 

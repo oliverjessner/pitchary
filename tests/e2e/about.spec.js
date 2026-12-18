@@ -20,8 +20,8 @@ async function fixture(page, { language = "de", theme = null } = {}) {
   return app;
 }
 async function check(page) {
-  const mark = await page.locator(".brand > img").boundingBox();
-  const wordmark = await page.locator(".brand > span").boundingBox();
+  const mark = await page.locator(".oj-sidebar-brand > img").boundingBox();
+  const wordmark = await page.locator(".oj-sidebar-brand > span").boundingBox();
   expect(mark).toMatchObject({ width: 32, height: 32 });
   expect(mark.y + mark.height / 2).toBeCloseTo(
     wordmark.y + wordmark.height / 2,
@@ -71,7 +71,7 @@ for (const scheme of ["light", "dark"]) {
         "/favicon.svg",
       );
       for (const logo of [
-        page.locator(".brand > img"),
+        page.locator(".oj-sidebar-brand > img"),
         modal(page).locator("img"),
       ]) {
         await expect(logo).toHaveAttribute("src", "/favicon.svg");
@@ -140,6 +140,10 @@ for (const scheme of ["light", "dark"]) {
       await expect(modal(page)).not.toBeVisible();
       await expect(trigger(page)).toBeFocused();
       await page.setViewportSize({ width: 320, height: 740 });
+      await expect(page.locator("[data-oj-sidebar-toggle]")).toHaveAttribute(
+        "aria-expanded",
+        "false",
+      );
       await trigger(page).click();
       await expect(modal(page)).toBeVisible();
       await check(page);
@@ -272,6 +276,9 @@ for (const size of [
     await page.setViewportSize(size);
     const app = await fixture(page);
     try {
+      const toggle = page.locator("[data-oj-sidebar-toggle]");
+      await expect(toggle).toHaveAttribute("aria-expanded", "true");
+      if (size.width === 320) await toggle.click();
       await trigger(page).click();
       await expect(modal(page)).toBeVisible();
       await expect(modal(page).getByRole("button")).toHaveText([
