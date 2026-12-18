@@ -63,6 +63,7 @@ export async function generateScreenshots() {
       } else await route.continue();
     });
     await context.addInitScript((iso) => {
+      localStorage.setItem("pitchary.sidebar.collapsed", "true");
       const NativeDate = Date;
       const time = NativeDate.parse(iso);
       window.Date = class extends NativeDate {
@@ -87,6 +88,10 @@ export async function generateScreenshots() {
     );
     const ready = async () => {
       await expect(page.locator("#main")).toHaveAttribute("aria-busy", "false");
+      await expect(page.locator("[data-oj-sidebar-toggle]")).toHaveAttribute(
+        "aria-expanded",
+        "false",
+      );
       const title = page.locator("#main h1:visible");
       await expect(title).toBeVisible();
       await expect(title).not.toHaveText(
@@ -134,12 +139,6 @@ export async function generateScreenshots() {
       const name = href.slice(2).split("?")[0].replaceAll("/", "-");
       await page.goto(origin + "/" + href);
       await capture(name);
-      if (name === "dashboard") {
-        const toggle = page.locator("[data-oj-sidebar-toggle]");
-        await toggle.click();
-        await capture("dashboard-collapsed");
-        await toggle.click();
-      }
       const tabs = await page
         .locator('#main [role="tab"]')
         .evaluateAll((nodes) =>
