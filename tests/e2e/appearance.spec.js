@@ -412,6 +412,15 @@ for (const selected of ["light", "dark"]) {
       await page.goto(origin + "/#/finance-settings");
       await ready(page);
       await page.setViewportSize({ width: 320, height: 1000 });
+      // Measure contrast after the library has finished fading out labels.
+      await expect(page.locator("[data-oj-sidebar-toggle]")).toHaveAttribute(
+        "aria-expanded",
+        "false",
+      );
+      await expect(page.locator(".oj-sidebar-brand > span")).toHaveCSS(
+        "opacity",
+        "0",
+      );
       await check(page);
       await screenshot(page, `${selected}-appearance-320`, testInfo);
       expect(errors).toEqual([]);
