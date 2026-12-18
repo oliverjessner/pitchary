@@ -151,6 +151,10 @@ test("original pitch channel can be corrected after a pitch with cancel, failure
     ).ok(),
   ).toBe(true);
   await page.setViewportSize({ width: 390, height: 1000 });
+  await expect(page.locator("[data-oj-sidebar-toggle]")).toHaveAttribute(
+    "aria-expanded",
+    "false",
+  );
   await page.reload();
   await edit.click();
   await expect(channel).toHaveValue("linkedin");

@@ -58,6 +58,10 @@ test("services remember the sales filter with search, archive and language chang
     route.fulfill({ json: { language: "en" } }),
   );
   await page.setViewportSize({ width: 320, height: 900 });
+  await expect(page.locator("[data-oj-sidebar-toggle]")).toHaveAttribute(
+    "aria-expanded",
+    "false",
+  );
   await page.reload();
   const english = page.getByLabel("Sales status");
   await expect(english).toHaveValue("unsold");
