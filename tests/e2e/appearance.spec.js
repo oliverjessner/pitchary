@@ -7,6 +7,9 @@ import net from "node:net";
 import { buildApp } from "../../src/server/app.js";
 import { createScreenshotApp } from "../../scripts/screenshot-demo.js";
 
+// Exercise the real sidebar transition before auditing the final contrast.
+test.use({ reducedMotion: "no-preference" });
+
 const theme = (page) => page.locator("html");
 const choice = (page, name) => page.getByRole("radio", { name, exact: true });
 const selectTheme = (page, name) =>

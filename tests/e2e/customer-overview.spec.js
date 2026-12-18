@@ -135,7 +135,11 @@ test("customer overview combines branding, contacts, offer history and editable 
         customer.name,
       );
       await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
-      await expect(navigation.getByRole("link")).toHaveCount(8);
+      await expect(navigation.getByRole("link")).toHaveCount(7);
+      await expect(page.locator(".oj-sidebar-footer a")).toHaveAttribute(
+        "href",
+        "#/finance-settings",
+      );
       await expect(
         navigation.getByRole("link", { name: "Kunden", exact: true }),
       ).toHaveAttribute("aria-current", "page");
