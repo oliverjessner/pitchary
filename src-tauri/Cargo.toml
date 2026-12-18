@@ -1,6 +1,6 @@
 [package]
 name = "pitchary"
-version = "2.1.0"
+version = "2.1.1"
 description = "Local customer, sales and invoice management"
 authors = ["Oliver Jessner"]
 edition = "2021"
