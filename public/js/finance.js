@@ -2,7 +2,7 @@ import { api } from "./api.js";
 import { t, getLocale } from "./i18n.js";
 import { appSettings } from "./app-settings.js";
 import { showForm } from "./dialogs.js";
-import { toast, confirmDialog } from "../vendor/oj-designsystem/index.js";
+import { toast, confirmDialog } from "../vendor/oli-designsystem/index.js";
 import {
   el,
   icon,

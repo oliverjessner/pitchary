@@ -127,12 +127,12 @@ test("desktop navigation stays visible while content scrolls", async ({
   await page.goto("http://127.0.0.1:3218/#/activities");
   await expect(page.locator("#main")).toHaveAttribute("aria-busy", "false");
   await page.evaluate(() => document.fonts.ready);
-  const sidebar = page.locator(".app-sidebar");
+  const sidebar = page.locator(".oj-sidebar");
   await expect(page.locator(".app-topbar, a[href='#/new-offer']")).toHaveCount(
     0,
   );
   const navigation = page.getByRole("navigation", { name: "Hauptnavigation" });
-  await expect(navigation.getByRole("link")).toHaveCount(8);
+  await expect(navigation.getByRole("link")).toHaveCount(7);
   await expect(
     navigation.getByRole("link", { name: "Auswertung", exact: true }),
   ).toHaveAttribute("href", "#/finance-customers");
@@ -155,7 +155,7 @@ test("desktop navigation stays visible while content scrolls", async ({
   await expect(
     page.getByRole("navigation", { name: "Hauptnavigation" }),
   ).toBeInViewport();
-  await expect(page.locator(".sidebar-footer")).toBeInViewport();
+  await expect(page.locator(".oj-sidebar-footer")).toBeInViewport();
   mkdirSync("artifacts/screenshots", { recursive: true });
   await page.screenshot({
     path: `artifacts/screenshots/${testInfo.project.name}-1440-sidebar-scrolled.png`,
@@ -168,11 +168,13 @@ test("desktop navigation stays visible while content scrolls", async ({
   expect(
     await nav.evaluate((node) => node.scrollHeight > node.clientHeight),
   ).toBe(true);
-  await nav.getByRole("link", { name: "Einstellungen", exact: true }).focus();
+  await sidebar
+    .getByRole("link", { name: "Einstellungen", exact: true })
+    .focus();
   await expect(
-    nav.getByRole("link", { name: "Einstellungen", exact: true }),
+    sidebar.getByRole("link", { name: "Einstellungen", exact: true }),
   ).toBeInViewport();
-  await expect(page.locator(".sidebar-footer")).toBeInViewport();
+  await expect(page.locator(".oj-sidebar-footer")).toBeInViewport();
   await page.screenshot({
     path: `artifacts/screenshots/${testInfo.project.name}-1000-sidebar-short.png`,
   });
@@ -186,7 +188,7 @@ test("desktop navigation stays visible while content scrolls", async ({
       () => document.documentElement.scrollWidth <= innerWidth + 1,
     ),
   ).toBe(true);
-  expect((await sidebar.boundingBox()).height).toBeLessThan(400);
+  expect((await sidebar.boundingBox()).height).toBe(800);
   await page.getByRole("link", { name: "Dashboard", exact: true }).click();
   await expect(
     page.getByRole("heading", { name: "Dashboard", exact: true }),
@@ -241,10 +243,13 @@ test("pipeline heading, filters and toolbar stay fixed while the board scrolls",
     await page.goto("/#/pipeline?status=open");
     await page.evaluate(() => document.fonts.ready);
     if (width <= 700) {
+      const toggle = page.locator("[data-oj-sidebar-toggle]");
+      if ((await toggle.getAttribute("aria-expanded")) === "true")
+        await toggle.click();
       const nav = page.getByRole("navigation", { name: "Hauptnavigation" });
       const current = nav.getByRole("link", { name: "Pipeline", exact: true });
       expect(
-        await nav.evaluate((node) => node.scrollWidth > node.clientWidth),
+        await nav.evaluate((node) => node.scrollWidth <= node.clientWidth),
       ).toBe(true);
       await expect(current).toBeInViewport();
       const navBounds = await nav.boundingBox(),

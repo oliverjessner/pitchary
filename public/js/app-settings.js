@@ -1,7 +1,7 @@
 import {
   createAppSettings,
   initTheme,
-} from "../vendor/oj-designsystem/index.js";
+} from "../vendor/oli-designsystem/index.js";
 import { appIdentity, showAbout } from "./about.js";
 import { api } from "./api.js";
 import { button, el } from "./dom.js";

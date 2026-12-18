@@ -37,7 +37,7 @@ test("appearance validates independently, preserves language and business data, 
       bootstrap.body.endsWith(
         readFileSync(
           new URL(
-            "../public/vendor/oj-designsystem/theme-init.js",
+            "../public/vendor/oli-designsystem/theme-init.js",
             import.meta.url,
           ),
           "utf8",
@@ -78,7 +78,7 @@ test("appearance validates independently, preserves language and business data, 
   const html = (await app.inject("/")).body;
   assert.ok(
     html.indexOf('src="/js/theme-init.js"') <
-      html.indexOf('href="/vendor/oj-designsystem/styles.css"'),
+      html.indexOf('href="/vendor/oli-designsystem/styles.css"'),
   );
   assert.doesNotMatch(html, /<html[^>]+data-oj-theme=/);
 });
@@ -137,7 +137,7 @@ test("schema 17 migration preserves contacts and preferences while MCP cannot ch
 
 test("local appearance CSS uses declared semantic tokens and retains Pitchary's accent", () => {
   const shared = readFileSync(
-    new URL("../public/vendor/oj-designsystem/styles.css", import.meta.url),
+    new URL("../public/vendor/oli-designsystem/styles.css", import.meta.url),
     "utf8",
   );
   const declared = new Set(

@@ -48,6 +48,8 @@ export default {
   Rechnungen: "Invoices",
   Auswertung: "Reports",
   Einstellungen: "Settings",
+  "Leiste einklappen": "Collapse sidebar",
+  "Leiste ausklappen": "Expand sidebar",
   Hauptnavigation: "Main navigation",
   "Lokal auf deinem Rechner": "Local on your computer",
   "Pitchary – Kunden, Angebote und Finanzen lokal verwalten.":

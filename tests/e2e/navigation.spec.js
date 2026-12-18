@@ -57,8 +57,8 @@ test("navigation omits Analytics in both languages and old links open the workin
         "Dashboard",
       );
       await expect(page.locator("#main")).toHaveAttribute("aria-busy", "false");
-      const nav = page.locator(".oj-sidebar-nav");
-      await expect(nav.getByRole("link")).toHaveText(labels);
+      const nav = page.locator(".oj-sidebar");
+      await expect(nav.locator("a.oj-nav-link")).toHaveText(labels);
       await expect(
         nav.getByRole("link", { name: "Analytics", exact: true }),
       ).toHaveCount(0);
@@ -89,4 +89,68 @@ test("navigation omits Analytics in both languages and old links open the workin
     }
   }
   expect(errors).toEqual([]);
+});
+
+test("the sidebar keeps its route, focus and compact preference across renders", async ({
+  page,
+}, testInfo) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/#/pipeline");
+  const sidebar = page.locator("[data-oj-sidebar]");
+  const toggle = sidebar.locator("[data-oj-sidebar-toggle]");
+  const content = page.locator(".app-content");
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+  await expect(sidebar.locator('[aria-current="page"]')).toHaveAttribute(
+    "href",
+    "#/pipeline",
+  );
+  await expect(sidebar.getByText("Lokal auf deinem Rechner")).toBeVisible();
+  const expanded = (await content.boundingBox()).width;
+  await toggle.focus();
+  await page.keyboard.press("Space");
+  await expect(toggle).toBeFocused();
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  await expect(toggle).toHaveAccessibleName("Leiste ausklappen");
+  expect((await content.boundingBox()).width).toBeGreaterThan(expanded);
+  expect(
+    await page.evaluate(() =>
+      localStorage.getItem("pitchary.sidebar.collapsed"),
+    ),
+  ).toBe("true");
+  const invoices = sidebar.locator('a[href="#/invoices"]');
+  await invoices.focus();
+  const tooltip = page.getByRole("tooltip").filter({ hasText: "Rechnungen" });
+  await expect(tooltip).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(tooltip).toBeHidden();
+  await invoices.press("Enter");
+  await expect(invoices).toHaveAttribute("aria-current", "page");
+  await page.reload();
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  await expect(invoices).toHaveAttribute("aria-current", "page");
+  for (const scheme of ["light", "dark"]) {
+    await page.emulateMedia({ colorScheme: scheme });
+    for (const mode of ["collapsed", "expanded"]) {
+      if (
+        ((await toggle.getAttribute("aria-expanded")) === "true") !==
+        (mode === "expanded")
+      )
+        await toggle.click();
+      await page.mouse.move(0, 0);
+      await page.keyboard.press("Escape");
+      await page.evaluate(() => document.fonts.ready);
+      await page.screenshot({
+        path: `artifacts/screenshots/${testInfo.project.name}-invoices-${scheme}-${mode}.png`,
+        animations: "disabled",
+      });
+    }
+  }
+  await sidebar.locator(".oj-sidebar-footer a").click();
+  await expect(sidebar.locator('[aria-current="page"]')).toHaveAttribute(
+    "href",
+    "#/finance-settings",
+  );
+  await page.reload();
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
 });

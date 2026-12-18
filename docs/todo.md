@@ -21,7 +21,7 @@ Pitchary verwendet unter anderem:
 - SQLite über `node:sqlite`
 - Tauri 2 für die Desktop-Anwendung
 - Vanilla JavaScript, HTML und CSS
-- `oj-designsystem`
+- `oli-designsystem`
 
 Prüfe insbesondere:
 
@@ -438,7 +438,7 @@ Verhindere solche Duplikate zuverlässig, ohne den bisherigen Import fremder Rec
 
 ## 12. Frontend und UX
 
-Nutze konsequent das bestehende `oj-designsystem`.
+Nutze konsequent das bestehende `oli-designsystem`.
 
 Keine neue Frontend-Library und kein Framework-Wechsel.
 
@@ -567,7 +567,7 @@ Teste mehrere fachlich relevante XML-Beispielrechnungen gegen die offiziellen Sc
 - SQLite und Fastify beibehalten
 - Tauri 2 beibehalten
 - Vanilla JS beibehalten
-- `oj-designsystem` verwenden
+- `oli-designsystem` verwenden
 - Lokale und Offline-Verarbeitung
 - Keine Cloud-Pflicht
 - Keine unnötigen Dependencies

@@ -1,6 +1,6 @@
 import { el, field, icon } from "./dom.js";
 import { t, getLocale } from "./i18n.js";
-import { initDropdowns } from "../vendor/oj-designsystem/index.js";
+import { initDropdowns } from "../vendor/oli-designsystem/index.js";
 import { priceForTotal } from "./invoice-price.js";
 
 const units = () => [

@@ -1,3 +1,7 @@
+## Unreleased
+
+- Use the collapsible sidebar from `oli-designsystem` 1.1.0 with persistent navigation, keyboard tooltips and quick access to settings.
+
 # 2.1.0
 
 - Filter services by sales status and manage exclusive offers with waiting lists and tag-based customer suggestions.

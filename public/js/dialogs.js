@@ -4,7 +4,7 @@ import {
   closeDialog,
   confirmDialog,
   toast,
-} from "../vendor/oj-designsystem/index.js";
+} from "../vendor/oli-designsystem/index.js";
 import { api } from "./api.js";
 import { t } from "./i18n.js";
 import { el, field, options, labels, minor, decimal } from "./dom.js";

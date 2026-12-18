@@ -11,14 +11,14 @@ import { fileURLToPath } from "node:url";
 import path from "node:path";
 const root = fileURLToPath(new URL("../", import.meta.url));
 export async function syncDesignSystem(directory = root) {
-  const source = path.join(directory, "node_modules/oj-designsystem");
+  const source = path.join(directory, "node_modules/oli-designsystem");
   const parent = path.join(directory, "public/vendor");
-  const destination = path.join(parent, "oj-designsystem");
+  const destination = path.join(parent, "oli-designsystem");
   const { version } = JSON.parse(
     await readFile(path.join(source, "package.json"), "utf8"),
   );
   await mkdir(parent, { recursive: true });
-  const staging = await mkdtemp(path.join(parent, ".oj-designsystem-"));
+  const staging = await mkdtemp(path.join(parent, ".oli-designsystem-"));
   const next = path.join(staging, "next");
   const previous = path.join(staging, "previous");
   let movedPrevious = false;
@@ -57,5 +57,5 @@ export async function syncDesignSystem(directory = root) {
 }
 if (import.meta.main) {
   const version = await syncDesignSystem();
-  console.log(`Local oj-designsystem assets synchronized (${version}).`);
+  console.log(`Local oli-designsystem assets synchronized (${version}).`);
 }

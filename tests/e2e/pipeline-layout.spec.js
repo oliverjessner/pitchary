@@ -51,7 +51,7 @@ test("pipeline cards stay readable and all phases remain reachable in narrow win
       .first()
       .evaluate((node) => node.getBoundingClientRect().width);
     expect(columnWidth).toBeCloseTo(
-      Math.min(336, width <= 700 ? width - 32 : 336),
+      Math.min(336, await board.evaluate((node) => node.clientWidth)),
       0,
     );
     expect(

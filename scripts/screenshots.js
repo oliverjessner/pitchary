@@ -125,7 +125,7 @@ export async function generateScreenshots() {
     await page.goto(origin);
     await ready();
     const menus = await page
-      .locator('nav[aria-label="Hauptnavigation"] a')
+      .locator(".oj-sidebar a.oj-nav-link")
       .evaluateAll((links) => links.map((link) => link.getAttribute("href")));
     if (!menus.length) throw new Error("Keine Hauptmenüs gefunden.");
     for (const href of menus) {
@@ -134,6 +134,12 @@ export async function generateScreenshots() {
       const name = href.slice(2).split("?")[0].replaceAll("/", "-");
       await page.goto(origin + "/" + href);
       await capture(name);
+      if (name === "dashboard") {
+        const toggle = page.locator("[data-oj-sidebar-toggle]");
+        await toggle.click();
+        await capture("dashboard-collapsed");
+        await toggle.click();
+      }
       const tabs = await page
         .locator('#main [role="tab"]')
         .evaluateAll((nodes) =>

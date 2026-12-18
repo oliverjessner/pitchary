@@ -1,13 +1,15 @@
-# OJ-Designsystem
+# oli-designsystem 1.1.0
 
-`oj-designsystem` wird als reguläre npm-Abhängigkeit installiert. Version und Integrität stehen in `package-lock.json`; ein benachbartes Repository oder ein manuell erstelltes Archiv ist nicht erforderlich.
+`oli-designsystem` wird als reguläre npm-Abhängigkeit installiert. Version und Integrität stehen in `package-lock.json`; ein benachbartes Repository oder ein manuell erstelltes Archiv ist nicht erforderlich.
 
-`npm install` und `npm ci` synchronisieren über `postinstall` die installierte Distribution einschließlich Fonts und Lizenzhinweisen nach `public/vendor/oj-designsystem`. Die App lädt diese Assets lokal und funktioniert weiter ohne CDN. Die Desktop-Vorbereitung übernimmt diese synchronisierten Dateien.
+`npm install` und `npm ci` synchronisieren über `postinstall` die installierte Distribution einschließlich Fonts und Lizenzhinweisen nach `public/vendor/oli-designsystem`. Die App lädt diese Assets lokal und funktioniert weiter ohne CDN. Die Desktop-Vorbereitung übernimmt diese synchronisierten Dateien.
 
-Auf die neueste veröffentlichte Version aktualisieren:
+Die exakte Version 1.1.0 erneut installieren und synchronisieren
 
 ```sh
 npm run update:designsystem
 ```
 
-Der Befehl aktualisiert die npm-Abhängigkeit und den Lockfile und synchronisiert anschließend die Browser-Assets. Danach `package.json`, `package-lock.json` und die Änderungen in `public/vendor/oj-designsystem` zusammen committen. Zum reinen erneuten Synchronisieren: `npm run sync:designsystem`.
+Der Befehl verwendet `--save-exact` und synchronisiert anschließend die Browser-Assets. Danach `package.json`, `package-lock.json` und die Änderungen in `public/vendor/oli-designsystem` zusammen committen. Zum reinen erneuten Synchronisieren: `npm run sync:designsystem`.
+
+Die Sidebar wird einmal neben dem dynamischen `main` initialisiert. `oli-designsystem` übernimmt Animation, Tooltips und den lokalen Zustand unter `pitchary.sidebar.collapsed`. Da der Desktop-Server bei jedem Start einen anderen Port wählt, übernimmt die Webview den letzten Wert beim Start zusätzlich aus einem Cookie mit demselben Namen.
