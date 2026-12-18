@@ -113,8 +113,11 @@ test("pipeline cards stay readable and all phases remain reachable in narrow win
     await expect(previous).toBeEnabled();
     await previous.click();
     await advance(0);
-    for (let i = 0; i < 6 && (await next.isEnabled()); i++) {
+    for (let i = 0; i < 6; i++) {
       const position = await board.evaluate((node) => node.scrollLeft);
+      // The scroll event which disables the arrow can arrive a frame later.
+      if (position >= max - 1) break;
+      await expect(next).toBeEnabled();
       await next.click();
       await advance(Math.min(position + columnWidth + 16, max));
     }
