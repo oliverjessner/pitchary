@@ -157,6 +157,7 @@ export async function renderInvoicePDF(snapshot, { draft = false } = {}) {
       ],
     },
     {
+      heading: t("contact"),
       entries: [
         labeled("email", s.seller.email),
         labeled("phone", s.seller.phone),
@@ -164,6 +165,7 @@ export async function renderInvoicePDF(snapshot, { draft = false } = {}) {
       ],
     },
     {
+      heading: t("bank_details"),
       entries: [
         labeled("bank", s.bank.name),
         labeled("iban", formatIBAN(s.bank.iban)),

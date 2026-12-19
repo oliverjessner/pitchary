@@ -116,7 +116,7 @@ test("A4 PDF paginates long descriptions, repeats headers and preserves all rows
   for (let item = 1; item <= 35; item++)
     assert.match(text, new RegExp(`Fiktive Beratungsleistung ${item}\\b`));
   assert.equal((text.match(/Fiktive Testbank/g) || []).length, pages);
-  assert.doesNotMatch(text, /Bankverbindung|Separate Account Holder/);
+  assert.doesNotMatch(text, /Separate Account Holder/);
   const vat = "UID/USt-IdNr. Kunde: " + snapshot.recipient.vat_id;
   assert.ok(text.indexOf(vat) > text.indexOf(snapshot.recipient.street));
   assert.ok(text.indexOf(vat) < text.indexOf(snapshot.subject));
@@ -124,6 +124,7 @@ test("A4 PDF paginates long descriptions, repeats headers and preserves all rows
   const pageTexts = text.split("\f").filter((page) => page.trim());
   assert.equal(pageTexts.length, pages);
   for (const pageText of pageTexts) {
+    assert.match(pageText, /Kontakt\s+Bankverbindung/);
     for (const [label, value] of Object.entries({
       "E-Mail": snapshot.seller.email,
       Telefon: snapshot.seller.phone,
@@ -186,8 +187,10 @@ test("PDF text follows the frozen document language instead of the UI locale", a
   assert.match(text, /Invoice number/);
   assert.match(text, /Alex Fictional Contact/);
   assert.match(text, /Page 1 of 1/);
+  assert.match(text, /^Contact$/m);
   assert.match(text, /^Email: rechnung@example.test$/m);
   assert.match(text, /^Phone: /m);
+  assert.match(text, /^Bank details$/m);
   assert.match(text, /^Bank: Fiktive Testbank$/m);
   assert.match(text, /^IBAN: AT88 0000 0000 0000 0001$/m);
   assert.doesNotMatch(text, /Website:|BIC:|Customer VAT ID/);
