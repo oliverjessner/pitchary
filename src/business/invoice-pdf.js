@@ -1,7 +1,16 @@
 import PDFDocument from "pdfkit";
+import { structuredBillingAddress } from "./customer-billing.js";
 import { invalid } from "./validation.js";
 import { formatIBAN } from "../../public/js/iban.js";
 import { invoiceTranslator, localeFor } from "../../public/js/translate.js";
+
+function pdfAddress(party) {
+  const address = party.street
+    ? structuredBillingAddress(party)
+    : party.billing_address || "";
+  // Older free-form addresses may end in a comma-separated country code.
+  return address.trim().replace(/(?:^|,|\r?\n)[ \t]*(?:DE|AT)$/i, "");
+}
 
 export async function renderInvoicePDF(snapshot, { draft = false } = {}) {
   const s = snapshot;
@@ -138,13 +147,7 @@ export async function renderInvoicePDF(snapshot, { draft = false } = {}) {
     }
     y += 6;
   }
-  const sellerAddress = s.seller.street
-    ? [
-        s.seller.street,
-        [s.seller.postal_code, s.seller.city].filter(Boolean).join(" "),
-        s.seller.country_code,
-      ].filter(Boolean)
-    : (s.seller.billing_address || "").split(/\r?\n/).filter(Boolean);
+  const sellerAddress = pdfAddress(s.seller).split(/\r?\n/).filter(Boolean);
   const labeled = (key, value) => value && `${t(key)}: ${value}`;
   const footer = [
     {
@@ -215,30 +218,18 @@ export async function renderInvoicePDF(snapshot, { draft = false } = {}) {
       width: right - 350,
       align: "right",
     });
-  const senderAddress = sellerAddress.join(", ");
+  const sender = [s.seller.name, sellerAddress.join(", ")]
+    .filter(Boolean)
+    .join(" · ");
   y = Math.max(122, y + 12);
-  paragraph(
-    [s.seller.name, senderAddress.replace(/\r?\n/g, ", ")]
-      .filter(Boolean)
-      .join(" · "),
-    { size: 7, color: "#666666" },
-  );
+  paragraph(sender, { size: 7, color: "#666666" });
   y += 6;
-  const recipientAddress = s.recipient.street
-    ? [
-        s.recipient.street,
-        [s.recipient.postal_code, s.recipient.city].filter(Boolean).join(" "),
-        s.recipient.country_code,
-      ]
-        .filter(Boolean)
-        .join("\n")
-    : s.recipient.billing_address || "";
   paragraph(s.recipient.name, { bold: true, width: 310, size: 11 });
   if (s.contact?.name) paragraph(s.contact.name, { width: 310 });
   if (s.recipient.additional_name)
     paragraph(s.recipient.additional_name, { width: 310 });
   paragraph(
-    [recipientAddress, labeled("recipient_vat", s.recipient.vat_id)]
+    [pdfAddress(s.recipient), labeled("recipient_vat", s.recipient.vat_id)]
       .filter(Boolean)
       .join("\n"),
     { width: 310 },

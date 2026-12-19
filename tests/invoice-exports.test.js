@@ -83,6 +83,7 @@ test("A4 PDF paginates long descriptions, repeats headers and preserves all rows
   const directory = await mkdtemp(path.join(tmpdir(), "pitchary-pdf-test-"));
   t.after(() => rm(directory, { recursive: true, force: true }));
   const snapshot = invoiceSnapshot("AE", 35);
+  snapshot.seller.country_code = "AT";
   snapshot.bank.account_holder = "Separate Account Holder";
   snapshot.items[0].unit = "C62";
   snapshot.items[5].description =
@@ -100,6 +101,8 @@ test("A4 PDF paginates long descriptions, repeats headers and preserves all rows
   const xml = createInvoiceXML(snapshot).toString();
   assert.match(xml, /unitCode="C62"/);
   assert.match(xml, /unitCode="HUR"/);
+  assert.match(xml, /<cbc:IdentificationCode>AT<\/cbc:IdentificationCode>/);
+  assert.match(xml, /<cbc:IdentificationCode>DE<\/cbc:IdentificationCode>/);
   assert.ok(xml.includes(`<cbc:ID>${snapshot.bank.iban}</cbc:ID>`));
   assert.deepEqual(snapshot, originalSnapshot);
   assert.ok(bytes.subarray(0, 8).toString().startsWith("%PDF-"));
@@ -117,6 +120,7 @@ test("A4 PDF paginates long descriptions, repeats headers and preserves all rows
     assert.match(text, new RegExp(`Fiktive Beratungsleistung ${item}\\b`));
   assert.equal((text.match(/Fiktive Testbank/g) || []).length, pages);
   assert.doesNotMatch(text, /Separate Account Holder/);
+  assert.doesNotMatch(text, /\b(?:DE|AT)\b/);
   const vat = "UID/USt-IdNr. Kunde: " + snapshot.recipient.vat_id;
   assert.ok(text.indexOf(vat) > text.indexOf(snapshot.recipient.street));
   assert.ok(text.indexOf(vat) < text.indexOf(snapshot.subject));
@@ -141,7 +145,6 @@ test("A4 PDF paginates long descriptions, repeats headers and preserves all rows
     assert.ok(
       footer.includes(`${snapshot.seller.postal_code} ${snapshot.seller.city}`),
     );
-    assert.match(footer, /\bDE\b/);
     assert.ok(
       footer.indexOf(snapshot.seller.street) <
         footer.indexOf(
@@ -170,6 +173,7 @@ test("PDF text follows the frozen document language instead of the UI locale", a
   snapshot.bank.iban = "AT880000000000000001";
   snapshot.bank.bic = "";
   snapshot.recipient.vat_id = "";
+  snapshot.recipient.country_code = "CH";
   for (const item of snapshot.items) item.unit = "C62";
   snapshot.seller.street = "";
   snapshot.seller.postal_code = "";
@@ -200,7 +204,9 @@ test("PDF text follows the frozen document language instead of the UI locale", a
   const ownerOffset = text.lastIndexOf(snapshot.seller.additional_name);
   assert.ok(ownerOffset >= 0);
   const footer = text.slice(ownerOffset);
-  assert.match(footer, /Fictional Postal Lane 7\s+12345 Exampletown\s+DE\b/);
+  assert.match(footer, /Fictional Postal Lane 7\s+12345 Exampletown/);
+  assert.doesNotMatch(text, /\b(?:DE|AT)\b/);
+  assert.match(text, /\bCH\b/);
   assert.ok(
     footer.indexOf("12345 Exampletown") <
       footer.indexOf(snapshot.seller.vat_id),
