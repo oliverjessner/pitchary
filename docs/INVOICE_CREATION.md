@@ -14,11 +14,15 @@ Drafts live outside `finance_invoices`. They consume no number, do not affect fi
 
 ## Finalization and persistence
 
-In **Settings → Invoice creation → PDF storage**, click **Choose location** to select a writable folder in the desktop app. In a browser, enter the absolute path or a path starting with `~/`. Save the invoice settings to apply your choice. Use **Clear selection** and save to keep PDFs only in Pitchary. Issuing an invoice also saves its PDF in the selected folder using the invoice number. Existing files are preserved with a numeric suffix on the new copy. A write failure leaves the draft and counter unchanged. Previews never write to this folder.
+In **Settings → Invoice creation → PDF storage**, click **Choose location** to select a writable folder in the desktop app. In a browser, enter the absolute path or a path starting with `~/`. Save the invoice settings to apply your choice. Use **Clear selection** and save to keep PDFs only in Pitchary.
+
+Issued PDF downloads and folder copies use the invoice number, recipient name at issue and invoice date, for example `R-00001_Golem_Media_GmbH_2026-12-30.pdf`. Spaces become underscores. A numeric suffix on the new copy preserves existing files. A write failure leaves the draft and counter unchanged. Previews never write to this folder.
 
 Documents are generated before the synchronous SQLite commit. The commit checks the draft version, issuer and recipient data and number availability, inserts exactly one regular revenue invoice, freezes the snapshot and validation report, and advances the counter together. Concurrent number allocation retries; changed draft, customer or issuer content rejects a stale request. Repeating finalization returns the same document. Existing effective imported revenue numbers are skipped; payable numbering keeps its existing behavior.
 
-Issued PDF/XML bytes are stored in SQLite and reused. The frozen snapshot includes issuer, recipient, contact, bank, logo, language, lines, tax groups, service dates and terms. Later CRM/settings changes never regenerate it. Existing editing, reset, deletion and reprocessing cannot change an authored issued invoice. Payment status and payment date remain editable. Imported invoices retain their correction workflow.
+Issued PDF/XML bytes are stored in SQLite and reused. The frozen snapshot includes issuer, recipient, contact, bank, logo, language, lines, tax groups, service dates and terms. Later CRM/settings changes never regenerate it. Only payment status and payment date remain editable. Imported invoices retain their correction workflow.
+
+Open an issued invoice, choose **Delete invoice** and confirm to permanently remove it from Pitchary. This removes its revenue entry, payment information, lines, stored PDF, XML and validation report together. The customer, offers, external files and next invoice number stay unchanged. Pitchary retains a PDF hash so the expense folder scan skips identical copies of the deleted invoice.
 
 Multi-offer references live on `invoice_document_lines`; imported `customer_service_id` links still work. Filters find either reference without multiplying financial totals. Customer merge moves live ownership and drafts while keeping issued snapshot JSON and bytes. Offer deletion removes only its live reference. Importing a generated PDF hash returns the existing invoice, including when a different import category was selected. SQLite backup/restore includes drafts, profiles, number settings, logos, snapshots and both formats.
 
@@ -52,6 +56,7 @@ Existing local-only security and structured errors apply.
 | GET / PATCH / DELETE | `/api/finance/creation/drafts/:id`                                  | Reopen, save or delete a draft                    |
 | GET / POST           | `/api/finance/creation/drafts/:id/preview`                          | Marked draft PDF; no number consumed              |
 | POST                 | `/api/finance/creation/drafts/:id/finalize`                         | Validate, render and atomically issue             |
+| DELETE               | `/api/finance/invoices/:id`                                         | Delete a complete issued or imported invoice      |
 | GET                  | `/api/finance/invoices/:id/file?download=1`                         | Stored final PDF                                  |
 | GET                  | `/api/finance/invoices/:id/xml`                                     | Stored validated XML, if selected at issue        |
 

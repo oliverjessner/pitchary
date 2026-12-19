@@ -331,7 +331,7 @@ test(
 );
 
 test(
-  "two offers produce one validated outgoing invoice, protected downloads and an administratively editable payment",
+  "a collective invoice supports named downloads, payment and deletion without deleting the offers",
   { timeout: 60000 },
   async (t) => {
     const { app, customer, offers, input } = await setup(t);
@@ -389,6 +389,11 @@ test(
     );
     assert.equal(pdf.statusCode, 200);
     assert.match(pdf.headers["content-disposition"], /^attachment;/);
+    const filename = "TEST-00001_Fiktiver_Auftraggeber_GmbH_2026-11-16.pdf";
+    assert.ok(
+      pdf.headers["content-disposition"].includes(`filename="${filename}"`),
+    );
+    assert.equal(app.finance.get(document.id).file_name, filename);
     const xml = await app.inject(`/api/finance/invoices/${document.id}/xml`);
     assert.equal(xml.statusCode, 200, xml.body);
     assert.match(
@@ -413,7 +418,6 @@ test(
     for (const [method, suffix, payload] of [
       ["PATCH", "", { total_amount_minor: 1 }],
       ["POST", "/reset", {}],
-      ["DELETE", "", undefined],
       ["POST", "/reprocess", undefined],
     ]) {
       const response = await app.inject({
@@ -435,6 +439,30 @@ test(
     assert.equal(paid.statusCode, 200, paid.body);
     assert.equal(paid.json().status, "paid");
     assert.deepEqual(app.finance.file(document.id).data, pdf.rawPayload);
+
+    const url = `/api/finance/invoices/${document.id}`;
+    const draftUrl = `/api/finance/creation/drafts/${draft.id}`;
+    const wrongRoute = await app.inject({ method: "DELETE", url: draftUrl });
+    assert.equal(wrongRoute.statusCode, 409);
+    const removed = await app.inject({ method: "DELETE", url });
+    assert.equal(removed.statusCode, 200, removed.body);
+    assert.deepEqual(removed.json(), { ok: true });
+    for (const route of [url, url + "/file", url + "/xml", draftUrl])
+      assert.equal((await app.inject(route)).statusCode, 404);
+    assert.equal(app.invoiceCreation.settings().next_number, number + 1);
+    assert.equal(app.finance.revenueOverview().total.invoice_count, 0);
+    assert.equal(app.finance.customer(customer.id).invoice_count, 0);
+    for (const offer of offers)
+      assert.equal(app.crm.relationship(offer.id).status, "accepted");
+    for (const table of ["invoice_document_lines", "finance_invoice_overrides"])
+      assert.equal(
+        app.database.prepare(`SELECT count(*) AS n FROM ${table}`).get().n,
+        0,
+      );
+    assert.deepEqual(
+      app.database.prepare("PRAGMA foreign_key_check").all(),
+      [],
+    );
   },
 );
 

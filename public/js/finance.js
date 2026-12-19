@@ -477,22 +477,33 @@ export function createFinanceActions(refresh, navigate) {
         t("Rechnung neu verarbeitet. Manuelle Korrekturen bleiben erhalten."),
       ),
     financeDelete: async (row) => {
+      const invoice = invoiceLabel(row);
+      const message = row.is_generated
+        ? t(
+            "„{invoice}“ und die zugehörigen Dokumente werden endgültig aus Pitchary gelöscht. Externe PDF-Kopien bleiben erhalten. Der Rechnungszähler läuft weiter.",
+            { invoice },
+          )
+        : t(
+            "„{invoice}“ wird mit den Korrekturen und Verarbeitungsprotokollen aus Pitchary gelöscht. Die ursprüngliche PDF im überwachten Ordner bleibt erhalten.",
+            { invoice },
+          );
       if (
         !(await confirmDialog({
           title: t("Rechnung löschen?"),
-          message: t(
-            "„{invoice}“ wird mit den Korrekturen und Verarbeitungsprotokollen aus Pitchary gelöscht. Die ursprüngliche PDF im überwachten Ordner bleibt erhalten.",
-            { invoice: invoiceLabel(row) },
-          ),
+          message,
           confirmLabel: t("Löschen"),
           cancelLabel: t("Abbrechen"),
           variant: "danger",
         }))
       )
         return;
-      await api(financePath + "/invoices/" + row.id, { method: "DELETE" });
-      notice(t("Rechnung gelöscht."));
-      navigate("/invoices");
+      try {
+        await api(financePath + "/invoices/" + row.id, { method: "DELETE" });
+        notice(t("Rechnung gelöscht."));
+        navigate("/invoices");
+      } catch (error) {
+        notice(error.message, "error");
+      }
     },
     financeContact: (customerId, row) =>
       showForm(
@@ -1324,6 +1335,14 @@ export async function invoiceDetail(id, actions) {
     api(financePath + "/invoices/" + id),
     api(financePath + "/invoices/" + id + "/logs"),
   ]);
+  const deleteAction = el(
+    "div",
+    { class: "finance-actions" },
+    button(t("Rechnung löschen"), () => actions.financeDelete(row), {
+      danger: true,
+      iconName: "trash",
+    }),
+  );
   if (row.is_generated) {
     const document = await api("/finance/creation/drafts/" + row.document_id);
     return disposable(
@@ -1335,7 +1354,7 @@ export async function invoiceDetail(id, actions) {
             {
               class: "oj-button oj-button-secondary",
               href: `/api/finance/invoices/${id}/file?download=1`,
-              download: "",
+              download: row.file_name || "",
             },
             t("PDF herunterladen"),
           ),
@@ -1464,6 +1483,7 @@ export async function invoiceDetail(id, actions) {
               el("p", { class: "oj-helper" }, t("XRechnung lokal geprüft")),
             )
           : null,
+        deleteAction,
       ],
       actions,
     );
@@ -1705,14 +1725,7 @@ export async function invoiceDetail(id, actions) {
         ]),
       ),
     ),
-    el(
-      "div",
-      { class: "finance-actions" },
-      button(t("Rechnung löschen"), () => actions.financeDelete(row), {
-        danger: true,
-        iconName: "trash",
-      }),
-    ),
+    deleteAction,
   ];
   return disposable(nodes, actions);
 }

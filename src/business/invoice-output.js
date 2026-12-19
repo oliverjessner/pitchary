@@ -2,6 +2,31 @@ import { closeSync, openSync, unlinkSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { AppError } from "./validation.js";
 
+const filenamePart = (value) =>
+  value
+    .normalize("NFC")
+    .replace(/[^\p{L}\p{M}\p{N}.-]+/gu, "_")
+    .replace(/^[._]+|[._]+$/g, "");
+
+export function invoicePDFName(number, company, date) {
+  const prefix = filenamePart(number) + "_";
+  const suffix = "_" + date + ".pdf";
+  let name = filenamePart(company) || "Firma";
+  // Keep the number and date intact, with room for a collision suffix.
+  const limit = 255 - Buffer.byteLength(prefix + suffix + " (999)");
+  if (Buffer.byteLength(name) > limit) {
+    let remaining = limit;
+    let shortened = "";
+    for (const character of name) {
+      remaining -= Buffer.byteLength(character);
+      if (remaining < 0) break;
+      shortened += character;
+    }
+    name = shortened.replace(/[._]+$/, "");
+  }
+  return prefix + name + suffix;
+}
+
 // Write only after the draft, number and parties have been rechecked. An
 // exclusive create protects existing PDFs, including on case-insensitive disks.
 export function commitInvoice(finance, folder, write) {

@@ -12,6 +12,7 @@ import {
   sum,
 } from "./finance-values.js";
 import { revenueOverview } from "./revenue-overview.js";
+import { invoicePDFName } from "./invoice-output.js";
 import {
   customerBillingPatch,
   saveCustomerBilling,
@@ -69,6 +70,15 @@ const metadata = [
   "updated_at",
 ];
 const own = (value, key) => Object.hasOwn(value, key);
+
+// Older issued invoices stored only the number as the filename. Use the
+// original billing details even after the customer is renamed or merged.
+function issuedPDFName(row) {
+  const { invoice_number, counterparty_name, invoice_date } = row;
+  if (!invoice_number || !counterparty_name || !invoice_date)
+    return row.file_name;
+  return invoicePDFName(invoice_number, counterparty_name, invoice_date);
+}
 
 export function redactFinanceLogMessage(value) {
   return value
@@ -200,6 +210,7 @@ export function createFinance(
     const result = { ...row, ...overrides, original: { ...row }, overrides };
     const document = issuedDocument.get(row.id);
     result.is_generated = Boolean(document);
+    if (document) result.file_name = issuedPDFName(row);
     result.document_id = document?.id ?? null;
     result.has_xml = Boolean(document?.has_xml);
     result.related_relationships = documentRelationships.all(row.id);
@@ -825,8 +836,7 @@ export function createFinance(
     remove(id) {
       return atomic(() => {
         const invoice = finance.get(id);
-        if (invoice.is_generated) immutable();
-        if (invoice.file_path) {
+        if (invoice.file_path || (invoice.is_generated && invoice.file_hash)) {
           let ignored = [];
           try {
             ignored = JSON.parse(repo.ignoredDocuments.get()?.value ?? "[]");
@@ -834,23 +844,32 @@ export function createFinance(
             /* Replace malformed local housekeeping metadata. */
           }
           if (!Array.isArray(ignored)) ignored = [];
-          const identity = {
-            file_path: invoice.file_path,
-            file_hash: invoice.file_hash,
-            category: invoice.original.category,
-          };
-          ignored = ignored.filter(
-            (row) => row && row.file_path !== identity.file_path,
-          );
-          ignored.push(identity);
+          if (invoice.is_generated) {
+            // External copies may still appear in the watched expense folder.
+            ignored = ignored.filter(
+              (row) => row?.issued_pdf_hash !== invoice.file_hash,
+            );
+            ignored.push({ issued_pdf_hash: invoice.file_hash });
+          } else {
+            ignored = ignored.filter(
+              (row) => row && row.file_path !== invoice.file_path,
+            );
+            ignored.push({
+              file_path: invoice.file_path,
+              file_hash: invoice.file_hash,
+              category: invoice.original.category,
+            });
+          }
           repo.saveIgnoredDocuments.run(JSON.stringify(ignored), now());
         }
-        repo.deleteInvoice.run(id);
+        // The document delete trigger removes the linked ledger entry.
+        if (invoice.is_generated) repo.deleteIssuedDocument.run(id);
+        else repo.deleteInvoice.run(id);
         return { ok: true };
       });
     },
     file(id) {
-      finance.get(id);
+      const invoice = finance.get(id);
       const row = repo.invoiceFile.get(id);
       if (!row.pdf_data)
         throw new AppError(
@@ -860,7 +879,7 @@ export function createFinance(
         );
       return {
         data: Buffer.from(row.pdf_data),
-        name: row.file_name || "Rechnung.pdf",
+        name: invoice.file_name || "Rechnung.pdf",
       };
     },
     log(id, type, status, message = "") {
@@ -936,8 +955,9 @@ export function createFinance(
       );
       const invoices = repo.reportInvoices
         .all()
-        .map(({ overrides, ...row }) => {
+        .map(({ overrides, issued, ...row }) => {
           const invoice = { ...row, ...JSON.parse(overrides) };
+          if (issued) invoice.file_name = issuedPDFName(row);
           const customer = customers.get(invoice.customer_id);
           return {
             ...invoice,

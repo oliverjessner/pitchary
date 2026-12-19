@@ -65,6 +65,8 @@ export default {
   "Rechnung neu verarbeitet. Manuelle Korrekturen bleiben erhalten.":
     "Invoice reprocessed. Manual corrections have been preserved.",
   "Rechnung löschen?": "Delete invoice?",
+  "„{invoice}“ und die zugehörigen Dokumente werden endgültig aus Pitchary gelöscht. Externe PDF-Kopien bleiben erhalten. Der Rechnungszähler läuft weiter.":
+    "“{invoice}” and its documents will be permanently deleted from Pitchary. External PDF copies will be kept. Invoice numbering will continue unchanged.",
   "„{invoice}“ wird mit den Korrekturen und Verarbeitungsprotokollen aus Pitchary gelöscht. Die ursprüngliche PDF im überwachten Ordner bleibt erhalten.":
     "“{invoice}” will be deleted from Pitchary along with its corrections and processing logs. The original PDF in the monitored folder will be preserved.",
   Löschen: "Delete",

@@ -86,7 +86,7 @@ test("schema 16 people migrate losslessly and phone numbers survive archives and
   db.close();
   db = openDatabase(filename);
   crm = createCRM(db);
-  assert.equal(db.prepare("PRAGMA user_version").get().user_version, 21);
+  assert.equal(db.prepare("PRAGMA user_version").get().user_version, 22);
   const { phone, ...migrated } = db.prepare("SELECT * FROM employees").get();
   assert.equal(phone, "");
   assert.deepEqual(migrated, { ...before });

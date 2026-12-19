@@ -255,7 +255,8 @@ export function createInvoiceProcessor(
   }
   const ignored = () => {
     try {
-      return JSON.parse(settings.read("finance_ignored_docs") || "[]");
+      const entries = JSON.parse(settings.read("finance_ignored_docs") || "[]");
+      return Array.isArray(entries) ? entries : [];
     } catch {
       return [];
     }
@@ -326,14 +327,12 @@ export function createInvoiceProcessor(
           }
           const bytes = await sourceFiles.readFile(filename);
           const hash = createHash("sha256").update(bytes).digest("hex");
-          if (
-            tombstones.some(
-              (item) =>
-                item.file_path === filename &&
-                item.file_hash === hash &&
-                item.category === category,
-            )
-          ) {
+          const matchesDeletion = (item) =>
+            item?.issued_pdf_hash === hash ||
+            (item?.file_path === filename &&
+              item.file_hash === hash &&
+              item.category === category);
+          if (tombstones.some(matchesDeletion)) {
             result.skipped++;
             continue;
           }
@@ -343,15 +342,7 @@ export function createInvoiceProcessor(
             // Deletion can happen while this scan waits for another document.
             // Read the current marks in the queue, immediately before creating
             // or updating an invoice, rather than trusting the scan snapshot.
-            if (
-              ignored().some(
-                (item) =>
-                  item.file_path === filename &&
-                  item.file_hash === hash &&
-                  item.category === category,
-              )
-            )
-              return { skipped: true };
+            if (ignored().some(matchesDeletion)) return { skipped: true };
             return process(bytes, {
               category,
               file_name: path.basename(filename),

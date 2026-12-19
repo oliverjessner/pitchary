@@ -84,6 +84,7 @@ export function createFinanceRepository(db) {
     reportInvoices: db.prepare(
       `SELECT id, category, customer_id, counterparty_name, file_name,
               invoice_number, invoice_date, due_date, total_amount_minor, currency, status,
+              EXISTS(SELECT 1 FROM invoice_documents WHERE invoice_id=i.id) AS issued,
               (SELECT json_group_object(field_name, json(override_value))
                  FROM finance_invoice_overrides WHERE invoice_id = i.id) AS overrides
          FROM finance_invoices i ORDER BY created_at DESC, id`,
@@ -148,9 +149,10 @@ export function createFinanceRepository(db) {
       "INSERT INTO finance_settings(key,value,updated_at) VALUES('finance_ignored_docs',?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_at=excluded.updated_at",
     ),
     deleteInvoice: db.prepare("DELETE FROM finance_invoices WHERE id=?"),
-    invoiceFile: db.prepare(
-      "SELECT pdf_data,file_name FROM finance_invoices WHERE id=?",
+    deleteIssuedDocument: db.prepare(
+      "DELETE FROM invoice_documents WHERE invoice_id=? AND state='issued'",
     ),
+    invoiceFile: db.prepare("SELECT pdf_data FROM finance_invoices WHERE id=?"),
     insertLog: db.prepare(
       "INSERT INTO finance_processing_logs(id,invoice_id,process_type,status,message,created_at) VALUES(?,?,?,?,?,?)",
     ),

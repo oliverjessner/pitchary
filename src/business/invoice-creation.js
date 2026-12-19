@@ -1,7 +1,7 @@
 import { randomUUID, createHash } from "node:crypto";
 import sharp from "sharp";
 import { financeFolder } from "./finance-folder.js";
-import { commitInvoice } from "./invoice-output.js";
+import { commitInvoice, invoicePDFName } from "./invoice-output.js";
 import { transaction } from "../database/database.js";
 import { logo as validateLogo } from "./customer-branding.js";
 import {
@@ -840,11 +840,7 @@ export function createInvoiceCreation(
   }
   async function preview(id) {
     const row = rowFor(id);
-    if (row.state === "issued")
-      return {
-        data: finance.file(row.invoice_id).data,
-        name: `${JSON.parse(row.content_json).invoice_number}.pdf`,
-      };
+    if (row.state === "issued") return finance.file(row.invoice_id);
     const config = settings();
     return {
       data: await renderPDF(
@@ -930,8 +926,11 @@ export function createInvoiceCreation(
         }
         if (numberExists(next.invoice_number)) return false;
         const at = now();
-        const filename =
-          snapshot.invoice_number.replace(/[^\p{L}\p{N}._-]/gu, "_") + ".pdf";
+        const filename = invoicePDFName(
+          snapshot.invoice_number,
+          snapshot.recipient.name,
+          snapshot.invoice_date,
+        );
         finance.record({
           id,
           category: "revenue",

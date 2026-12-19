@@ -416,7 +416,7 @@ test("migration 019 adds only empty planned follow-ups and preserves the existin
   db.close();
   const migrated = openDatabase(filename);
   t.after(() => migrated.close());
-  assert.equal(migrated.prepare("PRAGMA user_version").get().user_version, 21);
+  assert.equal(migrated.prepare("PRAGMA user_version").get().user_version, 22);
   assert.deepEqual(rows(migrated, "planned_follow_ups"), []);
   for (const [table, content] of Object.entries(snapshot))
     assert.deepEqual(rows(migrated, table), content);

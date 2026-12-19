@@ -1,4 +1,4 @@
-# 2.1.4
+# 2.1.5
 
 - allow invoices for small business without UID/VAT number
 - Use the collapsible sidebar from `oli-designsystem` 1.1.0 with persistent navigation, keyboard tooltips and quick access to settings.

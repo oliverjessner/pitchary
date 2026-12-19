@@ -16,6 +16,7 @@ import { createCRM } from "../src/business/crm.js";
 import { createFinance } from "../src/business/finance.js";
 import { createInvoiceCreation } from "../src/business/invoice-creation.js";
 import { renderInvoicePDF } from "../src/business/invoice-pdf.js";
+import { invoicePDFName } from "../src/business/invoice-output.js";
 import { createCustomerMerge } from "../src/business/customer-merge.js";
 import { createInvoiceProcessor } from "../src/business/invoice-processor.js";
 import { createFinanceSettings } from "../src/business/finance-settings.js";
@@ -199,6 +200,38 @@ test("XRechnung checks seller identifiers and the same draft can still be issued
   assert.equal(issued.items[0].tax_category, "AE");
 });
 
+test("issued PDF names use the invoice number, original recipient and invoice date", async (t) => {
+  const { db, creation, finance, customer, crm, draft } = await fixture(t);
+  crm.updateEntity("customers", customer.id, { name: "Golem Media GmbH" });
+  const doc = draft({ invoice_date: "2026-12-30", due_date: "2027-01-13" });
+  const issued = await creation.finalize(doc.id);
+  const name = "R-00001_Golem_Media_GmbH_2026-12-30.pdf";
+  assert.equal(finance.get(issued.id).original.file_name, name);
+  const pdf = finance.file(issued.id);
+  assert.equal(pdf.name, name);
+  assert.deepEqual(await creation.preview(doc.id), pdf);
+
+  // Simulate an older saved filename and a subsequent CRM rename.
+  db.prepare("UPDATE finance_invoices SET file_name=? WHERE id=?").run(
+    "R-00001.pdf",
+    issued.id,
+  );
+  crm.updateEntity("customers", customer.id, { name: "Renamed customer" });
+  assert.equal(finance.get(issued.id).file_name, name);
+  assert.deepEqual(finance.file(issued.id), pdf);
+  assert.deepEqual(await creation.preview(doc.id), pdf);
+});
+
+test("PDF names sanitize path separators and leave room for collision suffixes", () => {
+  const name = invoicePDFName(
+    "Test/00001",
+    "../Müller   &  Söhne / " + "漢".repeat(150),
+    "2026-12-30",
+  );
+  assert.match(name, /^Test_00001_Müller_Söhne_漢+_2026-12-30\.pdf$/);
+  assert.ok(Buffer.byteLength(name + " (999)") <= 255);
+});
+
 test("the optional PDF folder receives one safe, non-overwriting copy only on issue", async (t) => {
   const { creation, finance, draft } = await fixture(t);
   const folder = mkdtempSync(path.join(tmpdir(), "pitchary-issue-"));
@@ -212,18 +245,45 @@ test("the optional PDF folder receives one safe, non-overwriting copy only on is
   const doc = draft();
   await creation.preview(doc.id);
   assert.deepEqual(readdirSync(folder), []);
-  const existing = path.join(folder, "Test_00001.pdf");
+  const stem = "Test_00001_Fiktiver_Auftraggeber_GmbH_2026-11-16";
+  const existing = path.join(folder, stem + ".pdf");
   writeFileSync(existing, "keep");
   await creation.finalize(doc.id);
   await creation.finalize(doc.id);
   assert.equal(readFileSync(existing, "utf8"), "keep");
   assert.deepEqual(
-    readFileSync(path.join(folder, "Test_00001 (1).pdf")),
+    readFileSync(path.join(folder, stem + " (1).pdf")),
     finance.file(doc.id).data,
   );
   await creation.saveSettings({ pdf_folder: "" });
   await creation.finalize(draft().id);
+  finance.remove(doc.id);
   assert.equal(readdirSync(folder).length, 2);
+});
+
+test("deletion rolls back the document, lines and scanner exclusion if the ledger delete fails", async (t) => {
+  const { db, creation, finance, draft } = await fixture(t);
+  const issued = await creation.finalize(draft().id);
+  const pdf = finance.file(issued.id);
+  db.exec(`
+    CREATE TRIGGER fail_invoice_delete BEFORE DELETE ON finance_invoices
+    BEGIN SELECT RAISE(ABORT, 'ledger delete failed'); END;
+  `);
+  assert.throws(() => finance.remove(issued.id), /ledger delete failed/);
+  assert.deepEqual(creation.get(issued.id), issued);
+  assert.deepEqual(finance.file(issued.id), pdf);
+  assert.equal(
+    db.prepare("SELECT count(*) AS n FROM invoice_document_lines").get().n,
+    1,
+  );
+  assert.equal(
+    db
+      .prepare(
+        "SELECT value FROM finance_settings WHERE key='finance_ignored_docs'",
+      )
+      .get(),
+    undefined,
+  );
 });
 
 test("an unavailable PDF folder leaves the draft and number intact", async (t) => {
@@ -270,6 +330,9 @@ test("issued revenue comes directly from SQLite and a PDF copy in the expense fo
   t.after(() => processor.close());
   assert.equal((await processor.scan()).skipped, 1);
   assert.deepEqual(list(), saved);
+  finance.remove(issued.id);
+  assert.equal((await processor.scan()).skipped, 1);
+  assert.deepEqual(list(), []);
   assert.equal(finance.list({ category: "payable" }).length, 0);
 });
 
@@ -383,10 +446,13 @@ test("issued documents remain frozen through edits, merge, offer deletion, impor
   for (const action of [
     () => finance.update(doc.invoice_id, { total_amount_minor: 1 }),
     () => finance.reset(doc.invoice_id),
-    () => finance.remove(doc.invoice_id),
     () => finance.record({ id: doc.invoice_id, total_amount_minor: 1 }),
     () => creation.update(doc.id, { subject: "Tampered" }),
     () => creation.remove(doc.id),
+    () =>
+      db
+        .prepare("DELETE FROM invoice_document_lines WHERE document_id=?")
+        .run(doc.id),
     () =>
       db
         .prepare("UPDATE invoice_documents SET content_json='{}' WHERE id=?")
@@ -415,13 +481,20 @@ test("issued documents remain frozen through edits, merge, offer deletion, impor
   assert.equal(finance.list().length, 1);
 });
 
-test("SQLite backup restores drafts, settings and immutable document bytes", async (t) => {
+test("migration 022 preserves a version 21 backup until an issued invoice is explicitly deleted", async (t) => {
   const { db, creation, finance, draft } = await fixture(t);
   const pending = draft();
   const issued = await creation.finalize(draft().id);
   const folder = mkdtempSync(path.join(tmpdir(), "pitchary-created-backup-"));
   t.after(() => rmSync(folder, { recursive: true, force: true }));
   const filename = path.join(folder, "backup.sqlite");
+  db.exec(`
+    DROP TRIGGER invoice_document_delete;
+    CREATE TRIGGER invoice_document_delete BEFORE DELETE ON invoice_documents
+      WHEN OLD.state='issued'
+      BEGIN SELECT RAISE(ABORT,'Issued invoice document is immutable'); END;
+    PRAGMA user_version=21;
+  `);
   await backup(db, filename);
   const restored = openDatabase(filename);
   t.after(() => restored.close());
@@ -436,6 +509,11 @@ test("SQLite backup restores drafts, settings and immutable document bytes", asy
     restoredFinance.file(issued.id).data,
     finance.file(issued.id).data,
   );
+  restoredFinance.remove(issued.id);
+  assert.throws(() => restoredCreation.get(issued.id), { status: 404 });
+  assert.throws(() => restoredFinance.get(issued.id), { status: 404 });
+  assert.equal(restoredCreation.get(pending.id).state, "draft");
+  assert.equal(restoredCreation.settings().next_invoice_number, "R-00002");
   assert.equal(restored.prepare("PRAGMA foreign_key_check").all().length, 0);
 });
 

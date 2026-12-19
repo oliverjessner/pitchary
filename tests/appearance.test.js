@@ -126,7 +126,7 @@ test("schema 17 migration preserves contacts and preferences while MCP cannot ch
   assert.equal(theme, null);
   assert.deepEqual(saved, { ...preferences });
   assert.deepEqual(db.prepare("SELECT * FROM employees").all(), people);
-  assert.equal(db.prepare("PRAGMA user_version").get().user_version, 21);
+  assert.equal(db.prepare("PRAGMA user_version").get().user_version, 22);
   assert.deepEqual(db.prepare("PRAGMA foreign_key_check").all(), []);
   restrictMCPDatabase(db);
   assert.throws(

@@ -833,6 +833,10 @@ test("create a collective invoice from offers, preview, issue PDF/XML and record
     timeout: 120000,
   });
   const invoiceId = page.url().split("/invoices/")[1];
+  const invoiceURL = "/api/finance/invoices/" + invoiceId;
+  const createdInvoice = await (await request.get(invoiceURL)).json();
+  const pdfName = `${createdInvoice.invoice_number}_${prefix.replaceAll(" ", "_")}_${createdInvoice.invoice_date}.pdf`;
+  expect(createdInvoice.file_name).toBe(pdfName);
   await expect(page.locator("#main")).toContainText("Musterstraße 2");
   await expect(page.locator("#main")).not.toContainText(
     "Abweichende alte Adresse 99",
@@ -867,15 +871,14 @@ test("create a collective invoice from offers, preview, issue PDF/XML and record
     await page.getByRole("link", { name, exact: true }).click();
     const download = await downloadPromise;
     expect(download.suggestedFilename()).toMatch(new RegExp(`${suffix}$`));
+    if (suffix === ".pdf") expect(download.suggestedFilename()).toBe(pdfName);
     expect(await download.failure()).toBeNull();
   }
   await page.getByRole("radio", { name: "Bezahlt", exact: true }).check();
   await expect(
     page.getByRole("radio", { name: "Bezahlt", exact: true }),
   ).toBeChecked();
-  const invoice = await (
-    await request.get(`/api/finance/invoices/${invoiceId}`)
-  ).json();
+  const invoice = await (await request.get(invoiceURL)).json();
   expect(invoice.status).toBe("paid");
   expect(invoice.total_amount_minor).toBe(23800);
   expect(invoice.customer_service_ids.sort()).toEqual(
@@ -911,6 +914,20 @@ test("create a collective invoice from offers, preview, issue PDF/XML and record
       () => document.documentElement.scrollWidth <= innerWidth + 1,
     ),
   ).toBe(true);
+  const remove = page.getByRole("button", {
+    name: "Delete invoice",
+    exact: true,
+  });
+  const dialog = page.getByRole("dialog", { name: "Delete invoice?" });
+  await remove.click();
+  await expect(dialog).toContainText(invoice.invoice_number);
+  await expect(dialog).toContainText("External PDF copies");
+  await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
+  expect((await request.get(invoiceURL)).status()).toBe(200);
+  await remove.click();
+  await dialog.getByRole("button", { name: "Delete", exact: true }).click();
+  await expect(page).toHaveURL(/#\/invoices(?:\?|$)/);
+  expect((await request.get(invoiceURL)).status()).toBe(404);
   expect(pageErrors).toEqual([]);
   await request.patch("/api/settings", { data: { language: "de" } });
 });
