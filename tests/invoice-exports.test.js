@@ -125,7 +125,7 @@ test("A4 PDF paginates long descriptions, repeats headers and preserves all rows
   assert.equal((text.match(/Fiktive Testbank/g) || []).length, pages);
   assert.doesNotMatch(text, /Separate Account Holder/);
   assert.doesNotMatch(text, /\b(?:DE|AT)\b/);
-  const vat = "UID/USt-IdNr. Kunde: " + snapshot.recipient.vat_id;
+  const vat = "UID/USt-IdNr.: " + snapshot.recipient.vat_id;
   assert.ok(text.indexOf(vat) > text.indexOf(snapshot.recipient.street));
   assert.ok(text.indexOf(vat) < text.indexOf(snapshot.subject));
   assert.equal(text.split(vat).length, 2);

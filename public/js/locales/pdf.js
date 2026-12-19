@@ -4,7 +4,7 @@ export default {
     draft: "ENTWURF",
     number: "Rechnungsnummer",
     customer: "Kundennummer",
-    recipient_vat: "UID/USt-IdNr. Kunde",
+    recipient_vat: "UID/USt-IdNr.",
     reference: "Käuferreferenz",
     date: "Rechnungsdatum",
     service: "Leistung",
