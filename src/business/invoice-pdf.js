@@ -1,5 +1,6 @@
 import PDFDocument from "pdfkit";
 import { invalid } from "./validation.js";
+import { formatIBAN } from "../../public/js/iban.js";
 import { invoiceTranslator, localeFor } from "../../public/js/translate.js";
 
 export async function renderInvoicePDF(snapshot, { draft = false } = {}) {
@@ -165,7 +166,7 @@ export async function renderInvoicePDF(snapshot, { draft = false } = {}) {
     {
       entries: [
         labeled("bank", s.bank.name),
-        labeled("iban", s.bank.iban),
+        labeled("iban", formatIBAN(s.bank.iban)),
         labeled("bic", s.bank.bic),
       ],
     },

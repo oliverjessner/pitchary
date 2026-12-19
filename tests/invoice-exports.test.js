@@ -100,6 +100,7 @@ test("A4 PDF paginates long descriptions, repeats headers and preserves all rows
   const xml = createInvoiceXML(snapshot).toString();
   assert.match(xml, /unitCode="C62"/);
   assert.match(xml, /unitCode="HUR"/);
+  assert.ok(xml.includes(`<cbc:ID>${snapshot.bank.iban}</cbc:ID>`));
   assert.deepEqual(snapshot, originalSnapshot);
   assert.ok(bytes.subarray(0, 8).toString().startsWith("%PDF-"));
   await writeFile(file, bytes);
@@ -128,7 +129,7 @@ test("A4 PDF paginates long descriptions, repeats headers and preserves all rows
       Telefon: snapshot.seller.phone,
       Website: snapshot.seller.website,
       Bank: snapshot.bank.name,
-      IBAN: snapshot.bank.iban,
+      IBAN: "DE09 0000 0000 0000 0000 01",
       BIC: snapshot.bank.bic,
     }))
       assert.ok(pageText.includes(`${label}: ${value}`));
@@ -165,6 +166,7 @@ test("PDF text follows the frozen document language instead of the UI locale", a
   const snapshot = invoiceSnapshot();
   snapshot.language = "en";
   snapshot.seller.website = "";
+  snapshot.bank.iban = "AT880000000000000001";
   snapshot.bank.bic = "";
   snapshot.recipient.vat_id = "";
   for (const item of snapshot.items) item.unit = "C62";
@@ -187,6 +189,7 @@ test("PDF text follows the frozen document language instead of the UI locale", a
   assert.match(text, /^Email: rechnung@example.test$/m);
   assert.match(text, /^Phone: /m);
   assert.match(text, /^Bank: Fiktive Testbank$/m);
+  assert.match(text, /^IBAN: AT88 0000 0000 0000 0001$/m);
   assert.doesNotMatch(text, /Website:|BIC:|Customer VAT ID/);
   assert.match(text, /\bItem\b/);
   assert.doesNotMatch(text, /\b(?:C62|HUR)\b/);

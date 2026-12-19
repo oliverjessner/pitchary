@@ -643,6 +643,9 @@ test("create a collective invoice from offers, preview, issue PDF/XML and record
     "Nächster Zählerwert": "1",
   }))
     await settings.getByLabel(label, { exact: true }).fill(value);
+  await expect(settings.getByLabel("IBAN", { exact: true })).toHaveValue(
+    "DE09 0000 0000 0000 0000 01",
+  );
   await settings
     .getByRole("button", {
       name: "Rechnungseinstellungen speichern",
@@ -774,6 +777,7 @@ test("create a collective invoice from offers, preview, issue PDF/XML and record
     await request.get("/api/finance/creation/settings")
   ).json();
   expect(config.next_number).toBe(1);
+  expect(config.iban).toBe("DE09000000000000000001");
   for (const key of [
     "contact_name",
     "endpoint_id",

@@ -13,6 +13,7 @@ import {
 } from "./dom.js";
 import { logoEditor, billingAddress } from "./customer-branding.js";
 import { showForm } from "./dialogs.js";
+import { formatIBAN } from "./iban.js";
 import { invoiceLines } from "./invoice-lines.js";
 import { defaultInvoiceSubject } from "./invoice-subject.js";
 import { confirmDialog, toast } from "../vendor/oli-designsystem/index.js";
@@ -197,7 +198,16 @@ export async function invoiceCreationSettings({ onSaved } = {}) {
   const banking = makeFields([
     ["bank_name", t("Bankname")],
     ["account_holder", t("Kontoinhaber")],
-    ["iban", t("IBAN")],
+    [
+      "iban",
+      t("IBAN"),
+      {
+        value: formatIBAN(settings.iban),
+        onblur: ({ target }) => {
+          target.value = formatIBAN(target.value);
+        },
+      },
+    ],
     ["bic", t("BIC")],
   ]);
   const defaults = makeFields([
