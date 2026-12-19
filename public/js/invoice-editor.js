@@ -146,7 +146,13 @@ export async function invoiceCreationSettings({ onSaved } = {}) {
     ["company_email", t("Firmen-E-Mail"), { type: "email" }],
     ["phone", t("Telefon")],
     ["website", t("Website"), { type: "url" }],
-    ["vat_id", t("UID / USt-IdNr.")],
+    [
+      "vat_id",
+      t("UID / USt-IdNr."),
+      {
+        helper: t("Optional bei reinen PDF-Rechnungen ohne Reverse Charge."),
+      },
+    ],
   ]);
   const companySave = el(
     "button",

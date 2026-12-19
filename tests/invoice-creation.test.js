@@ -15,6 +15,7 @@ import { openDatabase } from "../src/database/database.js";
 import { createCRM } from "../src/business/crm.js";
 import { createFinance } from "../src/business/finance.js";
 import { createInvoiceCreation } from "../src/business/invoice-creation.js";
+import { renderInvoicePDF } from "../src/business/invoice-pdf.js";
 import { createCustomerMerge } from "../src/business/customer-merge.js";
 import { createInvoiceProcessor } from "../src/business/invoice-processor.js";
 import { createFinanceSettings } from "../src/business/finance-settings.js";
@@ -147,6 +148,42 @@ test("drafts do not consume numbers, revenue or customer classification; multipl
   );
   assert.equal(crm.entity("customers", customer.id).customer_type, "customer");
   assert.deepEqual(crm.relationship(first.id), before);
+});
+
+test("standard and exempt PDFs can be issued without a seller VAT ID or tax identifier", async (t) => {
+  const { creation, finance, draft } = await fixture(t, {
+    renderPDF: renderInvoicePDF,
+  });
+  await creation.saveSettings({ vat_id: "", tax_id: "" });
+  for (const category of ["S", "E"]) {
+    const { items, totals } = invoiceSnapshot(category, 1);
+    const issued = await creation.finalize(draft({ items }).id);
+    assert.equal(issued.state, "issued");
+    assert.equal(issued.has_xml, false);
+    assert.equal(issued.seller.vat_id, "");
+    assert.equal(issued.seller.tax_id, "");
+    assert.equal(issued.totals.tax_amount_minor, totals.tax_amount_minor);
+    const pdf = finance.file(issued.id).data;
+    assert.equal(pdf.subarray(0, 5).toString(), "%PDF-");
+  }
+});
+
+test("reverse charge and standard XRechnung still check seller identifiers before issue", async (t) => {
+  const { creation, customer, draft, sample } = await fixture(t);
+  await creation.saveSettings({ vat_id: "", tax_id: "" });
+  creation.saveProfile(customer.id, {
+    buyer_reference: sample.buyer_reference,
+  });
+  const reverse = draft({ items: invoiceSnapshot("AE", 1).items });
+  const electronic = draft({ e_invoice: true });
+  await assert.rejects(creation.finalize(reverse.id), /Reverse Charge/);
+  await assert.rejects(
+    creation.finalize(electronic.id),
+    /E-Rechnung: Eigene UID/,
+  );
+  assert.equal(creation.get(reverse.id).state, "draft");
+  assert.equal(creation.get(electronic.id).state, "draft");
+  assert.equal(creation.settings().next_number, 1);
 });
 
 test("the optional PDF folder receives one safe, non-overwriting copy only on issue", async (t) => {

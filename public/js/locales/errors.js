@@ -108,8 +108,6 @@ export default {
     "Enter a service date or a complete service period.",
   "Bitte entweder ein Leistungsdatum oder einen Leistungszeitraum angeben.":
     "Enter either a service date or a service period.",
-  "Bitte die eigene UID oder Steuerkennung ergänzen.":
-    "Enter your VAT ID or tax identifier.",
   "Reverse Charge benötigt die UID von Aussteller und Empfänger.":
     "Reverse charge requires both the seller and recipient VAT IDs.",
   "Bitte IBAN und Kontoinhaber ergänzen.": "Enter an IBAN and account holder.",
