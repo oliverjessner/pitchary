@@ -47,12 +47,14 @@ export async function renderInvoicePDF(snapshot, { draft = false } = {}) {
     currencyFirst
       ? currencySymbol + decimalText(value, 2)
       : decimalText(value, 2) + " " + currencySymbol;
+  const dateFormat = new Intl.DateTimeFormat(locale, {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    timeZone: "UTC",
+  });
   const date = (value) =>
-    value
-      ? new Intl.DateTimeFormat(locale, { timeZone: "UTC" }).format(
-          new Date(value + "T00:00:00.000Z"),
-        )
-      : "";
+    value ? dateFormat.format(new Date(value + "T00:00:00.000Z")) : "";
   const doc = new PDFDocument({
     size: "A4",
     margin: 0,

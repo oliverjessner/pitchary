@@ -83,6 +83,10 @@ test("A4 PDF paginates long descriptions, repeats headers and preserves all rows
   const directory = await mkdtemp(path.join(tmpdir(), "pitchary-pdf-test-"));
   t.after(() => rm(directory, { recursive: true, force: true }));
   const snapshot = invoiceSnapshot("AE", 35);
+  snapshot.service_period_start = "2026-12-01";
+  snapshot.service_period_end = "2026-12-31";
+  snapshot.invoice_date = "2027-01-02";
+  snapshot.due_date = "2027-01-09";
   snapshot.seller.country_code = "AT";
   snapshot.bank.account_holder = "Separate Account Holder";
   snapshot.items[0].unit = "C62";
@@ -155,6 +159,9 @@ test("A4 PDF paginates long descriptions, repeats headers and preserves all rows
   }
   assert.ok((text.match(/Beschreibung/g) || []).length >= pages - 1);
   assert.match(text, /ENTWURF/);
+  assert.match(text, /01\.12\.2026 - 31\.12\.2026/);
+  assert.match(text, /02\.01\.2027/);
+  assert.match(text, /09\.01\.2027/);
   assert.match(text, /100,005/);
   assert.match(text, /Reverse Charge/);
   assert.match(text, /DE987654321/);
