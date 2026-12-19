@@ -826,14 +826,6 @@ export function createInvoiceCreation(
           "Bitte den vollständigen Leistungszeitraum mit Von- und Bis-Datum angeben.",
           "service_period_start",
         );
-      if (
-        snapshot.items.some((item) => item.tax_category === "AE") &&
-        (!snapshot.seller.vat_id || !snapshot.recipient.vat_id)
-      )
-        invalid(
-          "Reverse Charge benötigt die UID von Aussteller und Empfänger.",
-          snapshot.seller.vat_id ? "recipient.vat_id" : "seller.vat_id",
-        );
       if (!snapshot.bank.iban || !snapshot.bank.account_holder)
         invalid("Bitte IBAN und Kontoinhaber ergänzen.", "bank.iban");
       if (!validIBAN(snapshot.bank.iban))

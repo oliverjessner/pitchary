@@ -24,11 +24,11 @@ Multi-offer references live on `invoice_document_lines`; imported `customer_serv
 
 ## Calculation and tax
 
-Pitchary lets you issue PDF-only invoices without a VAT ID or other tax identifier unless a line uses reverse charge. XRechnung has additional validation rules.
+Pitchary lets you issue PDF-only invoices without VAT IDs or other tax identifiers for either party, including reverse charge. For reverse charge with XRechnung selected, Pitchary checks both VAT IDs.
 
 The server is authoritative. The editor calls the same calculation used for storage, PDF and XML. Quantities support six decimal places, net unit prices four and tax rates two. Decimal strings become scaled `BigInt` values. Each line net amount rounds half-up to cents; VAT rounds half-up once per category/rate group. Totals add rounded minor-unit values. Conflicting reasons within a category/rate are rejected. EUR, USD and GBP use two minor-unit digits.
 
-Supported categories: **S** (explicit positive VAT rate), **AE** (Reverse Charge, zero tax with both VAT IDs), **E** (explicit exemption/small-business reason). Zero percent never substitutes for a tax category. Treatment is not inferred from customer location.
+Supported categories: **S** (explicit positive VAT rate), **AE** (Reverse Charge, zero tax), **E** (explicit exemption/small-business reason). Zero percent never substitutes for a tax category. Treatment is not inferred from customer location.
 
 ## Structured invoices
 

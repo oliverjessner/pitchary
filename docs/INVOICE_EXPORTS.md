@@ -41,7 +41,7 @@ The regression tests submit standard VAT, reverse charge and explicitly selected
 ## Supported tax treatments and identifiers
 
 - `S`: selected positive VAT rate. Seller VAT ID or tax registration ID is required for XML.
-- `AE`: reverse charge, zero VAT amount, explicit reverse-charge reason, and seller/buyer VAT IDs.
+- `AE`: reverse charge, zero VAT amount and an explicit reverse-charge reason. Pitchary requires seller and buyer VAT IDs only for XML.
 - `E`: explicitly chosen exemption or small-business treatment, zero VAT amount, explicit exemption reason.
 
 Zero percent alone never selects a treatment. Invoice lines and category/rate tax subtotals retain their explicit category and reason. The XRechnung option additionally requires structured party addresses and country codes, the real buyer reference BT-10, seller/buyer electronic endpoints with schemes, seller contact details and payment account. An email endpoint commonly uses scheme `EM`; a buyer reference is not manufactured from a UUID or automatically treated as a Leitweg-ID. The official validator remains authoritative for code-list and profile rules.

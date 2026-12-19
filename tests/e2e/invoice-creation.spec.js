@@ -1107,13 +1107,14 @@ test("the compact recipient shows only relevant warnings and edits the customer 
     .getByLabel("Bezeichnung", { exact: true })
     .fill("Ungespeicherte Beratung");
   await page.getByLabel("Steuerbehandlung", { exact: true }).selectOption("AE");
-  await expect(warning).toContainText("UID / USt-IdNr.");
-  await expect(warning).not.toContainText("Käuferreferenz");
+  await expect(warning).toBeHidden();
   const electronic = page.getByLabel("E-Rechnung zusätzlich erstellen");
   await electronic.check();
+  await expect(warning).toContainText("UID / USt-IdNr.");
   await expect(warning).toContainText("Käuferreferenz (BT-10)");
   await expect(warning).toContainText("Elektronische Adresse");
   await electronic.uncheck();
+  await expect(warning).toBeHidden();
   await section.getByRole("button", { name: "Bearbeiten" }).click();
   const dialog = page.getByRole("dialog", { name: "Bearbeiten" });
   await dialog.getByLabel("Name", { exact: true }).fill(name + " GmbH");

@@ -149,9 +149,7 @@ export async function invoiceCreationSettings({ onSaved } = {}) {
     [
       "vat_id",
       t("UID / USt-IdNr."),
-      {
-        helper: t("Optional bei reinen PDF-Rechnungen ohne Reverse Charge."),
-      },
+      { helper: t("Optional bei reinen PDF-Rechnungen.") },
     ],
   ]);
   const companySave = el(
@@ -706,14 +704,15 @@ export async function invoiceEditor(id, params, actions) {
       [customer.city, t("Ort")],
       [customer.country_code, t("Ländercode")],
     ];
-    if (state.items.some((item) => item.tax_category === "AE"))
-      required.push([customer.vat_id, t("UID / USt-IdNr.")]);
-    if (state.e_invoice)
+    if (state.e_invoice) {
+      if (state.items.some((item) => item.tax_category === "AE"))
+        required.push([customer.vat_id, t("UID / USt-IdNr.")]);
       required.push(
         [state.buyer_reference, t("Käuferreferenz (BT-10)")],
         [customer.endpoint_id, t("Elektronische Adresse")],
         [customer.endpoint_scheme, t("Adressschema")],
       );
+    }
     const missing = required
       .filter(([value]) => !value)
       .map(([, label]) => label);
