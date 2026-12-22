@@ -95,6 +95,7 @@ export function tagFilter(
   return {
     node: picker.node,
     value: picker.value,
+    reset: () => picker.setValue([]),
     dispose() {
       picker.node.removeEventListener("oj:change", change);
       picker.dispose();

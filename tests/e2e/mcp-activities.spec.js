@@ -87,6 +87,34 @@ const representative = [
   log(9, { tool_name: "future_tool", details: { action: "tool_call" } }),
 ];
 
+async function checkTableScroll(page) {
+  const region = page.locator(".mcp-activities-table");
+  const pagination = page.locator("#main .oj-pagination");
+  const filters = page.locator(".mcp-activity-filters");
+  const column = region.locator("th").first();
+  await page.evaluate(() => document.fonts.ready);
+  await expect(region).toHaveCSS("overflow-y", "auto");
+  await expect(pagination).toBeInViewport({ ratio: 0.99 });
+  const top = async (node) => (await node.boundingBox()).y;
+  const positions = () => Promise.all([filters, column, pagination].map(top));
+  const before = await positions();
+  await region.evaluate((node) => {
+    node.scrollTop = node.scrollHeight;
+  });
+  expect(await region.evaluate((node) => node.scrollTop)).toBeGreaterThan(0);
+  await expect(region.locator("tbody tr").last()).toBeInViewport();
+  const after = await positions();
+  for (const [index, y] of after.entries())
+    expect(Math.abs(y - before[index])).toBeLessThan(1);
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollHeight - innerHeight,
+  );
+  expect(overflow).toBeLessThanOrEqual(1);
+  await region.evaluate((node) => {
+    node.scrollTop = 0;
+  });
+}
+
 test("MCP activity table filters, paginates, translates and safely discloses actual outcomes", async ({
   page,
 }, testInfo) => {
@@ -133,6 +161,7 @@ test("MCP activity table filters, paginates, translates and safely discloses act
     exact: true,
   });
   await expect(table.locator("tbody tr")).toHaveCount(50);
+  await checkTableScroll(page);
   expect(calls[0]).toEqual({ limit: "50", offset: "0" });
   await expect(table.locator("thead th")).toHaveText([
     "Zeitpunkt",
@@ -189,7 +218,10 @@ test("MCP activity table filters, paginates, translates and safely discloses act
         .analyze()
     ).violations,
   ).toEqual([]);
-  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.locator(".mcp-activities-table").evaluate((node) => {
+    node.scrollTop = 0;
+    node.scrollLeft = 0;
+  });
   await page.screenshot({
     path: testInfo.outputPath("mcp-activities-desktop.png"),
     fullPage: false,
@@ -240,6 +272,7 @@ test("MCP activity table filters, paginates, translates and safely discloses act
     exact: true,
   });
   await expect(englishTable.locator("tbody tr")).toHaveCount(50);
+  await checkTableScroll(page);
   await expect(
     englishTable.getByText("Person edited: Phone, Position", { exact: true }),
   ).toBeVisible();

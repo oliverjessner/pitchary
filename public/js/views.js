@@ -1,6 +1,7 @@
 import { t, getLocale, localizedMessage } from "./i18n.js";
 import { api } from "./api.js";
 import { outreachPanel } from "./service-outreach.js";
+import { serviceDirectoryHeader } from "./service-opportunities.js";
 import { formatDate } from "./calendar.js";
 import {
   financeDashboard,
@@ -430,7 +431,7 @@ export async function entityList(type, actions) {
         options: statusOptions,
       },
     ),
-    content = el("div", {}),
+    content = el("div", { class: "oj-stack table-results" }),
     count = el("p", { class: "oj-small oj-muted", role: "status" });
   let [rows, tags] = await Promise.all([
     api("/" + type, { query: { archived: archiveMode } }),
@@ -592,24 +593,18 @@ export async function entityList(type, actions) {
     }
   });
   render();
-  const controls = [
-    button(t("Tags verwalten"), () => actions.manageTags(type), {
-      iconName: "tags",
-    }),
-    button(
-      isCustomer ? t("Kunde anlegen") : t("Dienstleistung anlegen"),
-      () => actions.entity(type),
-      { primary: true, iconName: "plus" },
-    ),
-  ];
   const result = [
     isCustomer
-      ? customerDirectoryHeader(type, controls)
-      : heading(
-          title,
-          t("Wiederverwendbare Leistungen mit eigenständigen Angeboten."),
-          controls,
-        ),
+      ? customerDirectoryHeader(type, [
+          button(t("Tags verwalten"), () => actions.manageTags(type), {
+            iconName: "tags",
+          }),
+          button(t("Kunde anlegen"), () => actions.entity(type), {
+            primary: true,
+            iconName: "plus",
+          }),
+        ])
+      : serviceDirectoryHeader(actions),
     el(
       "div",
       { class: "filters" },
@@ -834,7 +829,7 @@ export async function employeeList() {
   const input = search.querySelector("input");
   const archiveSelect = archived.querySelector("select");
   const count = el("p", { class: "oj-small oj-muted", role: "status" });
-  const content = el("div", {});
+  const content = el("div", { class: "oj-stack table-results" });
   let [rows, tags] = await Promise.all([
     api("/employees", { query: { archived: archiveSelect.value } }),
     api("/service-tags"),
@@ -1241,7 +1236,16 @@ export async function serviceDetail(id, actions) {
         : el("p", { class: "oj-muted" }, t("Noch keine Tags zugewiesen.")),
     ),
     !row.archived_at ? outreachPanel(row, outreach, actions) : null,
-    panel(t("Kundenbeziehungen"), offerTable(row.relationships)),
+    panel(
+      t("Kundenbeziehungen"),
+      !row.archived_at && row.sales_status !== "sold"
+        ? link(
+            t("Weitere Unternehmen finden"),
+            "#/services/opportunities?service=" + row.id,
+          )
+        : null,
+      offerTable(row.relationships),
+    ),
   ];
 }
 export async function serviceTagManagement(actions, type = "services") {
@@ -1588,19 +1592,13 @@ export async function pipeline(actions, params) {
         "aria-label": t("Pipeline-Steuerung"),
         tabindex: 0,
       },
-      heading(
-        t("Pipeline"),
-        t(
-          "Jeder Auftrag ist ein eigener Vorgang. Follow-ups gehören zum bestehenden Angebot.",
-        ),
-        [
-          button(t("Neues Angebot"), () => actions.offer(), {
-            primary: true,
-            compact: true,
-            iconName: "plus",
-          }),
-        ],
-      ),
+      heading(t("Pipeline"), null, [
+        button(t("Neues Angebot"), () => actions.offer(), {
+          primary: true,
+          compact: true,
+          iconName: "plus",
+        }),
+      ]),
       el(
         "div",
         { class: "filters" },

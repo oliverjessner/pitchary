@@ -341,6 +341,19 @@
     grid-column: span 2;
   }
 }
+.invoice-drafts {
+  min-block-size: 0;
+  max-block-size: min(30dvh, 22rem);
+}
+.view:has(> .invoice-drafts) > .table-results {
+  min-block-size: min(18dvh, 12rem);
+}
+.invoice-drafts > h2 {
+  padding: var(--oj-space-3) var(--oj-space-3) var(--oj-space-1);
+}
+.invoice-drafts > .oj-helper {
+  padding: 0 var(--oj-space-3) var(--oj-space-3);
+}
 .finance-invoice-table {
   max-inline-size: 100%;
 }
@@ -518,6 +531,9 @@
 }
 .finance-form-grid .oj-field {
   min-inline-size: 0;
+}
+.finance-company-settings .finance-form-grid {
+  align-items: start;
 }
 .finance-tag-picker {
   border: 0;

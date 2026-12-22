@@ -71,7 +71,9 @@ Für den Verkaufsstatus zählt der aktuelle Status jedes Angebots einschließlic
 | `in_negotiation` | In Verhandlung, mindestens ein Angebot in `open` oder `pitched`                                           |
 | `unsold`         | Noch nicht verkauft, mindestens zwei unterschiedliche Kunden und ausschließlich `rejected` oder `ghosted` |
 
-Bei Absagen oder Ghosting durch nur einen Kunden bleibt `sales_status` auch bei wiederholten Angeboten `null`. Diese Dienstleistungen erscheinen nur unter „Alle“.
+Bei Absagen oder Ghosting durch nur einen Kunden bleibt `sales_status` auch bei wiederholten Angeboten `null`. Im Verkaufsstatusfilter erscheinen diese Dienstleistungen nur unter „Alle“.
+
+`GET /service-opportunities` liefert alle aktiven Dienstleistungen ohne Zusage oder Abschluss, auch neue Ideen und laufende Verhandlungen. Das zusätzliche Feld `offered_customer_ids` enthält pro Dienstleistung jede Kunden-ID mit bestehendem Angebot genau einmal. Auch offene oder archivierte Angebote und archivierte Kunden zählen. Eine Vormerkung allein zählt noch nicht als Angebot.
 
 Dienstleistungen enthalten zusätzlich das schreibgeschützte Feld `pitched_count`: Es zählt jeden gespeicherten Statuswechsel nach `pitched` und jede zusätzlich erfasste Aktivität vom Typ `pitch`, einschließlich erneuter Pitches nach Ablehnung oder Ghosting und einschließlich archivierter Angebote und Kunden. Angebote ohne Pitch zählen nicht; spätere Zusagen oder Absagen verringern den Wert nicht. Die Dienstleistungstabelle zeigt diesen Wert unter „Pitched“. Beim endgültigen Löschen eines Angebots werden dessen Pitch-Ereignisse mit entfernt. Analytics zählt dagegen weiterhin jedes mindestens einmal gepitchte Angebot einmal.
 

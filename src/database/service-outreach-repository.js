@@ -1,6 +1,13 @@
 export function createServiceOutreachRepository(db) {
   return {
     // Archive is a visibility filter. It does not cancel an offer or a sale.
+    offeredCustomerPairs: () =>
+      db
+        .prepare(
+          `SELECT DISTINCT service_id,customer_id FROM customer_services
+           ORDER BY service_id,customer_id`,
+        )
+        .iterate(),
     blockingOffers: (serviceId) =>
       db
         .prepare(

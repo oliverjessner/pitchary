@@ -147,11 +147,7 @@ export async function invoiceCreationSettings({ onSaved } = {}) {
     ["company_email", t("Firmen-E-Mail"), { type: "email" }],
     ["phone", t("Telefon")],
     ["website", t("Website"), { type: "url" }],
-    [
-      "vat_id",
-      t("UID / USt-IdNr."),
-      { helper: t("Optional bei reinen PDF-Rechnungen.") },
-    ],
+    ["vat_id", t("UID / USt-IdNr.")],
   ]);
   const companySave = el(
     "button",
@@ -394,8 +390,22 @@ export async function invoiceDrafts(params = new URLSearchParams()) {
   });
   const drafts = Array.isArray(response) ? response : response.items || [];
   if (!drafts.length) return null;
-  return panel(
+  const list = table(
     t("Rechnungsentwürfe"),
+    [t("Entwurf"), t("Kunde"), t("Datum"), t("Betrag")],
+    drafts.map((draft) => [
+      link(
+        draft.subject || t("Entwurf ohne Betreff"),
+        `#/invoice-editor/${draft.id}`,
+      ),
+      draft.recipient?.name || "–",
+      draft.invoice_date || "–",
+      money(draft.totals?.total_amount_minor || 0, draft.currency || "EUR"),
+    ]),
+  );
+  list.classList.add("invoice-drafts");
+  list.prepend(
+    el("h2", { class: "oj-heading-3" }, t("Rechnungsentwürfe")),
     el(
       "p",
       { class: "oj-helper" },
@@ -403,20 +413,8 @@ export async function invoiceDrafts(params = new URLSearchParams()) {
         "Entwürfe sind noch keine Rechnungen und werden in Finanzkennzahlen nicht mitgezählt.",
       ),
     ),
-    table(
-      t("Rechnungsentwürfe"),
-      [t("Entwurf"), t("Kunde"), t("Datum"), t("Betrag")],
-      drafts.map((draft) => [
-        link(
-          draft.subject || t("Entwurf ohne Betreff"),
-          `#/invoice-editor/${draft.id}`,
-        ),
-        draft.recipient?.name || "–",
-        draft.invoice_date || "–",
-        money(draft.totals?.total_amount_minor || 0, draft.currency || "EUR"),
-      ]),
-    ),
   );
+  return list;
 }
 
 export async function invoiceEditor(id, params, actions) {

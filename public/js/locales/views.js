@@ -67,8 +67,6 @@ export default {
   Notiz: "Note",
   Angelegt: "Created",
   Aktionen: "Actions",
-  "Wiederverwendbare Leistungen mit eigenständigen Angeboten.":
-    "Reusable services with independent offers.",
   "Tags verwalten": "Manage tags",
   "Dienstleistung anlegen": "Create service",
   Mitarbeiter: "Employee",
@@ -156,8 +154,6 @@ export default {
   "Keine Angebote.": "No offers.",
   "Pipeline-Steuerung": "Pipeline controls",
   Pipeline: "Pipeline",
-  "Jeder Auftrag ist ein eigener Vorgang. Follow-ups gehören zum bestehenden Angebot.":
-    "Each order is a separate offer. Follow-ups belong to the existing offer.",
   Statusphasen: "Status stages",
   "Geplante Follow-ups": "Planned follow-ups",
   Geplant: "Planned",

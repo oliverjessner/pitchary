@@ -135,8 +135,6 @@ export default {
   Mixed: "Mixed",
   "Alle Status": "All statuses",
   Rechnungsart: "Invoice type",
-  "PDFs, Zahlungsstatus und erkannte Rechnungsdaten.":
-    "PDFs, payment statuses and recognised invoice details.",
   "Ordner einlesen": "Scan folder",
   "Rechnungen für diesen Vorgang": "Invoices for this record",
   "Rechnungen für diesen Kunden": "Invoices for this customer",

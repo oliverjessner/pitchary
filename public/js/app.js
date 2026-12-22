@@ -13,6 +13,7 @@ import { invoiceEditor } from "./invoice-editor.js";
 import { initAppearance } from "./app-settings.js";
 import { initAbout } from "./about.js";
 import { mcpActivities } from "./mcp-activities.js";
+import { serviceOpportunities } from "./service-opportunities.js";
 const cleanupTheme = initAppearance();
 initAbout();
 for (const node of document.querySelectorAll("[data-i18n]"))
@@ -98,6 +99,8 @@ async function render(focus = true) {
       content = id
         ? await views.employeeDetail(id, guarded)
         : await views.employeeList();
+    else if (section === "services" && id === "opportunities")
+      content = await serviceOpportunities(guarded, params);
     else if (section === "services")
       content =
         id === "tags"
@@ -131,9 +134,26 @@ async function render(focus = true) {
       content.dispose?.();
       return;
     }
+    // Keep table positions on in-place refreshes, including invoice polling.
+    const scrollPositions = new Map();
+    if (!focus) {
+      for (const selector of [
+        ".table-results > .oj-table-container",
+        ".invoice-drafts",
+      ]) {
+        const table = main.querySelector(selector);
+        if (table)
+          scrollPositions.set(selector, {
+            left: table.scrollLeft,
+            top: table.scrollTop,
+          });
+      }
+    }
     cleanup();
     main.replaceChildren(...content.filter(Boolean));
     const cleanupOJ = initOJ(main);
+    for (const [selector, position] of scrollPositions)
+      main.querySelector(selector)?.scrollTo(position);
     cleanup = () => {
       content.dispose?.();
       cleanupOJ();

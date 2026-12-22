@@ -66,6 +66,8 @@ Reuse your services across offers, set a price and billing period for each job, 
 
 Filter services by sales status to find ideas worth pitching again. **Not yet sold** includes services offered to at least two different customers where every offer was rejected or ghosted, including archived offers.
 
+Open **Services → Sales opportunities** to see every active idea without an accepted or completed offer, including ideas you have never pitched. Select an idea to see companies and leads with no previous offer for it, or search for a company to see which ideas you can still pitch there. Archived offers count. Companies on your waiting list come first, followed by those with matching tags. **Prepare offer** opens the offer form with the service and company selected.
+
 Turn on **Offer exclusively** to pitch one customer at a time. Build a waiting list with optional contacts, reorder it or add customers suggested by shared tags. After rejection, you can prepare an offer for the next customer. A ghosted offer needs manual release. Acceptance or completion stops suggestions. Waiting list entries stay out of the pipeline and statistics until you create an offer. Pitchary never sends a pitch automatically.
 
 ![Sales pipeline with offers grouped by stage, prices, contact people and time in each stage](src-tauri/screenshots/pipeline.png)

@@ -1,4 +1,29 @@
 export default {
+  Dienstleistungsansicht: "Service view",
+  Liste: "List",
+  Verkaufschancen: "Sales opportunities",
+  "Weitere Unternehmen finden": "Find more companies",
+  "Unverkaufte Ideen": "Unsold ideas",
+  "Keine unverkauften Ideen": "No unsold ideas",
+  "Lege eine Dienstleistung an, um sie Unternehmen anzubieten.":
+    "Create a service to offer it to companies.",
+  "Idee suchen": "Search ideas",
+  "Unternehmen suchen": "Search companies",
+  "Name, Website, Notiz oder Tag": "Name, website, note or tag",
+  "Suche zurücksetzen": "Clear search",
+  "Keine unverkaufte Idee passt zu deiner Suche.":
+    "No unsold ideas match your search.",
+  "Noch nicht angeboten": "Not yet offered to",
+  "Weitere Unternehmen anzeigen": "Show more companies",
+  "Unternehmen werden geladen …": "Loading companies …",
+  "Für alle aktiven Unternehmen gibt es bereits ein Angebot.":
+    "All active companies already have an offer for this idea.",
+  "Lege zuerst ein Unternehmen an.": "Create a company first.",
+  Vorgemerkt: "On the waiting list",
+  "Gib das Angebot mit dem Status „Ghosted“ zuerst in der Vormerkliste frei.":
+    "Release the ghosted offer in the waiting list first.",
+  "Als Nächstes ist {name} an der Reihe.":
+    "{name} is next on the waiting list.",
   "Exklusiv anbieten": "Offer exclusively",
   Exklusiv: "Exclusive",
   "Exklusive Dienstleistung": "Exclusive service",
