@@ -1,4 +1,4 @@
-# 2.2.0
+4.0.0
 
 - Find companies that have yet to receive an offer for an unsold idea. Filter ideas by tag and prepare an offer from Sales opportunities.
 - Scroll ideas and companies independently in Sales opportunities. Keep filters and column headers visible while scrolling invoices, services, companies, people and MCP activities.
