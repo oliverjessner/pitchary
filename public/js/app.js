@@ -13,6 +13,7 @@ import { invoiceEditor } from "./invoice-editor.js";
 import { initAppearance } from "./app-settings.js";
 import { initAbout } from "./about.js";
 import { mcpActivities } from "./mcp-activities.js";
+import { serviceOpportunities } from "./service-opportunities.js";
 const cleanupTheme = initAppearance();
 initAbout();
 for (const node of document.querySelectorAll("[data-i18n]"))
@@ -98,6 +99,8 @@ async function render(focus = true) {
       content = id
         ? await views.employeeDetail(id, guarded)
         : await views.employeeList();
+    else if (section === "services" && id === "opportunities")
+      content = await serviceOpportunities(guarded, params);
     else if (section === "services")
       content =
         id === "tags"

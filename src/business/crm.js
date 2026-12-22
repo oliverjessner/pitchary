@@ -253,6 +253,17 @@ export function createCRM(
     prepareEntityCreation,
     ...serviceTags,
     ...outreach.methods,
+    serviceOpportunities() {
+      const opportunities = new Map();
+      for (const service of crm.listEntities("services")) {
+        // A single rejection has a null sales status and is still an opportunity.
+        if (service.sales_status === "sold") continue;
+        opportunities.set(service.id, { ...service, offered_customer_ids: [] });
+      }
+      for (const { service_id, customer_id } of repo.offeredCustomerPairs())
+        opportunities.get(service_id)?.offered_customer_ids.push(customer_id);
+      return [...opportunities.values()];
+    },
     listEntities(table, filters = {}) {
       const salesStatus =
         table === "services"

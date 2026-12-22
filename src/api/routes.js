@@ -71,6 +71,7 @@ export async function registerAPI(app, crm) {
       crm.archive(name, request.params.id, false),
     );
   }
+  app.get("/api/service-opportunities", () => crm.serviceOpportunities());
   app.get("/api/services/:id/outreach", { schema }, ({ params }) =>
     crm.serviceOutreach(params.id),
   );

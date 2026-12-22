@@ -104,8 +104,89 @@
 .view-switch span {
   gap: var(--oj-space-2);
 }
-.customer-directory-header .oj-section-header {
+:is(.customer-directory-header, .service-directory-header) .oj-section-header {
   margin-block-end: 0;
+}
+.opportunity-grid {
+  display: grid;
+  grid-template-columns: minmax(17rem, 2fr) minmax(0, 3fr);
+  gap: var(--oj-space-4);
+  align-items: start;
+}
+.opportunity-grid > * {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+@container (width > 53rem) {
+  .opportunity-ideas {
+    position: sticky;
+    inset-block-start: var(--oj-space-4);
+  }
+}
+.opportunity-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--oj-space-2);
+  max-block-size: max(16rem, 100dvh - 25rem);
+  overflow: auto;
+  padding: var(--oj-space-1);
+  margin: calc(-1 * var(--oj-space-1));
+}
+.opportunity-idea {
+  display: grid;
+  gap: var(--oj-space-2);
+  padding: var(--oj-space-3);
+  background: var(--oj-bg);
+  border: 1px solid var(--oj-border);
+  border-radius: var(--oj-radius-md);
+  color: var(--oj-text);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.opportunity-idea:hover {
+  background: var(--oj-surface-hover);
+}
+.opportunity-idea[aria-pressed="true"] {
+  background: var(--oj-accent-subtle);
+  border-color: var(--oj-accent-border);
+  box-shadow: inset 3px 0 var(--oj-accent);
+}
+.opportunity-idea .oj-cluster {
+  gap: var(--oj-space-2);
+}
+.opportunity-detail summary {
+  cursor: pointer;
+  color: var(--oj-text-muted);
+}
+.opportunity-detail .note-text {
+  margin-block-start: var(--oj-space-2);
+}
+@container (max-width: 53rem) {
+  .opportunity-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .opportunity-list {
+    max-block-size: 15rem;
+  }
+}
+@container (max-width: 32rem) {
+  .service-directory {
+    flex-wrap: wrap;
+  }
+  .service-directory span {
+    padding-inline: var(--oj-space-2);
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .opportunity-grid .oj-panel {
+    padding: var(--oj-space-3);
+  }
+  :is(.service-directory-header, .opportunity-grid) .oj-button {
+    max-inline-size: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
 }
 .metrics-grid {
   display: grid;

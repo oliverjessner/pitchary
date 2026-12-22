@@ -2,6 +2,10 @@
 // plural suffix from the numeric count before formatting it for display.
 export default {
   de: {
+    "opportunity.offered_one": "An {count} Unternehmen angeboten",
+    "opportunity.offered_other": "An {count} Unternehmen angeboten",
+    "opportunity.remaining_one": "{count} weiteres Unternehmen",
+    "opportunity.remaining_other": "{count} weitere Unternehmen",
     "directory.companies": "Unternehmen",
     "invoice.subject": "{month} Rechnung {year}",
     "duration.days_one": "{count} Tag",
@@ -43,6 +47,10 @@ export default {
       "{summary}, {skipped} übersprungen, {unchanged} unverändert",
   },
   en: {
+    "opportunity.offered_one": "Offered to {count} company",
+    "opportunity.offered_other": "Offered to {count} companies",
+    "opportunity.remaining_one": "{count} more company",
+    "opportunity.remaining_other": "{count} more companies",
     "directory.companies": "Companies",
     "invoice.subject": "{month} Invoice {year}",
     "duration.days_one": "{count} day",
