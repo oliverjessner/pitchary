@@ -2,8 +2,6 @@ export default {
   Dienstleistungsansicht: "Service view",
   Liste: "List",
   Verkaufschancen: "Sales opportunities",
-  "Wähle eine Idee oder suche nach einem Unternehmen, dem du noch etwas anbieten möchtest.":
-    "Choose an idea or search for a company to see what you can still pitch.",
   "Weitere Unternehmen finden": "Find more companies",
   "Unverkaufte Ideen": "Unsold ideas",
   "Keine unverkauften Ideen": "No unsold ideas",

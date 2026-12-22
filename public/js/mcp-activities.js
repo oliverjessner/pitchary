@@ -383,7 +383,7 @@ export function mcpActivities() {
   let nextOffset = null;
   const limit = 50;
   const content = el("section", {
-    class: "oj-stack",
+    class: "oj-stack table-results",
     "aria-live": "polite",
     "aria-busy": "true",
   });

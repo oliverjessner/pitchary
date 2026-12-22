@@ -408,9 +408,16 @@ test("company invoice details have one form and preserve edits in other settings
         '[name="tax_id"], [name="endpoint_id"], [name="endpoint_scheme"], [name="contact_name"]',
       ),
     ).toHaveCount(0);
-    await expect(
-      company.getByLabel("UID / USt-IdNr.", { exact: true }),
-    ).toBeVisible();
+    const vat = company.getByLabel("UID / USt-IdNr.", { exact: true });
+    await expect(vat).toBeVisible();
+    const website = await company
+      .getByLabel("Website", { exact: true })
+      .boundingBox();
+    const email = await company.locator('[name="company_email"]').boundingBox();
+    expect(website.y).toBeCloseTo((await vat.boundingBox()).y, 0);
+    expect(website.height).toBeCloseTo(email.height, 0);
+    expect(website.x).toBeCloseTo(email.x, 0);
+    expect(website.width).toBeCloseTo(email.width, 0);
     await expect(page.locator("form form")).toHaveCount(0);
     await company
       .getByLabel("Firmenname", { exact: true })

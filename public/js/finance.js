@@ -1009,7 +1009,7 @@ export async function invoiceList(actions, params = new URLSearchParams()) {
   let timer,
     requestNumber = 0,
     disposed = false;
-  const content = el("div", {});
+  const content = el("div", { class: "oj-stack table-results" });
   const count = el("p", { class: "oj-small oj-muted", role: "status" });
   function renderRows(items) {
     count.textContent =
@@ -1075,32 +1075,28 @@ export async function invoiceList(actions, params = new URLSearchParams()) {
   );
   return disposable(
     [
-      heading(
-        t("Rechnungen"),
-        t("PDFs, Zahlungsstatus und erkannte Rechnungsdaten."),
-        [
-          category === "revenue"
-            ? el(
-                "a",
-                {
-                  class: "oj-button oj-button-primary",
-                  href: "#/invoice-editor",
-                },
-                icon("plus"),
-                t("Neue Rechnung"),
-              )
-            : null,
-          button(t("PDF importieren"), () => actions.financeImport(category), {
-            primary: category !== "revenue",
-            iconName: "file-arrow-up",
-          }),
-          category === "payable"
-            ? button(t("Ordner einlesen"), () => actions.financeScan(), {
-                iconName: "folder-open",
-              })
-            : null,
-        ],
-      ),
+      heading(t("Rechnungen"), null, [
+        category === "revenue"
+          ? el(
+              "a",
+              {
+                class: "oj-button oj-button-primary",
+                href: "#/invoice-editor",
+              },
+              icon("plus"),
+              t("Neue Rechnung"),
+            )
+          : null,
+        button(t("PDF importieren"), () => actions.financeImport(category), {
+          primary: category !== "revenue",
+          iconName: "file-arrow-up",
+        }),
+        category === "payable"
+          ? button(t("Ordner einlesen"), () => actions.financeScan(), {
+              iconName: "folder-open",
+            })
+          : null,
+      ]),
       query.customer_id || query.customer_service_id
         ? el(
             "div",

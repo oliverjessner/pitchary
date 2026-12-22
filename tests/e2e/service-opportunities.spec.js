@@ -98,6 +98,57 @@ test("find untried companies by idea or company and prepare an offer with the re
   await expect(rows).toContainText([match.name, untagged.name]);
 });
 
+test("opportunity tags filter ideas alongside both searches and survive back navigation", async ({
+  page,
+  request,
+}, testInfo) => {
+  const prefix = "Ideenfilter " + testInfo.project.name;
+  const tech = await create(request, "service-tags", { name: prefix + " IT" });
+  const art = await create(request, "service-tags", {
+    name: prefix + " Kunst",
+  });
+  const customer = await create(request, "customers", { name: prefix });
+  for (const [name, tag_ids] of [
+    ["A", [tech.id]],
+    ["B", [art.id]],
+    ["C", [tech.id, art.id]],
+    ["D", []],
+  ])
+    await create(request, "services", { name: prefix + " " + name, tag_ids });
+
+  await page.goto("/#/services/opportunities");
+  const search = page.getByRole("searchbox", { name: "Idee suchen" });
+  const company = page.getByRole("searchbox", { name: "Unternehmen suchen" });
+  const trigger = page.locator(".opportunity-grid .oj-multiselect-trigger");
+  const ideas = page.locator(".opportunity-idea");
+  await search.fill(prefix);
+  await company.fill(customer.name);
+  await expect(ideas).toHaveCount(4);
+  await trigger.click();
+  await page.getByRole("checkbox", { name: tech.name, exact: true }).check();
+  await expect(ideas).toContainText([prefix + " A", prefix + " C"]);
+  await expect(ideas).toHaveCount(2);
+  await page.getByRole("checkbox", { name: art.name, exact: true }).check();
+  await expect(ideas).toHaveCount(3);
+  await page.keyboard.press("Escape");
+  await ideas.filter({ hasText: prefix + " B" }).click();
+  await page.getByRole("link", { name: customer.name, exact: true }).click();
+  await expect(page).toHaveURL(new RegExp(customer.id + "$"));
+  await page.goBack();
+  await expect(trigger).toHaveAccessibleName("Tags 2 Tags ausgewählt");
+  await expect(ideas).toHaveCount(3);
+  await expect(page.locator(".opportunity-detail h2")).toHaveText(
+    prefix + " B",
+  );
+  await search.fill(prefix + " D");
+  await expect(ideas).toHaveCount(0);
+  await page.getByRole("button", { name: "Suche zurücksetzen" }).click();
+  await expect(trigger).toHaveAccessibleName("Tags Alle Tags");
+  await expect(search).toHaveValue("");
+  await expect(company).toHaveValue("");
+  await expect(ideas.filter({ hasText: prefix })).toHaveCount(4);
+});
+
 test("a ghosted exclusive offer allows reservations only until manual release, also on a narrow English screen", async ({
   page,
   request,
@@ -204,4 +255,93 @@ test("customer relationships open the selected idea and distinguish exhausted co
   await page.getByRole("radio", { name: "Verkaufschancen" }).press("ArrowLeft");
   await expect(page).toHaveURL(/#\/services$/);
   await expect(page.getByRole("radio", { name: "Liste" })).toBeFocused();
+});
+
+test("opportunity panels fill the available height and scroll independently", async ({
+  page,
+}) => {
+  await page.addInitScript(() =>
+    localStorage.setItem("pitchary.sidebar.collapsed", "true"),
+  );
+  await page.route("**/api/service-opportunities", (route) =>
+    route.fulfill({
+      json: Array.from({ length: 18 }, (_, i) => ({
+        id: "idea-" + i,
+        name: "Idee " + (i + 1),
+        tags: [],
+        offered_customer_ids: [],
+      })),
+    }),
+  );
+  await page.route("**/api/customers", (route) =>
+    route.fulfill({
+      json: Array.from({ length: 44 }, (_, i) => ({
+        id: "company-" + i,
+        name: "Verlag " + (i + 1),
+        tags: [],
+      })),
+    }),
+  );
+  await page.route("**/api/services/*/outreach", (route) =>
+    route.fulfill({ json: { queue: [], exclusive: false, blocker: null } }),
+  );
+  const desktop = { width: 1400, height: 1376 };
+  await page.setViewportSize(desktop);
+  await page.goto("/#/services/opportunities");
+  const list = page.locator(".opportunity-list");
+  const detail = page.locator(".opportunity-detail");
+  const search = page.getByRole("searchbox", { name: "Idee suchen" });
+  const scrollTop = (panel) => panel.evaluate((node) => node.scrollTop);
+  const scrollToEnd = (panel) =>
+    panel.evaluate((node) => {
+      node.scrollTop = node.scrollHeight;
+    });
+  await expect(detail.getByRole("listitem")).toHaveCount(30);
+  await page.evaluate(() => document.fonts.ready);
+
+  for (const panel of [list, detail])
+    await expect(panel).toHaveCSS("overflow-y", "auto");
+  for (const viewport of [desktop, { width: 360, height: 560 }]) {
+    await page.setViewportSize(viewport);
+    const layout = await page.evaluate(() => {
+      const main = document.querySelector("#main");
+      const bounds = (selector) =>
+        main.querySelector(selector).getBoundingClientRect();
+      const ideas = bounds(".opportunity-ideas");
+      const companies = bounds(".opportunity-detail");
+      return {
+        overflow: document.documentElement.scrollHeight - innerHeight,
+        heightDifference: Math.abs(ideas.height - companies.height),
+        bottom: innerHeight - companies.bottom,
+        padding: parseFloat(getComputedStyle(main).paddingBottom),
+      };
+    });
+    expect(layout.overflow).toBeLessThanOrEqual(1);
+    expect(layout.heightDifference).toBeLessThanOrEqual(1);
+    expect(layout.bottom).toBeCloseTo(layout.padding, 0);
+    const before = await search.boundingBox();
+    await scrollToEnd(list);
+    const offset = await scrollTop(list);
+    expect(offset).toBeGreaterThan(0);
+    expect(await scrollTop(detail)).toBe(0);
+    await scrollToEnd(detail);
+    expect(await scrollTop(detail)).toBeGreaterThan(0);
+    expect(await scrollTop(list)).toBe(offset);
+    expect(await search.boundingBox()).toEqual(before);
+    await list.getByRole("button").last().click();
+    await expect(detail.locator("h2")).toHaveText("Idee 18");
+    await expect(detail.getByRole("listitem")).toHaveCount(30);
+    expect(await scrollTop(detail)).toBe(0);
+  }
+
+  await page.setViewportSize({ width: 1400, height: 800 });
+  await search.fill("Idee 18");
+  await page
+    .getByRole("searchbox", { name: "Unternehmen suchen" })
+    .fill("Verlag 44");
+  await expect(detail.getByRole("listitem")).toHaveCount(1);
+  for (const panel of [list, detail])
+    expect(
+      await panel.evaluate((node) => node.scrollHeight - node.clientHeight),
+    ).toBeLessThanOrEqual(1);
 });

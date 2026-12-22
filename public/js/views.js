@@ -431,7 +431,7 @@ export async function entityList(type, actions) {
         options: statusOptions,
       },
     ),
-    content = el("div", {}),
+    content = el("div", { class: "oj-stack table-results" }),
     count = el("p", { class: "oj-small oj-muted", role: "status" });
   let [rows, tags] = await Promise.all([
     api("/" + type, { query: { archived: archiveMode } }),
@@ -829,7 +829,7 @@ export async function employeeList() {
   const input = search.querySelector("input");
   const archiveSelect = archived.querySelector("select");
   const count = el("p", { class: "oj-small oj-muted", role: "status" });
-  const content = el("div", {});
+  const content = el("div", { class: "oj-stack table-results" });
   let [rows, tags] = await Promise.all([
     api("/employees", { query: { archived: archiveSelect.value } }),
     api("/service-tags"),
@@ -1592,19 +1592,13 @@ export async function pipeline(actions, params) {
         "aria-label": t("Pipeline-Steuerung"),
         tabindex: 0,
       },
-      heading(
-        t("Pipeline"),
-        t(
-          "Jeder Auftrag ist ein eigener Vorgang. Follow-ups gehören zum bestehenden Angebot.",
-        ),
-        [
-          button(t("Neues Angebot"), () => actions.offer(), {
-            primary: true,
-            compact: true,
-            iconName: "plus",
-          }),
-        ],
-      ),
+      heading(t("Pipeline"), null, [
+        button(t("Neues Angebot"), () => actions.offer(), {
+          primary: true,
+          compact: true,
+          iconName: "plus",
+        }),
+      ]),
       el(
         "div",
         { class: "filters" },

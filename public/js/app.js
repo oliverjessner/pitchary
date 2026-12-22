@@ -134,9 +134,26 @@ async function render(focus = true) {
       content.dispose?.();
       return;
     }
+    // Keep table positions on in-place refreshes, including invoice polling.
+    const scrollPositions = new Map();
+    if (!focus) {
+      for (const selector of [
+        ".table-results > .oj-table-container",
+        ".invoice-drafts",
+      ]) {
+        const table = main.querySelector(selector);
+        if (table)
+          scrollPositions.set(selector, {
+            left: table.scrollLeft,
+            top: table.scrollTop,
+          });
+      }
+    }
     cleanup();
     main.replaceChildren(...content.filter(Boolean));
     const cleanupOJ = initOJ(main);
+    for (const [selector, position] of scrollPositions)
+      main.querySelector(selector)?.scrollTo(position);
     cleanup = () => {
       content.dispose?.();
       cleanupOJ();

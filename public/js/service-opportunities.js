@@ -1,21 +1,15 @@
 import { api } from "./api.js";
 import { customerLogo } from "./customer-branding.js";
 import { button, el, empty, field, heading, link, viewSwitch } from "./dom.js";
+import { selectedTags } from "./filter-state.js";
 import { getLocale, t } from "./i18n.js";
-import { tagList } from "./service-tags.js";
+import { tagFilter, tagList } from "./service-tags.js";
 
 export function serviceDirectoryHeader(actions, opportunities = false) {
   return el(
     "div",
     { class: "oj-stack service-directory-header" },
-    heading(
-      t("Dienstleistungen"),
-      opportunities
-        ? t(
-            "Wähle eine Idee oder suche nach einem Unternehmen, dem du noch etwas anbieten möchtest.",
-          )
-        : t("Wiederverwendbare Leistungen mit eigenständigen Angeboten."),
-    ),
+    heading(t("Dienstleistungen")),
     el(
       "div",
       { class: "oj-section-header" },
@@ -214,9 +208,10 @@ function companyList(service, customers, outreach, actions) {
 }
 
 export async function serviceOpportunities(actions, params) {
-  const [services, companies] = await Promise.all([
+  const [services, companies, tags] = await Promise.all([
     api("/service-opportunities"),
     api("/customers"),
+    api("/service-tags"),
   ]);
   const header = serviceDirectoryHeader(actions, true);
   if (!services.length)
@@ -227,16 +222,25 @@ export async function serviceOpportunities(actions, params) {
         t("Lege eine Dienstleistung an, um sie Unternehmen anzubieten."),
       ),
     ];
-  const saved = history.state?.opportunities;
-  let selectedId = saved?.id ?? params.get("service");
+  const saved = history.state?.opportunities ?? {};
+  let selectedId = saved.id ?? params.get("service");
   const ideaSearch = field(t("Idee suchen"), "idea", {
     type: "search",
-    value: saved?.idea ?? "",
+    value: saved.idea ?? "",
     placeholder: t("Dienstleistung, URL, Notiz oder Tag"),
   });
+  const tagSelection = tagFilter(
+    tags,
+    updateFilters,
+    selectedTags(tags, saved),
+    {
+      description:
+        "Zeigt Dienstleistungen mit mindestens einem ausgewählten Tag.",
+    },
+  );
   const companySearch = field(t("Unternehmen suchen"), "company", {
     type: "search",
-    value: saved?.company ?? "",
+    value: saved.company ?? "",
     placeholder: t("Name, Website, Notiz oder Tag"),
   });
   const idea = ideaSearch.querySelector("input");
@@ -257,6 +261,7 @@ export async function serviceOpportunities(actions, params) {
         opportunities: {
           id: selectedId,
           idea: idea.value,
+          tagIds: tagSelection.value(),
           company: company.value,
         },
       },
@@ -268,6 +273,7 @@ export async function serviceOpportunities(actions, params) {
   let pending;
   async function show({ service, offered }, filtered) {
     selectedId = service.id;
+    detail.scrollTop = 0;
     const remaining = filtered.filter((c) => !offered.has(c.id));
     const results = el(
       "div",
@@ -360,6 +366,7 @@ export async function serviceOpportunities(actions, params) {
 
   function render() {
     const term = idea.value.trim().toLocaleLowerCase(getLocale());
+    const tagIds = new Set(tagSelection.value());
     const customerTerm = company.value.trim().toLocaleLowerCase(getLocale());
     const filtered = companies.filter((c) => matches(c, customerTerm));
     const active = new Set(filtered.map((c) => c.id));
@@ -367,6 +374,8 @@ export async function serviceOpportunities(actions, params) {
     // Count overlaps without building a company list for every idea.
     for (const item of ideas) {
       if (!matches(item.service, term)) continue;
+      if (tagIds.size && !item.service.tags.some((tag) => tagIds.has(tag.id)))
+        continue;
       const remaining = active.size - item.offered.intersection(active).size;
       if (customerTerm && !remaining) continue;
       rows.push({ ...item, remaining });
@@ -390,8 +399,8 @@ export async function serviceOpportunities(actions, params) {
         ),
         button(t("Suche zurücksetzen"), () => {
           idea.value = company.value = "";
-          render();
-          remember();
+          tagSelection.reset();
+          updateFilters();
           idea.focus();
         }),
       );
@@ -422,18 +431,24 @@ export async function serviceOpportunities(actions, params) {
         list.scrollTop += top;
     });
   }
+  function updateFilters() {
+    render();
+    remember();
+  }
   for (const input of [idea, company])
-    input.addEventListener("input", () => {
-      render();
-      remember();
-    });
+    input.addEventListener("input", updateFilters);
   render();
-  return [
+  const content = [
     header,
     el(
       "div",
       { class: "opportunity-grid" },
-      ideaSearch,
+      el(
+        "div",
+        { class: "opportunity-idea-filters" },
+        ideaSearch,
+        tagSelection.node,
+      ),
       companySearch,
       el(
         "section",
@@ -444,4 +459,6 @@ export async function serviceOpportunities(actions, params) {
       detail,
     ),
   ];
+  content.dispose = tagSelection.dispose;
+  return content;
 }

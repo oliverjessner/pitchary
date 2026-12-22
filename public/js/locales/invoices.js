@@ -37,7 +37,6 @@ export default {
   Ort: "City",
   Ländercode: "Country code",
   "UID / USt-IdNr.": "VAT ID",
-  "Optional bei reinen PDF-Rechnungen.": "Optional for PDF-only invoices.",
   "Weitere Steuerkennung": "Additional tax identifier",
   "Elektronische Adresse": "Electronic address",
   Adressschema: "Address scheme",
