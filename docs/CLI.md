@@ -92,7 +92,7 @@ Start the MCP server with an existing database. For client configuration, use th
 npm run mcp -- --database "$DB"
 ```
 
-Preview generated files before running cleanup. A successful `npm run publish` also runs cleanup. See [cleanup.md](cleanup.md) for affected paths and failure handling.
+Preview generated files before running cleanup. A successful `npm run publish` also runs cleanup. See [CLEANUP.md](CLEANUP.md) for affected paths and failure handling.
 
 ```sh
 npm run cleanup -- --dry-run
