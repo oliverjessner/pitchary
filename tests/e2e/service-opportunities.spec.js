@@ -301,7 +301,12 @@ test("opportunity panels fill the available height and scroll independently", as
 
   for (const panel of [list, detail])
     await expect(panel).toHaveCSS("overflow-y", "auto");
-  for (const viewport of [desktop, { width: 360, height: 560 }]) {
+  const lastIdea = list.getByRole("button").last();
+  for (const viewport of [
+    desktop,
+    { width: 360, height: 560 },
+    { width: 320, height: 560 },
+  ]) {
     await page.setViewportSize(viewport);
     const layout = await page.evaluate(() => {
       const main = document.querySelector("#main");
@@ -328,7 +333,8 @@ test("opportunity panels fill the available height and scroll independently", as
     expect(await scrollTop(detail)).toBeGreaterThan(0);
     expect(await scrollTop(list)).toBe(offset);
     expect(await search.boundingBox()).toEqual(before);
-    await list.getByRole("button").last().click();
+    await expect(lastIdea).toBeInViewport({ ratio: 0.5 });
+    await lastIdea.click();
     await expect(detail.locator("h2")).toHaveText("Idee 18");
     await expect(detail.getByRole("listitem")).toHaveCount(30);
     expect(await scrollTop(detail)).toBe(0);

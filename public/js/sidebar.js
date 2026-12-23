@@ -14,7 +14,22 @@ if (window.pitcharyDesktop) {
     document.cookie = `${key}=${detail.collapsed}; Max-Age=31536000; Path=/; SameSite=Strict`;
   });
 }
-export const cleanupSidebar = initSidebars(
+const dispose = initSidebars(
   sidebar,
   window.pitcharyDesktop ? { storageKey: null } : {},
 );
+
+// The pointer can stay over the link while the next view opens underneath its tooltip.
+function dismissLinkTooltip(event) {
+  if (!event.target.closest("a[href]")) return;
+  for (const tooltip of sidebar.querySelectorAll(
+    '[role="tooltip"]:not([hidden])',
+  ))
+    tooltip.hidden = true;
+}
+sidebar.addEventListener("click", dismissLinkTooltip);
+
+export function cleanupSidebar() {
+  sidebar.removeEventListener("click", dismissLinkTooltip);
+  dispose();
+}
