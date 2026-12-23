@@ -61,7 +61,7 @@
         "publish:resume": "node scripts/release-tools.mjs --resume",
         "publish:brew": "node scripts/release-tools.mjs --homebrew-only",
         "sync:designsystem": "node scripts/sync-designsystem.js",
-        "update:designsystem": "npm install oli-designsystem@1.1.0 --save-exact && npm run sync:designsystem",
+        "update:designsystem": "npm install oli-designsystem@1.1.0 --save-exact && npm run sync:design-system",
         "migrate": "node scripts/migrate.js",
         "seed": "node scripts/seed.js",
         "backup": "node scripts/backup.js",
