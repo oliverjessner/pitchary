@@ -43,6 +43,13 @@ test("the template commands are present and local entry points resolve", () => {
   );
 });
 
+test("update:designsystem installs the exact version declared in dependencies", () => {
+  const version = pkg.dependencies["oli-designsystem"];
+  assert.match(version, /^\d+\.\d+\.\d+$/);
+  const [install] = pkg.scripts["update:designsystem"].split(" && ");
+  assert.equal(install, `npm install oli-designsystem@${version} --save-exact`);
+});
+
 test("screenshot listing and local release preview need no browser, network or publisher", () => {
   const options = {
     cwd: root,
