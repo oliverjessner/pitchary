@@ -1,4 +1,4 @@
-4.0.0
+# 4.0.0
 
 - Last update of the year 2026! Trying to achieve some parity across PineFetch, NO-BULLSHIT-RSS, BulkPixel, and Pitchary.
 - Find companies that have yet to receive an offer for an unsold idea. Filter ideas by tag and prepare an offer from Sales opportunities.
