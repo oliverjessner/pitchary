@@ -104,6 +104,10 @@ See which customers account for your invoice revenue and which suppliers account
 - Independent consultants tracking pitches and price negotiations.
 - Solo service business owners reviewing customer revenue and expenses.
 
+## Development
+
+After `npm ci`, run `npm run check:docs` to check local links and images in tracked Markdown files offline. Stage new files with `git add` and match the exact capitalization in Git. The check skips external URLs and heading anchors. Two upstream references are excluded, the Rustdoc symbol `struct@Variant` in the GLib README and the development guide referenced by the XRechnung changelog but absent from its distribution.
+
 ## Changelog
 
 See the [changelog](docs/changelog.md) for release notes and changes.
