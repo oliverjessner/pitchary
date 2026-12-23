@@ -54,10 +54,16 @@ test("optional service URL can be created, edited, searched and cleared on deskt
       "href",
       "https://changed.example/new",
     );
-    await page
+    const services = page
       .getByRole("navigation", { name: "Hauptnavigation" })
-      .getByRole("link", { name: "Dienstleistungen", exact: true })
-      .click();
+      .getByRole("link", { name: "Dienstleistungen", exact: true });
+    const tooltip = page.locator("[data-oj-sidebar]").getByRole("tooltip");
+    if (width === 320) {
+      await services.hover();
+      await expect(tooltip).toHaveText("Dienstleistungen");
+    }
+    await services.click();
+    await expect(tooltip).toHaveCount(0);
     await page.getByLabel("Suchen", { exact: true }).fill("changed.example");
     await page.getByRole("link", { name, exact: true }).click();
     await expect(

@@ -157,6 +157,10 @@
   overflow: auto;
   overscroll-behavior: contain;
 }
+/* The panels scroll independently below the page header. */
+.view :is(.opportunity-list, .opportunity-detail) :is(button, a, summary) {
+  scroll-margin-block: var(--oj-space-1);
+}
 .opportunity-list {
   flex: 1;
   display: grid;
@@ -203,10 +207,15 @@
   }
   @media (max-height: 48rem) {
     .view:has(> .opportunity-grid),
-    .view:has(> .opportunity-grid) .service-directory-header,
+    .view:has(> .opportunity-grid)
+      :is(.service-directory-header, .oj-section-header),
     .opportunity-grid,
     .opportunity-ideas {
       gap: var(--oj-space-2);
+    }
+    .opportunity-idea {
+      padding-block: var(--oj-space-1);
+      gap: var(--oj-space-1);
     }
   }
 }
@@ -225,6 +234,11 @@
   }
   .opportunity-grid .oj-panel {
     padding: var(--oj-space-3);
+  }
+  @media (max-height: 48rem) {
+    .opportunity-grid .oj-panel {
+      padding-block: var(--oj-space-2);
+    }
   }
   :is(.service-directory-header, .opportunity-grid) .oj-button {
     max-inline-size: 100%;
@@ -978,7 +992,7 @@ th[aria-sort] .table-sort i {
     gap: var(--oj-space-1);
     padding-inline: var(--oj-space-2);
   }
-  .view:has(> .table-results) .section-actions .oj-button {
+  .view:has(> .table-results, > .opportunity-grid) .section-actions .oj-button {
     flex: 1 1 0;
     min-inline-size: 0;
     white-space: normal;
