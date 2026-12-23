@@ -34,8 +34,9 @@ test("the template commands are present and local entry points resolve", () => {
     pkg.scripts["check:js"],
     "npm run check:versions && npm run check:syntax && npm run lint:js && npm run format:check:js",
   );
-  assert.ok(
-    pkg.scripts["check:static"].split(" && ").includes("npm run check:docs"),
+  assert.equal(
+    pkg.scripts["check:static"],
+    "npm run check:versions && npm run check:docs && npm run check:syntax && npm run lint && npm run format:check",
   );
   assert.equal(
     pkg.scripts.check,
