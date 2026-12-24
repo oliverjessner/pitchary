@@ -13,7 +13,7 @@ tauri-build = { version = "=2.7.2", features = [] }
 tauri = { version = "=2.12.3", features = [] }
 tauri-plugin-dialog = "=2.8.2"
 tauri-plugin-opener = "=2.7.1"
-tauri-plugin-single-instance = "=2.5.3"
+tauri-plugin-single-instance = "=2.5.5"
 serde_json = "1"
 
 # Backport RUSTSEC-2024-0429 while Tauri's GTK3 stack requires glib 0.18.
