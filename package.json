@@ -90,7 +90,7 @@
     "devDependencies": {
         "@axe-core/playwright": "4.14.1",
         "@eslint/js": "10.0.1",
-        "@playwright/test": "1.65.2",
+        "@playwright/test": "1.66.1",
         "@tauri-apps/cli": "2.13.0",
         "eslint": "10.16.0",
         "globals": "17.15.0",
