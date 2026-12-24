@@ -80,7 +80,7 @@
         "@oliverj/tinyico": "0.1.0",
         "fast-xml-parser": "5.12.1",
         "fastify": "5.12.8",
-        "fetchary": "3.2.0",
+        "fetchary": "3.2.1",
         "i18next": "27.2.13",
         "linkary": "0.2.0",
         "oli-designsystem": "1.1.0",
