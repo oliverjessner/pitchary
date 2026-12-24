@@ -43,7 +43,7 @@ jobs:
       - run: npm run test:unit
       - run: npm run test:ui:install
       - run: npm run test:ui
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: browser-evidence
