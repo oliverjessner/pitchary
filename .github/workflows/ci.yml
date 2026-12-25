@@ -57,29 +57,7 @@ jobs:
       - run: npm run test:ui:install
       - name: Run browser tests
         id: browser_tests
-        run: |
-          cat > tests/e2e/evidence-smoke.spec.js <<'SPEC'
-          import { test, expect } from "@playwright/test";
-          test("controlled failure for evidence validation", async ({ page }) => {
-            await page.setContent("<h1>Pitchary fixture</h1>");
-            await page.screenshot({path: "artifacts/screenshots/fixture.png"});
-            expect(await page.locator("h1").innerText()).toBe("intentional mismatch");
-          });
-          SPEC
-          npm run test:ui -- --project=chromium evidence-smoke.spec.js
-      - name: Verify controlled Playwright failure
-        if: failure() && steps.browser_tests.outcome == 'failure'
-        run: |
-          test -s artifacts/browser-report/index.html
-          test -s artifacts/screenshots/fixture.png
-          trace=$(find artifacts/test-results -name trace.zip -print -quit)
-          shot=$(find artifacts/test-results -name '*.png' -print -quit)
-          test -s "$trace"
-          test -s "$shot"
-          unzip -t "$trace" | tail -1
-          unzip -Z1 "$trace" | grep -E '(^|/)test.trace$|(^|/)[^/]+\.trace$'
-          file "$shot" | grep 'PNG image data'
-          echo 'Playwright HTML report, trace and screenshots verified'
+        run: npm run test:ui
       - name: Upload browser failure evidence
         if: failure() && steps.browser_tests.outcome == 'failure'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
