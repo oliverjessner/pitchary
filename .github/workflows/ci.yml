@@ -90,6 +90,15 @@ jobs:
           rustup toolchain install 1.99.1 --profile minimal --no-self-update
           cargo +1.99.1 install --locked --no-default-features --version '=0.4.0' einvoice-cli
       - run: npm run test:xrechnung
+      - name: Check out KoSIT's official XRechnung test cases
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: itplr-kosit/xrechnung-testsuite
+          ref: 44c3905c69ca236aa3b94c04be1b7e9bd066ba03 # v2026-08-31
+          path: artifacts/xrechnung-testsuite
+          sparse-checkout: src/test
+          persist-credentials: false
+      - run: npm run test:xrechnung:official
   native:
     name: Native tests and compile check
     runs-on: macos-15

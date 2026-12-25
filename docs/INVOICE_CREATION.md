@@ -44,18 +44,24 @@ Pinned components, checksums, upstream notices and reproduction details are unde
 
 ### Comparing XRechnung validators
 
-KoSIT still decides whether Pitchary can issue an invoice and supplies the archived XML report. The separate CI job compares KoSIT with Rust [einvoice-validator](https://github.com/einvoice-validator/einvoice-validator/tree/v0.4.0) on synthetic UBL invoices. It uses the two local stylesheets from the 2026-08-31 configuration and the [UBL Invoice scenario](../tests/xrechnung/bundle.toml). The desktop build does not include the Rust CLI.
+KoSIT decides whether Pitchary can issue an invoice and supplies the archived XML report. CI compares it with Rust [einvoice-validator 0.4.0](https://github.com/einvoice-validator/einvoice-validator/tree/v0.4.0). Both use the local configuration from 2026-08-31. The [test setup](../tests/xrechnung/bundle.js) builds UBL and CII bundles from KoSIT’s scenarios and verifies the four stylesheet checksums. The desktop app still generates UBL invoices only.
 
-To reproduce the comparison with Node 26 and Java 21, run these commands from the repository root.
+The comparison covers nine Pitchary cases and all 86 documents in the [official KoSIT release](https://github.com/itplr-kosit/xrechnung-testsuite/releases/tag/v2026-08-31). The release contains 45 UBL and 41 CII documents across the standard, extension, CIUS and CVD directories. Only CI and developers need the test documents and Rust CLI.
+
+To reproduce the checks with Node 26 and Java 21, run these commands from the repository root. Clone the test suite once. Both test commands then work offline.
 
 ```sh
 npm ci
 rustup toolchain install 1.99.1 --profile minimal --no-self-update
 cargo +1.99.1 install --locked --no-default-features --version '=0.4.0' einvoice-cli
+git clone --depth 1 --branch v2026-08-31 https://github.com/itplr-kosit/xrechnung-testsuite.git artifacts/xrechnung-testsuite
 npm run test:xrechnung
+npm run test:xrechnung:official
 ```
 
-The check compares acceptance, schema validation, rule IDs and effective severity levels after scenario overrides. KoSIT stops on schema errors, so the comparison ignores subsequent Rust rule findings for those inputs. The check covers standard VAT, reverse charge, exemption, invalid totals, missing fields and all three severity overrides. It does not establish compatibility of the exported XML reports or cover other invoice formats.
+The tests compare each scenario, acceptance decision, schema result and rule finding. A finding includes the stylesheet, rule ID, effective severity, message text and XML location. The comparison preserves duplicate findings and ignores order and formatting whitespace. KoSIT stops on a schema error, so the tests require a schema diagnostic from both validators and skip downstream rule comparisons for that input.
+
+**Report compatibility.** The export test checks an accepted invoice with a warning. Rust emits a separate SVRL document for each stylesheet. Pitchary stores and exports a single KoSIT VARL report with an assessment, timestamp and document hash. The integration test checks the archived report against the exact invoice bytes. Matching diagnostics alone cannot establish compatibility with the archive format.
 
 ## API
 

@@ -7,6 +7,7 @@ import path from "node:path";
 import { backup } from "node:sqlite";
 import { buildApp } from "../src/server/app.js";
 import { openDatabase } from "../src/database/database.js";
+import { readReport } from "./xrechnung/reports.js";
 import { invoiceSnapshot } from "./fixtures/invoice-snapshot.js";
 import { demoCustomerLogo } from "../scripts/demo-assets.js";
 
@@ -399,6 +400,15 @@ test(
     assert.match(
       xml.body,
       new RegExp(`<cbc:ID>${document.invoice_number}</cbc:ID>`),
+    );
+    const stored = app.invoiceCreation.get(draft.id).validation;
+    assert.deepEqual(stored, document.validation);
+    assert.ok(Number.isFinite(Date.parse(stored.checked_at)));
+    const report = readReport(stored.report_xml, xml.rawPayload);
+    assert.ok(Object.hasOwn(report.assessment, "accept"));
+    assert.equal(
+      report.scenarioMatched.documentData.id,
+      document.invoice_number,
     );
     for (const category of ["revenue", "payable"]) {
       const duplicate = await app.inject({

@@ -1,23 +1,16 @@
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
-import {
-  copyFileSync,
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { after, before, test } from "node:test";
+import { test } from "node:test";
 import { XMLParser } from "fast-xml-parser";
-import {
-  createInvoiceXML,
-  xrechnungProfile,
-} from "../../src/business/invoice-xml.js";
+import { prepareBundle } from "./bundle.js";
+import { readReport, kositResult } from "./reports.js";
+import { createInvoiceXML } from "../../src/business/invoice-xml.js";
 import { invoiceSnapshot } from "../fixtures/invoice-snapshot.js";
+import { compare } from "./runner.js";
 
-const vendor = path.resolve(import.meta.dirname, "../../vendor/xrechnung");
 const scenario = "EN16931 XRechnung (UBL Invoice)";
 const invoice = (category) =>
   createInvoiceXML(invoiceSnapshot(category)).toString();
@@ -70,140 +63,69 @@ const cases = [
     "error:UBL-CR-646",
   ],
 ];
-const directory = mkdtempSync(
-  path.join(tmpdir(), "pitchary-xrechnung-compare-"),
+
+compare(
+  "UBL",
+  cases.map(([name, xml, accepted, ...expected]) => ({
+    name,
+    xml,
+    scenario,
+    accepted,
+    expected,
+  })),
 );
-after(() => rmSync(directory, { recursive: true, force: true }));
-const files = cases.map(([name]) => path.join(directory, name + ".xml"));
 
-function run(executable, args, expectedExit) {
-  const { error, status, stdout, stderr } = spawnSync(
-    executable,
-    [...args, ...files],
-    {
-      encoding: "utf8",
-      timeout: 90000,
-      maxBuffer: 5 * 1024 * 1024,
-    },
+// Exercise the actual export path on an accepted invoice with a downgraded error.
+test("Rust SVRL exposes the finding but cannot replace the exported KoSIT report", (t) => {
+  const directory = mkdtempSync(path.join(tmpdir(), "pitchary-report-"));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const xml = cases.find(([name]) => name === "unit")[1];
+  const input = path.join(directory, "unit.xml");
+  const output = path.join(directory, "report.xml");
+  const options = { encoding: "utf8", timeout: 90000 };
+  writeFileSync(input, xml);
+  const summary = JSON.parse(
+    execFileSync(
+      process.execPath,
+      [
+        path.resolve(
+          import.meta.dirname,
+          "../../scripts/validate-invoice-xml.js",
+        ),
+        input,
+        output,
+      ],
+      options,
+    ),
   );
-  if (error) throw error;
-  assert.equal(
-    status,
-    expectedExit,
-    executable + " failed\n" + stderr + stdout.slice(-1200),
+  const report = readReport(readFileSync(output, "utf8"), xml);
+  const result = kositResult(report);
+  assert.equal(result.accepted, true);
+  assert.equal(summary.valid, true);
+  const [finding] = result.findings;
+  assert.equal(finding.level, "warning");
+  assert.deepEqual(
+    summary.warnings.map((text) => text.replace(/\s+/gu, " ")),
+    [finding.id + ": " + finding.text],
   );
-  return stdout;
-}
 
-const parser = new XMLParser({
-  removeNSPrefix: true,
-  ignoreAttributes: false,
-  parseTagValue: false,
-  processEntities: false,
-});
-
-function kositResult(name) {
-  const { assessment, scenarioMatched } = parser.parse(
-    readFileSync(path.join(directory, name + "-report.xml"), "utf8"),
-  ).report;
-  const accepted = Object.hasOwn(assessment, "accept");
-  assert.notEqual(accepted, Object.hasOwn(assessment, "reject"));
-  assert.equal(scenarioMatched.scenario.name, scenario);
-  const steps = scenarioMatched.validationStepResult;
-  const xsd = steps.find((step) => step["@_id"] === "val-xsd");
-  if (xsd["@_valid"] === "false") return { accepted, findings: ["XSD"] };
-  assert.equal(xsd["@_valid"], "true");
-
-  // KoSIT records the original levels but applies customLevel for the verdict.
-  const overrides = new Map(
-    scenarioMatched.scenario.createReport.customLevel.map((entry) => [
-      entry["#text"],
-      entry["@_level"],
-    ]),
+  prepareBundle(directory, "UBL");
+  const svrl = execFileSync(
+    "einvoice-validate",
+    ["--bundle", directory, "--format", "svrl", input],
+    options,
   );
-  const rules = steps.filter((step) => step["@_id"].startsWith("val-sch."));
-  assert.equal(rules.length, 2);
-  const findings = rules
-    .flatMap((step) => step.message ?? [])
-    .map((message) => {
-      const id = message["@_code"];
-      return (overrides.get(id) ?? message["@_level"]) + ":" + id;
-    });
-  return { accepted, findings: findings.sort() };
-}
-
-function rustResult(document) {
-  assert.equal(document.error, null);
-  assert.deepEqual(document.stylesheet_errors, []);
-  assert.equal(document.scenario, scenario);
-  assert.match(document.status, /^(valid|invalid)$/);
-  const accepted = document.status === "valid";
-  // KoSIT stops at a failed schema check. Rust can also report downstream rules.
-  if (document.schema_errors.length) return { accepted, findings: ["XSD"] };
-  assert.deepEqual(document.stylesheets_run, ["EN16931-UBL", "XRechnung-UBL"]);
-  const findings = document.findings.map(
-    ({ id, severity }) =>
-      (severity === "fatal" ? "error" : severity) + ":" + id,
-  );
-  return { accepted, findings: findings.sort() };
-}
-
-before(() => {
-  cases.forEach(([, xml], i) => writeFileSync(files[i], xml, { mode: 0o600 }));
-  // KoSIT exits with the number of rejected documents in this mixed batch.
-  run(
-    process.env.PITCHARY_JAVA || "java",
-    [
-      "-Xmx512m",
-      "-Djava.awt.headless=true",
-      "-jar",
-      path.join(vendor, "validator-1.6.3-standalone.jar"),
-      "-s",
-      path.join(vendor, "scenarios.xml"),
-      "-r",
-      vendor,
-      "-o",
-      directory,
-    ],
-    cases.filter(([, , accepted]) => !accepted).length,
-  );
-});
-
-test("KoSIT reports the intended verdicts and effective rule levels", () => {
-  for (const [name, , accepted, ...findings] of cases)
-    assert.deepEqual(kositResult(name), { accepted, findings }, name);
-});
-
-test("Rust einvoice-validator matches KoSIT for Pitchary UBL invoices", async (t) => {
-  copyFileSync(
-    path.join(import.meta.dirname, "bundle.toml"),
-    path.join(directory, "bundle.toml"),
-  );
-  for (const file of [
-    "resources/ubl/2.1/xsl/EN16931-UBL-validation.xsl",
-    "resources/xrechnung/3.0.2/xsl/XRechnung-UBL-validation.xsl",
-  ])
-    copyFileSync(
-      path.join(vendor, file),
-      path.join(directory, path.basename(file)),
-    );
-
-  // The CLI returns 1 for any invalid document. Higher codes are execution errors.
-  const report = JSON.parse(
-    run("einvoice-validate", ["--bundle", directory, "--format", "json"], 1),
-  );
-  assert.equal(report.format, "einvoice-validate");
-  assert.equal(report.format_version, 1);
-  assert.equal(report.tool.version, "0.4.0");
-  assert.equal(report.rule_set.name, "xrechnung-ubl");
-  assert.equal(report.rule_set.schema, "ubl-2.1");
-  assert.equal(report.rule_set.version, xrechnungProfile.version);
-  assert.equal(report.documents.length, files.length);
-  for (const [i, [name]] of cases.entries()) {
-    await t.test(name, () => {
-      const document = report.documents[i];
-      assert.equal(document.path, files[i]);
-      assert.deepEqual(rustResult(document), kositResult(name));
-    });
-  }
+  // One SVRL document per stylesheet, without a VARL assessment or document hash.
+  const parser = new XMLParser({
+    removeNSPrefix: true,
+    ignoreAttributes: false,
+    parseTagValue: false,
+  });
+  const outputs = parser.parse(svrl)["schematron-output"];
+  assert.equal(outputs.length, 2);
+  const failed = outputs[0]["failed-assert"];
+  assert.equal(failed["@_id"], finding.id);
+  assert.equal(failed["@_flag"], "fatal");
+  assert.equal(failed["@_location"], finding.location);
+  assert.throws(() => readReport(svrl, xml), /Expected a KoSIT VARL report/);
 });
