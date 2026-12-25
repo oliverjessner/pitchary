@@ -47,6 +47,7 @@
         "test": "npm run test:unit && npm run test:rust",
         "test:unit": "node --test tests/*.test.js",
         "test:xrechnung": "node --test tests/xrechnung/compare.js",
+        "test:xrechnung:official": "node --test tests/xrechnung/official.js",
         "test:rust": "node scripts/native-check.mjs test",
         "test:ui": "playwright test",
         "test:ui:install": "playwright install --with-deps chromium webkit",
