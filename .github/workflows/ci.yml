@@ -68,6 +68,28 @@ jobs:
             artifacts/browser-report/
             artifacts/test-results/
             artifacts/screenshots/*.png
+  xrechnung-parity:
+    name: XRechnung parity (KoSIT and Rust)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4.9.1
+        with:
+          distribution: temurin
+          java-version: "21"
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Install the Rust validator without rule downloads
+        run: |
+          rustup toolchain install 1.99.1 --profile minimal --no-self-update
+          cargo +1.99.1 install --locked --no-default-features --version '=0.4.0' einvoice-cli
+      - run: npm run test:xrechnung
   native:
     name: Native tests and compile check
     runs-on: macos-15
@@ -90,7 +112,7 @@ jobs:
   quality-gate:
     name: Quality Gate
     if: ${{ always() }}
-    needs: [glib-backport, test, native]
+    needs: [glib-backport, test, xrechnung-parity, native]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions: {}
