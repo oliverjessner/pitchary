@@ -55,12 +55,88 @@ jobs:
       - run: npm run check:js
       - run: npm run test:unit
       - run: npm run test:ui:install
-      - run: npm run test:ui
-      - uses: actions/upload-artifact@v4
-        if: always()
+      - name: Run browser tests
+        id: browser_tests
+        run: |
+          cat > tests/e2e/evidence-smoke.spec.js <<'SPEC'
+          import { test, expect } from "@playwright/test";
+          test("controlled failure for evidence validation", async ({ page }) => {
+            await page.setContent("<h1>Pitchary fixture</h1>");
+            await page.screenshot({path: "artifacts/screenshots/fixture.png"});
+            expect(await page.locator("h1").innerText()).toBe("intentional mismatch");
+          });
+          SPEC
+          npm run test:ui -- --project=chromium evidence-smoke.spec.js
+      - name: Verify controlled Playwright failure
+        if: failure() && steps.browser_tests.outcome == 'failure'
+        run: |
+          test -s artifacts/browser-report/index.html
+          test -s artifacts/screenshots/fixture.png
+          trace=$(find artifacts/test-results -name trace.zip -print -quit)
+          shot=$(find artifacts/test-results -name '*.png' -print -quit)
+          test -s "$trace"
+          test -s "$shot"
+          unzip -t "$trace" | tail -1
+          unzip -Z1 "$trace" | grep -E '(^|/)test.trace$|(^|/)[^/]+\.trace      - name: Upload browser failure evidence
+        if: failure() && steps.browser_tests.outcome == 'failure'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: browser-evidence
-          path: artifacts/
+          name: browser-evidence-${{ github.run_attempt }}
+          retention-days: 7
+          path: |
+            artifacts/browser-report/
+            artifacts/test-results/
+            artifacts/screenshots/*.png
+  native:
+    name: Native tests and compile check
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - name: Set up the pinned Rust toolchain
+        run: rustup toolchain install --no-self-update
+      - run: npm ci
+      - run: npm run format:check:rust
+      - run: npm run lint:rust
+      - run: npm run test:rust
+      - run: npm run build:check
+  quality-gate:
+    name: Quality Gate
+    if: ${{ always() }}
+    needs: [glib-backport, test, native]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Require every job to succeed
+        env:
+          JOBS: ${{ toJSON(needs) }}
+        run: |
+          jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<< "$JOBS"
+          jq -e '
+            any(.[]; .outputs.gate_coverage == "success")
+            or error("Quality Gate coverage check missing or unsuccessful")
+          ' <<< "$JOBS" > /dev/null
+          jq -e 'length > 0 and all(.[]; .result == "success")' <<< "$JOBS" > /dev/null
+
+          file "$shot" | grep 'PNG image data'
+          echo 'Playwright HTML report, trace and screenshots verified'
+      - name: Upload browser failure evidence
+        if: failure() && steps.browser_tests.outcome == 'failure'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: browser-evidence-${{ github.run_attempt }}
+          retention-days: 7
+          path: |
+            artifacts/browser-report/
+            artifacts/test-results/
+            artifacts/screenshots/*.png
   native:
     name: Native tests and compile check
     runs-on: macos-15
