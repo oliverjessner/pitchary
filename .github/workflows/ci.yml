@@ -55,12 +55,19 @@ jobs:
       - run: npm run check:js
       - run: npm run test:unit
       - run: npm run test:ui:install
-      - run: npm run test:ui
-      - uses: actions/upload-artifact@v4
-        if: always()
+      - name: Run browser tests
+        id: browser_tests
+        run: npm run test:ui
+      - name: Upload browser failure evidence
+        if: failure() && steps.browser_tests.outcome == 'failure'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: browser-evidence
-          path: artifacts/
+          name: browser-evidence-${{ github.run_attempt }}
+          retention-days: 7
+          path: |
+            artifacts/browser-report/
+            artifacts/test-results/
+            artifacts/screenshots/*.png
   native:
     name: Native tests and compile check
     runs-on: macos-15
