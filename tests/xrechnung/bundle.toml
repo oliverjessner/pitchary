@@ -1,0 +1,29 @@
+# Pitchary emits only the UBL Invoice scenario. The comparison stages the two
+# existing vendor/xrechnung stylesheets beside this file in a temporary directory.
+format = 2
+name = "xrechnung-ubl"
+title = "XRechnung UBL"
+version = "3.0.2"
+schema = "ubl-2.1"
+
+[[stylesheet]]
+name = "EN16931-UBL"
+path = "EN16931-UBL-validation.xsl"
+sha256 = "759f2d2e830c7fd1d5a6e8b4f61e5dbafc7a7805862c4ae1c749eeac6adde698"
+version = "1.3.16"
+unflagged-assert = "fatal"
+
+[[stylesheet]]
+name = "XRechnung-UBL"
+path = "XRechnung-UBL-validation.xsl"
+sha256 = "e32d831668facbbd5136cc0119bf1dd6f92ac20738aa3b3f021586f5a305c738"
+version = "2.6.0"
+unflagged-assert = "fatal"
+
+[[scenario]]
+name = "EN16931 XRechnung (UBL Invoice)"
+namespaces = "cbc=urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2 invoice=urn:oasis:names:specification:ubl:schema:xsd:Invoice-2 rep=http://www.xoev.de/de/validator/varl/1"
+match = "exists(/invoice:Invoice/cbc:CustomizationID[ . = 'urn:cen.eu:en16931:2017#compliant#urn:xeinkauf.de:kosit:xrechnung_3.0'])"
+stylesheets = "EN16931-UBL XRechnung-UBL"
+fatal = "UBL-CR-646"
+warning = "BR-CL-23 BR-CL-21"

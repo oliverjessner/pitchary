@@ -42,6 +42,21 @@ Enter the actual buyer reference (BT-10) and electronic buyer address and scheme
 
 Pinned components, checksums, upstream notices and reproduction details are under [vendor/xrechnung](../vendor/xrechnung/). Desktop preparation bundles a pinned Java runtime for offline validation without an OpenAI key. Development uses local Java or `PITCHARY_JAVA`. A complete desktop build remains a separate packaging check.
 
+### Comparing XRechnung validators
+
+KoSIT still decides whether Pitchary can issue an invoice and supplies the archived XML report. The separate CI job compares KoSIT with Rust [einvoice-validator](https://github.com/einvoice-validator/einvoice-validator/tree/v0.4.0) on synthetic UBL invoices. It uses the two local stylesheets from the 2026-08-31 configuration and the [UBL Invoice scenario](../tests/xrechnung/bundle.toml). The desktop build does not include the Rust CLI.
+
+To reproduce the comparison with Node 26 and Java 21, run these commands from the repository root.
+
+```sh
+npm ci
+rustup toolchain install 1.99.1 --profile minimal --no-self-update
+cargo +1.99.1 install --locked --no-default-features --version '=0.4.0' einvoice-cli
+npm run test:xrechnung
+```
+
+The check compares acceptance, schema validation, rule IDs and effective severity levels after scenario overrides. KoSIT stops on schema errors, so the comparison ignores subsequent Rust rule findings for those inputs. The check covers standard VAT, reverse charge, exemption, invalid totals, missing fields and all three severity overrides. It does not establish compatibility of the exported XML reports or cover other invoice formats.
+
 ## API
 
 Existing local-only security and structured errors apply.
