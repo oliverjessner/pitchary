@@ -357,6 +357,10 @@ test("--skip-build prepares a missing runtime for native tests after cleanup", (
     needsDesktopPreparation({ skipBuild: true }, (filename) =>
       filename.endsWith("src-tauri/runtime/bin/node"),
     ),
+    true,
+  );
+  assert.equal(
+    needsDesktopPreparation({ skipBuild: true }, () => true),
     false,
   );
 });

@@ -4,8 +4,9 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { after, before, describe, test } from "node:test";
-import { xrechnungProfile } from "../../src/business/invoice-xml.js";
-import { prepareBundle, vendor } from "./bundle.js";
+import { createHash } from "node:crypto";
+import { inspectInvoiceXML } from "../../src/business/invoice-validation.js";
+import manifest from "../../vendor/xrechnung/PITCHARY-MANIFEST.json" with { type: "json" };
 import { kositResult, readReport, rustResult } from "./reports.js";
 
 function run(executable, args, expectedExit) {
@@ -33,9 +34,21 @@ export function compare(syntax, cases) {
       path.join(directory, "invoice-" + i + ".xml"),
     );
     const rejected = cases.filter((c) => !c.accepted).length;
-    let reference, bundle;
+    let reference;
     before(() => {
-      bundle = prepareBundle(directory, syntax);
+      const vendor = path.resolve(
+        import.meta.dirname,
+        "../../vendor/xrechnung",
+      );
+      for (const [name, sha] of Object.entries(manifest.files)) {
+        assert.equal(
+          createHash("sha256")
+            .update(readFileSync(path.join(vendor, name)))
+            .digest("hex"),
+          sha,
+          name,
+        );
+      }
       cases.forEach(({ xml }, i) =>
         writeFileSync(files[i], xml, { mode: 0o600 }),
       );
@@ -48,7 +61,7 @@ export function compare(syntax, cases) {
           "-jar",
           path.join(
             vendor,
-            "validator-" + xrechnungProfile.validator + "-standalone.jar",
+            "validator-" + manifest.validator + "-standalone.jar",
           ),
           "-s",
           path.join(vendor, "scenarios.xml"),
@@ -84,25 +97,9 @@ export function compare(syntax, cases) {
     });
 
     test("Rust matches KoSIT decisions and report diagnostics", async (t) => {
-      // The Rust CLI exits 1 if any document was invalid, 2 or 3 for execution errors.
-      const report = JSON.parse(
-        run(
-          "einvoice-validate",
-          ["--bundle", directory, "--format", "json", ...files],
-          rejected ? 1 : 0,
-        ),
-      );
-      assert.equal(report.format, "einvoice-validate");
-      assert.equal(report.format_version, 1);
-      assert.equal(report.tool.version, "0.4.0");
-      assert.equal(report.rule_set.name, bundle.name);
-      assert.equal(report.rule_set.schema, bundle.schema);
-      assert.equal(report.rule_set.version, xrechnungProfile.version);
-      assert.equal(report.documents.length, files.length);
       for (const [i, c] of cases.entries()) {
-        await t.test(c.name, () => {
-          const document = report.documents[i];
-          assert.equal(document.path, files[i]);
+        await t.test(c.name, async () => {
+          const document = await inspectInvoiceXML(c.xml, syntax);
           assert.deepEqual(rustResult(document, syntax), reference[i]);
         });
       }

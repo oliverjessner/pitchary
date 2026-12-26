@@ -36,24 +36,23 @@ Supported categories: **S** (explicit positive VAT rate), **AE** (Reverse Charge
 
 ## Structured invoices
 
-The optional export is **XRechnung 3.0.2, UBL 2.1**, using the PDF's snapshot and number. Local KoSIT checks the official UBL schema, EN 16931 and XRechnung rules before issue. Selecting XML blocks finalization until required data and validation pass. A PDF-only invoice does not require XML-only fields and cannot later acquire XML from changed master data.
+Pitchary issues **XRechnung 3.0.2** in standard **UBL 2.1** using the PDF's snapshot and number. The desktop app includes a Rust validator that checks the UBL schema, EN 16931 and XRechnung rules offline. If you select XML, Pitchary requires all mandatory fields and a successful check before it issues the invoice. PDF-only invoices do not require XML fields. You cannot add XML later using changed customer or company details.
 
 Enter the actual buyer reference (BT-10) and electronic buyer address and scheme on the customer record. The seller's electronic address defaults to the company email with scheme `EM`; the seller contact defaults to the owner/additional name, or the company name. Explicitly configured seller values remain in use. A buyer reference is not automatically a Leitweg-ID. Conformance is shown only after a successful stored validator assessment.
 
-Pinned components, checksums, upstream notices and reproduction details are under [vendor/xrechnung](../vendor/xrechnung/). Desktop preparation bundles a pinned Java runtime for offline validation without an OpenAI key. Development uses local Java or `PITCHARY_JAVA`. A complete desktop build remains a separate packaging check.
+Pitchary stores a [validation report](INVOICE_EXPORTS.md#validation-reports) alongside each new XML invoice. Previously issued invoices keep their original KoSIT reports unchanged.
 
 ### Comparing XRechnung validators
 
-KoSIT decides whether Pitchary can issue an invoice and supplies the archived XML report. CI compares it with Rust [einvoice-validator 0.4.0](https://github.com/einvoice-validator/einvoice-validator/tree/v0.4.0). Both use the local configuration from 2026-08-31. The [test setup](../tests/xrechnung/bundle.js) builds UBL and CII bundles from KoSIT’s scenarios and verifies the four stylesheet checksums. The desktop app still generates UBL invoices only.
+CI compares Pitchary's production [einvoice-validator 0.4.0](https://github.com/einvoice-validator/einvoice-validator/tree/v0.4.0) integration with [KoSIT Validator 1.6.3](https://github.com/itplr-kosit/validator/releases/tag/v1.6.3). Both use the official XRechnung configuration dated 2026-08-31.
 
-The comparison covers nine Pitchary cases and all 86 documents in the [official KoSIT release](https://github.com/itplr-kosit/xrechnung-testsuite/releases/tag/v2026-08-31). The release contains 45 UBL and 41 CII documents across the standard, extension, CIUS and CVD directories. Only CI and developers need the test documents and Rust CLI.
+The 95 cases include nine Pitchary examples and all 86 documents in the [official KoSIT release](https://github.com/itplr-kosit/xrechnung-testsuite/releases/tag/v2026-08-31). The release contains 45 UBL and 41 CII documents across the standard, extension, CIUS and CVD directories.
 
-To reproduce the checks with Node 26 and Java 21, run these commands from the repository root. Clone the test suite once. Both test commands then work offline.
+To reproduce the comparison, use Node 26, rustup and Java 21. Run these commands from the repository root. Clone the test suite once. Both test commands then work offline.
 
 ```sh
 npm ci
-rustup toolchain install 1.99.1 --profile minimal --no-self-update
-cargo +1.99.1 install --locked --no-default-features --version '=0.4.0' einvoice-cli
+npm run invoice:setup
 git clone --depth 1 --branch v2026-08-31 https://github.com/itplr-kosit/xrechnung-testsuite.git artifacts/xrechnung-testsuite
 npm run test:xrechnung
 npm run test:xrechnung:official
@@ -61,7 +60,7 @@ npm run test:xrechnung:official
 
 The tests compare each scenario, acceptance decision, schema result and rule finding. A finding includes the stylesheet, rule ID, effective severity, message text and XML location. The comparison preserves duplicate findings and ignores order and formatting whitespace. KoSIT stops on a schema error, so the tests require a schema diagnostic from both validators and skip downstream rule comparisons for that input.
 
-**Report compatibility.** The export test checks an accepted invoice with a warning. Rust emits a separate SVRL document for each stylesheet. Pitchary stores and exports a single KoSIT VARL report with an assessment, timestamp and document hash. The integration test checks the archived report against the exact invoice bytes. Matching diagnostics alone cannot establish compatibility with the archive format.
+A separate CLI test checks the exported Pitchary XML report for an accepted invoice with a warning. The comparison covers validation results only. The two report formats differ.
 
 ## API
 
@@ -86,9 +85,11 @@ Draft updates/finalization accept `expected_version` to detect another editor's 
 ## Checks
 
 ```sh
+npm ci
+npm run invoice:setup
 npm test
 npm run test:ui
 npm run format:check
 ```
 
-Focused tests: `tests/invoice-{calculation,creation,exports,integration}.test.js`. Export tests execute KoSIT for all three tax cases, reject altered totals and block external entities. Integration tests exercise real PDF/XML issue, payment, duplicate import, merge, deletion and SQLite backup. Browser coverage exercises the editor and downloads. PDF checks use local Poppler and rendered short/multipage examples for visual inspection. Fixtures use fictitious identities and a generated test-only IBAN.
+The focused tests in `tests/invoice-{calculation,creation,exports,integration}.test.js` cover all three tax cases with the Rust validator, reject altered totals and block external entities. Integration tests exercise real PDF/XML issue, payment, duplicate import, merge, deletion and SQLite backup. Browser coverage exercises the editor and downloads. PDF checks use local Poppler and rendered short/multipage examples for visual inspection. Fixtures use fictitious identities and a generated test-only IBAN.

@@ -20,7 +20,7 @@ import {
   assertMacOSCompatibility,
 } from "./desktop-common.js";
 import { bundleTools } from "./bundle-desktop-tools.js";
-import { bundleInvoiceJava } from "./bundle-invoice-validator.js";
+import { bundleInvoiceValidator } from "./bundle-invoice-validator.js";
 
 assertPlatform();
 syncVersions();
@@ -76,7 +76,10 @@ const install =
   !existsSync(stamp) || readFileSync(stamp, "utf8") !== dependencyHash;
 for (const name of ["src", "public", "vendor"]) {
   rmSync(path.join(app, name), { recursive: true, force: true });
-  cpSync(path.join(root, name), path.join(app, name), { recursive: true });
+  cpSync(path.join(root, name), path.join(app, name), {
+    recursive: true,
+    filter: (source) => source !== path.join(root, "vendor/xrechnung"),
+  });
 }
 for (const name of ["package.json", "package-lock.json", "LICENSE"])
   if (existsSync(path.join(root, name)))
@@ -100,7 +103,8 @@ run(
 );
 rmSync(path.join(runtime, "tools"), { recursive: true, force: true });
 await bundleTools(path.join(runtime, "tools"));
-await bundleInvoiceJava(runtime, cache);
+run(process.execPath, ["scripts/setup-invoice-validator.js"]);
+bundleInvoiceValidator(runtime);
 const tessdata = path.join(runtime, "tools/share/tessdata");
 mkdirSync(tessdata, { recursive: true });
 for (const [name, digest] of Object.entries({
@@ -121,5 +125,5 @@ for (const [name, digest] of Object.entries({
 run(process.execPath, [path.join(root, "scripts/sync-icons.mjs")]);
 assertMacOSCompatibility(runtime, capture("sw_vers", ["-productVersion"]));
 console.log(
-  `Desktop runtime ready: Node ${nodeVersion}, production modules, local assets, PDF tools and English/German OCR.`,
+  `Desktop runtime ready: Node ${nodeVersion}, production modules, local assets, Rust invoice validation, PDF tools and English/German OCR.`,
 );

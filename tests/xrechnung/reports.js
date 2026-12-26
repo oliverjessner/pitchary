@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import path from "node:path";
 import { XMLParser } from "fast-xml-parser";
-import { xrechnungProfile } from "../../src/business/invoice-xml.js";
+import manifest from "../../vendor/xrechnung/PITCHARY-MANIFEST.json" with { type: "json" };
 
 const parser = new XMLParser({
   removeNSPrefix: true,
@@ -10,15 +10,12 @@ const parser = new XMLParser({
   parseTagValue: false,
 });
 
-// A stored or exported KoSIT report must refer to the exact XML that was checked.
+// The KoSIT reference report must refer to the exact XML that was checked.
 export function readReport(xml, invoice) {
   const { report } = parser.parse(xml);
   assert.ok(report, "Expected a KoSIT VARL report");
   assert.equal(report["@_varlVersion"], "1.0.0");
-  assert.equal(
-    report.engine.name,
-    "KoSIT Validator " + xrechnungProfile.validator,
-  );
+  assert.equal(report.engine.name, "KoSIT Validator " + manifest.validator);
   assert.ok(Number.isFinite(Date.parse(report.timestamp)));
   assert.deepEqual(report.documentIdentification.documentHash, {
     hashAlgorithm: "SHA-256",

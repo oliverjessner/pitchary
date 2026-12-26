@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  chmodSync,
   mkdtempSync,
   mkdirSync,
   writeFileSync,
@@ -19,8 +20,9 @@ function fixture(t) {
   const directory = mkdtempSync(path.join(tmpdir(), "pitchary-signing-"));
   t.after(() => rmSync(directory, { recursive: true, force: true }));
   const app = path.join(directory, "Pitchary.app");
-  const java = path.join(app, "Contents/Resources/runtime/java");
-  const plugin = path.join(java, "Contents/PlugIns/Engine.bundle");
+  const runtime = path.join(app, "Contents/Resources/runtime");
+  const helper = path.join(app, "Contents/Resources/Helper");
+  const plugin = path.join(helper, "Contents/PlugIns/Engine.bundle");
   const executables = new Map();
   function write(filename, bytes) {
     mkdirSync(path.dirname(filename), { recursive: true });
@@ -36,14 +38,13 @@ function fixture(t) {
     return write(path.join(root, "Contents/MacOS", executable), machO);
   }
   const main = bundle(app, "pitchary");
-  const javaMain = bundle(java, "libjli.dylib");
+  const helperMain = bundle(helper, "Helper");
   const pluginMain = bundle(plugin, "Engine");
-  const node = write(
-    path.join(app, "Contents/Resources/runtime/bin/node"),
-    machO,
-  );
-  const javaLibrary = write(
-    path.join(java, "Contents/Home/lib/libverify.dylib"),
+  const node = write(path.join(runtime, "bin/node"), machO);
+  const validator = write(path.join(runtime, "bin/einvoice-validate"), machO);
+  chmodSync(validator, 0o755);
+  const helperLibrary = write(
+    path.join(helper, "Contents/Frameworks/support.dylib"),
     machO,
   );
   const pluginLibrary = write(
@@ -66,13 +67,15 @@ function fixture(t) {
   return {
     directory,
     app,
-    java,
+    helper,
     plugin,
     main,
-    javaMain,
+    helperMain,
     pluginMain,
     node,
-    javaLibrary,
+    runtime,
+    validator,
+    helperLibrary,
     pluginLibrary,
     reads,
     readBundleExecutable,
@@ -81,18 +84,18 @@ function fixture(t) {
   };
 }
 
-test("signing inventory discovers extensionless Java and excludes every bundle entrypoint from native leaves", (t) => {
+test("signing inventory includes the Rust validator and excludes nested bundle entrypoints", (t) => {
   const f = fixture(t);
   const plan = createDesktopSigningPlan(f.app, {
     readBundleExecutable: f.readBundleExecutable,
   });
   assert.deepEqual(
     plan.leaves,
-    [f.node, f.javaLibrary, f.pluginLibrary].sort(),
+    [f.node, f.validator, f.helperLibrary, f.pluginLibrary].sort(),
   );
-  assert.deepEqual(plan.nestedBundles, [f.plugin, f.java]);
-  assert.deepEqual(plan.targets, [...plan.leaves, f.plugin, f.java, f.app]);
-  for (const executable of [f.main, f.javaMain, f.pluginMain])
+  assert.deepEqual(plan.nestedBundles, [f.plugin, f.helper]);
+  assert.deepEqual(plan.targets, [...plan.leaves, f.plugin, f.helper, f.app]);
+  for (const executable of [f.main, f.helperMain, f.pluginMain])
     assert.equal(plan.targets.includes(executable), false);
   assert.equal(f.reads.length, 3);
 });
@@ -129,7 +132,7 @@ test("signing proceeds inside out without deep signing and verifies the finished
   }
   assert.deepEqual(calls.slice(0, plan.targets.length), signing);
   assert.deepEqual(calls.slice(plan.targets.length), verification);
-  for (const bundle of [f.java, f.app])
+  for (const bundle of [f.validator, f.helper, f.app])
     assert.equal(
       calls.filter(
         (call) => call.args.includes("--sign") && call.args.at(-1) === bundle,
@@ -147,7 +150,7 @@ test("nested signing failure propagates before signing or verifying the outer ap
         readBundleExecutable: f.readBundleExecutable,
         runCommand: (_command, args) => {
           calls.push(args);
-          if (args.at(-1) === f.java)
+          if (args.at(-1) === f.helper)
             throw new Error("Fixture nested signing failure");
         },
       }),
@@ -206,7 +209,7 @@ test("outer verification failures propagate after nested bundle verification", (
     calls
       .filter((args) => args.includes("--verify"))
       .map((args) => args.at(-1)),
-    [f.plugin, f.java, f.app],
+    [f.plugin, f.helper, f.app],
   );
 });
 
@@ -219,7 +222,7 @@ test(
     const outsideMain = f.bundle(outside, "Outside");
     symlinkSync(
       outside,
-      path.join(f.app, "Contents/Resources/LinkedJava"),
+      path.join(f.app, "Contents/Resources/LinkedHelper"),
       "dir",
     );
     symlinkSync(
@@ -258,8 +261,8 @@ test(
     );
     const original = path.join(f.directory, "outside-native");
     f.write(original, machO);
-    rmSync(f.javaMain);
-    symlinkSync(original, f.javaMain);
+    rmSync(f.helperMain);
+    symlinkSync(original, f.helperMain);
     assert.throws(
       () =>
         createDesktopSigningPlan(f.app, {
@@ -269,3 +272,39 @@ test(
     );
   },
 );
+
+test("signing fails before codesign if the Rust validator is missing or not a native executable", (t) => {
+  const f = fixture(t);
+  const options = {
+    readBundleExecutable: f.readBundleExecutable,
+    runCommand: () => assert.fail("Unexpected codesign call"),
+  };
+  rmSync(f.validator);
+  assert.throws(() => signDesktopApp(f.app, options), /einvoice-validate/);
+  f.write(f.validator, "invalid executable");
+  chmodSync(f.validator, 0o755);
+  assert.throws(() => signDesktopApp(f.app, options), /einvoice-validate/);
+  if (process.platform !== "win32") {
+    f.write(f.validator, machO);
+    chmodSync(f.validator, 0o644);
+    assert.throws(() => signDesktopApp(f.app, options), /einvoice-validate/);
+  }
+});
+
+test("signing rejects legacy validator resources in the assembled app", (t) => {
+  for (const resource of [
+    "java/Contents/Home/bin/java",
+    "app/vendor/xrechnung/validator-1.6.3-standalone.jar",
+  ]) {
+    const f = fixture(t);
+    f.write(path.join(f.runtime, resource), "stale");
+    assert.throws(
+      () =>
+        signDesktopApp(f.app, {
+          readBundleExecutable: f.readBundleExecutable,
+          runCommand: () => assert.fail("Unexpected codesign call"),
+        }),
+      /Legacy validator resource/,
+    );
+  }
+});

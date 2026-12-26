@@ -6,37 +6,34 @@ Quantities retain up to six decimal places, net unit prices up to four, and VAT 
 
 ## Pinned XRechnung components
 
-The implemented profile is **XRechnung 3.0.2, UBL 2.1**, using the official **2026-08-31** validator configuration and **KoSIT Validator 1.6.3**. The official version overview still lists XRechnung 3.0 as the active standard on 2026-11-16; XRechnung 4.0 is a preview, so it is not selected.
+Pitchary issues standard **XRechnung 3.0.2** invoices in **UBL 2.1**. The `invoice:validate` command can check both UBL and CII XML. Both paths use [einvoice-validator 0.4.0](https://github.com/einvoice-validator/einvoice-validator/tree/v0.4.0) with the [official configuration dated 2026-08-31](https://github.com/itplr-kosit/validator-configuration-xrechnung/releases/tag/v2026-08-31).
 
-- [Official versions and bundles](https://xeinkauf.de/xrechnung/versionen-und-bundles/).
-- [Pinned validator configuration release](https://github.com/itplr-kosit/validator-configuration-xrechnung/releases/tag/v2026-08-31).
-- [Official validator usage](https://github.com/itplr-kosit/validator-configuration-xrechnung/blob/v2026-08-31/docs/usage.md).
-- [KoSIT Validator 1.6.3](https://github.com/itplr-kosit/validator/releases/tag/v1.6.3).
+The desktop app bundles the Rust executable with embedded XML schemas, the official scenarios and both sets of EN 16931 and XRechnung stylesheets. Packaging and validation check the scenarios and stylesheets against the SHA-256 digests in [PITCHARY-MANIFEST.json](../vendor/xrechnung/PITCHARY-MANIFEST.json). See [PITCHARY-SOURCES.md](../vendor/xrechnung/PITCHARY-SOURCES.md) for sources and third-party notices. Validation runs offline without Java or rule downloads.
 
-`vendor/xrechnung/` contains the original configuration, UBL XSDs, compiled EN 16931 and XRechnung Schematron rules and the standalone validator JAR. `PITCHARY-MANIFEST.json` records the official download URLs, archive SHA-256 values and every vendored file digest. The application verifies these digests before first validation. Original upstream licenses and resource notices are retained.
+When XML is selected, issuance requires a successful schema check and both rule checks for the standard UBL invoice scenario. Warnings are recorded. Fatal findings, missing resources or an incomplete check block issuance. The validator uses lax schema checks for XAdES elements. Pitchary does not verify digital signatures.
 
-The local application invokes the official Java validator, with temporary files in a private temporary directory, and removes them after validation. It requires the validator report to recommend acceptance; well-formed XML and a successful Java exit alone are insufficient. Validation runs the UBL schema, EN 16931 business rules and XRechnung rules. Missing runtime/resources and validation failures prevent issuance of an invoice with the XML option enabled. No application request downloads components or calls a remote validation service.
+## Validation reports
 
-The desktop preparation script bundles a SHA-256 pinned Eclipse Temurin **21.0.13+9 JRE for macOS arm64**, matching the supported desktop target. Its license and legal directories travel with the runtime. The packaged application finds `runtime/java/Contents/Home/bin/java` automatically. Development and CLI use `java` on `PATH` (Java 11 or later); `PITCHARY_JAVA` can specify an absolute executable for an isolated environment.
+For new XML invoices, Pitchary stores a version 1 XML report in the namespace `urn:pitchary:invoice-validation:1`. It records the engine and version, schema, scenario, configuration, check time (`checked_at`), assessment and findings. The SHA-256 digest covers the exact invoice XML bytes. You can compare it with the downloaded XML without access to the issuer's current settings.
 
-## Reproducible checks
+The stored JSON keeps the existing fields, including `report_xml`, and adds `report_format` set to `pitchary.invoice-validation` and `report_version` set to `1`. Previously issued invoices retain their original serialized KoSIT reports. Consumers should check the report format before parsing XML.
+
+## Development and CLI checks
+
+With Node 26 and rustup installed, run the following from the repository root. Setup uses Rust 1.99.1 and Cargo to install `einvoice-cli` 0.4.0 with `--locked --no-default-features` under `artifacts/invoice-validator`. Desktop builds and publishing run setup automatically.
 
 ```sh
+npm ci
+npm run invoice:setup
 npm run invoice:validate -- path/to/invoice.xml
-# Optionally preserve the actual KoSIT XML report in a new file:
+# Optionally save the Pitchary report to a new file
 npm run invoice:validate -- path/to/invoice.xml path/to/new-report.xml
 node --test tests/invoice-exports.test.js
 ```
 
-Equivalent upstream command:
+Only the separate [comparison against KoSIT](INVOICE_CREATION.md#comparing-xrechnung-validators) uses Java 21.
 
-```sh
-java -jar vendor/xrechnung/validator-1.6.3-standalone.jar \
-  -s vendor/xrechnung/scenarios.xml -r vendor/xrechnung \
-  -o /path/to/report-directory /path/to/invoice.xml
-```
-
-The regression tests submit standard VAT, reverse charge and explicitly selected tax exemption to the official validator. They also submit a well-formed invoice with inconsistent tax totals and require rejection. The generated fixtures contain exclusively fictional businesses, `example.test` contacts, and a generated checksum-valid IBAN with a nonexistent all-zero bank identifier. PDF tests use Poppler `pdfinfo` and `pdftotext` to check A4 pages, repeated table headers, complete descriptions, page totals, frozen document language, draft markings and footer repetition. Visual acceptance additionally renders short and many-position PDFs with `pdftoppm` and inspects the resulting PNGs.
+The regression tests check standard VAT, reverse charge and explicitly selected tax exemption with the Rust validator. They also submit a well-formed invoice with inconsistent tax totals and require rejection. The generated fixtures contain exclusively fictional businesses, `example.test` contacts, and a generated checksum-valid IBAN with a nonexistent all-zero bank identifier. PDF tests use Poppler `pdfinfo` and `pdftotext` to check A4 pages, repeated table headers, complete descriptions, page totals, frozen document language, draft markings and footer repetition. Visual acceptance additionally renders short and many-position PDFs with `pdftoppm` and inspects the resulting PNGs.
 
 ## Supported tax treatments and identifiers
 
@@ -44,6 +41,6 @@ The regression tests submit standard VAT, reverse charge and explicitly selected
 - `AE`: reverse charge, zero VAT amount and an explicit reverse-charge reason. Pitchary requires seller and buyer VAT IDs only for XML.
 - `E`: explicitly chosen exemption or small-business treatment, zero VAT amount, explicit exemption reason.
 
-Zero percent alone never selects a treatment. Invoice lines and category/rate tax subtotals retain their explicit category and reason. The XRechnung option additionally requires structured party addresses and country codes, the real buyer reference BT-10, seller/buyer electronic endpoints with schemes, seller contact details and payment account. An email endpoint commonly uses scheme `EM`; a buyer reference is not manufactured from a UUID or automatically treated as a Leitweg-ID. The official validator remains authoritative for code-list and profile rules.
+Zero percent alone never selects a treatment. Invoice lines and category/rate tax subtotals retain their explicit category and reason. The XRechnung option additionally requires structured party addresses and country codes, the real buyer reference BT-10, seller/buyer electronic endpoints with schemes, seller contact details and payment account. An email endpoint commonly uses scheme `EM`. Pitchary never generates a buyer reference from a UUID or automatically treats it as a Leitweg-ID. The bundled rules check code lists and profile requirements.
 
 PDF-only invoices do not require these XML-only fields. Such an issued invoice has no retrospective XML generation path using later customer/settings changes.

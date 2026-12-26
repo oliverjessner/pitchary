@@ -14,7 +14,7 @@ if (!["build", "test", "clippy"].includes(mode)) {
 
 // Checking native code does not need production resource bundles. In
 // particular, do not run desktop:prepare: it also synchronizes source versions
-// and regenerates icons, and requires the release PDF/OCR/Java toolchain.
+// and regenerates icons, and requires the release PDF, OCR and invoice validation tools.
 const env = {
   ...process.env,
   TAURI_CONFIG: JSON.stringify({ bundle: { resources: [] } }),

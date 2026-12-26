@@ -76,7 +76,7 @@ Turn on **Offer exclusively** to pitch one customer at a time. Build a waiting l
 
 Create an invoice from a customer, an offer or the invoice list. Combine several offers for the same customer, review net prices and quantities, and save a draft before issuing it. Add your company details, bank account, payment terms and logo in Invoice creation settings.
 
-The invoice number is assigned when you issue the invoice. Download its PDF and optionally a locally validated XRechnung XML; issued documents retain their original details when customer data or settings change. Calculation and PDF/XML generation run locally without an OpenAI key. Track payment in the existing invoice view.
+Pitchary assigns the invoice number when you issue the invoice. Download the PDF and, if selected, the XRechnung XML. The desktop app calculates totals, generates documents and checks XML offline with its built-in Rust validator. You do not need Java or an OpenAI key. Issued documents keep their original details when customer data or settings change. Track payment in the existing invoice view.
 
 ## Invoice imports and payment tracking
 
@@ -118,6 +118,8 @@ The [CLI guide](docs/CLI.md) covers all eight read commands, database selection 
 ## Development
 
 The [architecture guide](docs/ARCHITECTURE.md) explains how the desktop app starts its local server and how the API, CLI and MCP server access the same records.
+
+After `npm ci`, run `npm run invoice:setup` with rustup installed before running the test suite or using [XML validation](docs/INVOICE_EXPORTS.md) in development. Desktop builds and publishing run this setup automatically. Only the [KoSIT comparison tests](docs/INVOICE_CREATION.md#comparing-xrechnung-validators) need Java 21.
 
 If `npm run test:ui` fails, download `browser-evidence-<attempt>` from the [Verify CRM workflow](.github/workflows/ci.yml) run within seven days. It includes the Playwright HTML report, traces and screenshots available from that attempt.
 

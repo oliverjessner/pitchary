@@ -45,11 +45,8 @@ jobs:
         with:
           node-version-file: .node-version
           cache: npm
-      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4.9.1
-        with:
-          distribution: temurin
-          java-version: "21"
       - run: npm ci
+      - run: npm run invoice:setup
       - run: sudo apt-get update && sudo apt-get install -y poppler-utils tesseract-ocr tesseract-ocr-deu tesseract-ocr-eng
       - run: npm run check:docs
       - run: npm run check:js
@@ -85,10 +82,7 @@ jobs:
           distribution: temurin
           java-version: "21"
       - run: npm ci --ignore-scripts --no-audit --no-fund
-      - name: Install the Rust validator without rule downloads
-        run: |
-          rustup toolchain install 1.99.1 --profile minimal --no-self-update
-          cargo +1.99.1 install --locked --no-default-features --version '=0.4.0' einvoice-cli
+      - run: npm run invoice:setup
       - run: npm run test:xrechnung
       - name: Check out KoSIT's official XRechnung test cases
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -114,6 +108,9 @@ jobs:
       - name: Set up the pinned Rust toolchain
         run: rustup toolchain install --no-self-update
       - run: npm ci
+      - run: npm run invoice:setup
+      - name: Validate an invoice using the staged macOS runtime
+        run: node --test tests/xrechnung/desktop.js
       - run: npm run format:check:rust
       - run: npm run lint:rust
       - run: npm run test:rust
