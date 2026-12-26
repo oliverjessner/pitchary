@@ -1,4 +1,4 @@
-name: Verify CRM
+name: Quality
 on:
   pull_request:
   push:
