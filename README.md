@@ -121,7 +121,7 @@ The [architecture guide](docs/ARCHITECTURE.md) explains how the desktop app star
 
 After `npm ci`, run `npm run invoice:setup` with rustup installed before running the test suite or using [XML validation](docs/INVOICE_EXPORTS.md) in development. Desktop builds and publishing run this setup automatically. Only the [KoSIT comparison tests](docs/INVOICE_CREATION.md#comparing-xrechnung-validators) need Java 21.
 
-If `npm run test:ui` fails, download `browser-evidence-<attempt>` from the [Verify CRM workflow](.github/workflows/ci.yml) run within seven days. It includes the Playwright HTML report, traces and screenshots available from that attempt.
+If `npm run test:ui` fails, download `browser-evidence-<attempt>` from the [Quality workflow](.github/workflows/ci.yml) run within seven days. It includes the Playwright HTML report, traces and screenshots available from that attempt.
 
 After `npm ci`, run `npm run check:docs` to check local links and images in tracked Markdown files offline. Stage new files with `git add` and match the exact capitalization in Git. The check skips external URLs and heading anchors. Two upstream references are excluded, the Rustdoc symbol `struct@Variant` in the GLib README and the development guide referenced by the XRechnung changelog but absent from its distribution.
 
