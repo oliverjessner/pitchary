@@ -5,6 +5,7 @@ import {
   mkdtempSync,
   readdirSync,
   rmSync,
+  statSync,
   symlinkSync,
 } from "node:fs";
 import path from "node:path";
@@ -19,15 +20,21 @@ test("desktop XRechnung validation uses only the bundled Rust executable", async
   t.after(() => rmSync(directory, { recursive: true, force: true }));
   const runtime = path.join(directory, "runtime");
   const app = path.join(runtime, "app");
-  cpSync(path.join(root, "src"), path.join(app, "src"), { recursive: true });
-  copyFileSync(path.join(root, "package.json"), path.join(app, "package.json"));
   bundleInvoiceValidator(runtime);
+  const resources = readdirSync(runtime, { recursive: true });
   assert.deepEqual(
-    readdirSync(runtime, { recursive: true }).filter((file) =>
-      /^(java|.*\.jar)$/i.test(path.basename(file)),
-    ),
+    resources.filter((file) => /^(java|.*\.jar)$/i.test(path.basename(file))),
     [],
   );
+  const size = resources.reduce((bytes, file) => {
+    const stat = statSync(path.join(runtime, file));
+    return bytes + (stat.isFile() ? stat.size : 0);
+  }, 0);
+  t.diagnostic("Staged validator, rules and licenses (bytes) " + size);
+
+  for (const name of ["src", "public"])
+    cpSync(path.join(root, name), path.join(app, name), { recursive: true });
+  copyFileSync(path.join(root, "package.json"), path.join(app, "package.json"));
 
   const business = pathToFileURL(path.join(app, "src/business") + path.sep);
   const validation = new URL("invoice-validation.js", business);
