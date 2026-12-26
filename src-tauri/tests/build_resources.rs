@@ -44,10 +44,6 @@ fn write_fixture(file: &Path, bytes: &[u8], mode: u32) {
     fs::set_permissions(file, fs::Permissions::from_mode(mode)).unwrap();
 }
 
-fn mode(file: &Path) -> u32 {
-    fs::metadata(file).unwrap().permissions().mode() & 0o777
-}
-
 fn output_directory(profile: &Path) -> PathBuf {
     let output = profile.join("build/pitchary-fixture/out");
     fs::create_dir_all(&output).unwrap();
@@ -55,64 +51,7 @@ fn output_directory(profile: &Path) -> PathBuf {
 }
 
 #[test]
-fn copied_read_only_licenses_can_be_overwritten_on_every_build() {
-    let temporary = TemporaryDirectory::new();
-    let profile = temporary.path().join("target/release");
-    let output = output_directory(&profile);
-    let destination = profile.join("runtime/java/Contents/Home/legal/java.base/LICENSE");
-    write_fixture(&destination, b"previous copied license", 0o444);
-
-    for generation in ["first replacement", "second replacement"] {
-        let source = temporary
-            .path()
-            .join(format!("source/{generation}/LICENSE"));
-        write_fixture(&source, generation.as_bytes(), 0o444);
-        build_support::prepare_java_resource_copy(&output).unwrap();
-        assert_eq!(mode(&destination), 0o644);
-        fs::copy(&source, &destination).unwrap();
-        assert_eq!(fs::read(&destination).unwrap(), generation.as_bytes());
-        // Copying the archive file restores its original read-only mode.
-        assert_eq!(mode(&destination), 0o444);
-    }
-}
-
-#[test]
-fn owner_write_preserves_executable_bits_contents_and_unrelated_resources() {
-    let temporary = TemporaryDirectory::new();
-    let profile = temporary.path().join("target/debug");
-    let output = output_directory(&profile);
-    let java = profile.join("runtime/java/Contents/Home/bin/java");
-    let other = profile.join("runtime/app/unrelated.txt");
-    write_fixture(&java, b"fictional executable bytes", 0o555);
-    write_fixture(&other, b"unrelated read-only resource", 0o444);
-    let directory = java.parent().unwrap();
-    fs::set_permissions(directory, fs::Permissions::from_mode(0o751)).unwrap();
-
-    build_support::prepare_java_resource_copy(&output).unwrap();
-    assert_eq!(mode(&java), 0o755);
-    assert_eq!(fs::read(&java).unwrap(), b"fictional executable bytes");
-    assert_eq!(mode(directory), 0o751);
-    assert_eq!(mode(&other), 0o444);
-    assert_eq!(fs::read(&other).unwrap(), b"unrelated read-only resource");
-}
-
-#[test]
-fn preparing_existing_java_resources_is_idempotent() {
-    let temporary = TemporaryDirectory::new();
-    let profile = temporary.path().join("target/release");
-    let output = output_directory(&profile);
-    let file = profile.join("runtime/java/Contents/Home/lib/server/classes.jsa");
-    write_fixture(&file, b"fictional class archive", 0o440);
-
-    build_support::prepare_java_resource_copy(&output).unwrap();
-    assert_eq!(mode(&file), 0o640);
-    build_support::prepare_java_resource_copy(&output).unwrap();
-    assert_eq!(mode(&file), 0o640);
-    assert_eq!(fs::read(&file).unwrap(), b"fictional class archive");
-}
-
-#[test]
-fn output_directory_locates_stable_nightly_and_custom_target_profiles() {
+fn upgrade_prunes_obsolete_runtime_and_rules_only_in_the_current_profile() {
     for (relative, output_relative) in [
         ("target/release", "build/pitchary-fixture/out"),
         (
@@ -128,146 +67,97 @@ fn output_directory_locates_stable_nightly_and_custom_target_profiles() {
         let profile = temporary.path().join(relative);
         let output = profile.join(output_relative);
         fs::create_dir_all(&output).unwrap();
-        let file = profile.join("runtime/java/Contents/Home/legal/LICENSE");
-        write_fixture(&file, b"fictional license", 0o444);
+        let java = profile.join("runtime/java");
+        let rules = profile.join("runtime/app/vendor/xrechnung");
+        write_fixture(&java.join("Contents/Home/bin/java"), b"obsolete", 0o555);
+        write_fixture(
+            &rules.join("validator-1.6.3-standalone.jar"),
+            b"old jar",
+            0o444,
+        );
+        write_fixture(
+            &rules.join("resources/default-report.xsl"),
+            b"old report",
+            0o444,
+        );
+        let retained = [
+            profile.join("runtime/bin/einvoice-validate"),
+            profile.join("runtime/app/vendor/unrelated/license"),
+            temporary.path().join("src-tauri/runtime/java/source"),
+            temporary.path().join("other-profile/runtime/java/file"),
+        ];
+        for file in &retained {
+            write_fixture(file, b"preserved", 0o555);
+        }
 
-        build_support::prepare_java_resource_copy(&output).unwrap();
-        assert_eq!(mode(&file), 0o644, "profile layout: {relative}");
+        build_support::remove_legacy_validator_resources(&output).unwrap();
+        assert!(!java.exists());
+        assert!(!rules.exists());
+        let current = rules.join("resources/ubl/2.1/xsl/EN16931-UBL-validation.xsl");
+        write_fixture(&current, b"Rust rules", 0o644);
+        build_support::remove_legacy_validator_resources(&output).unwrap();
+        assert_eq!(fs::read(current).unwrap(), b"Rust rules");
+        for file in &retained {
+            assert_eq!(fs::read(file).unwrap(), b"preserved");
+            assert_eq!(
+                fs::metadata(file).unwrap().permissions().mode() & 0o777,
+                0o555
+            );
+        }
     }
 }
 
 #[test]
-fn missing_java_resources_are_a_no_op_without_creating_runtime_directories() {
+fn missing_resources_are_not_created_and_each_legacy_tree_is_detected_independently() {
     let temporary = TemporaryDirectory::new();
-    let profile = temporary.path().join("target/release");
+    let profile = temporary.path().join("target/debug");
     let output = output_directory(&profile);
-
-    build_support::prepare_java_resource_copy(&output).unwrap();
+    build_support::remove_legacy_validator_resources(&output).unwrap();
     assert!(!profile.join("runtime").exists());
-    fs::create_dir(profile.join("runtime")).unwrap();
-    build_support::prepare_java_resource_copy(&output).unwrap();
-    assert!(!profile.join("runtime/java").exists());
+    for name in [
+        "runtime/java/Contents/Resources/PITCHARY-JAVA.json",
+        "runtime/app/vendor/xrechnung/VALIDATOR-LICENSE",
+    ] {
+        let file = profile.join(name);
+        write_fixture(&file, b"legacy", 0o444);
+        build_support::remove_legacy_validator_resources(&output).unwrap();
+        assert!(!file.exists());
+    }
 }
 
 #[test]
-fn symlinks_in_runtime_java_or_descendants_never_modify_outside_files() {
-    for component in ["runtime", "java", "descendant"] {
+fn unsafe_generated_paths_never_remove_external_files_or_partially_prune_resources() {
+    for link in [
+        "runtime",
+        "runtime/java",
+        "runtime/java/Contents",
+        "runtime/app",
+        "runtime/app/vendor",
+        "runtime/app/vendor/xrechnung",
+        "runtime/app/vendor/xrechnung/resources",
+    ] {
         let temporary = TemporaryDirectory::new();
         let profile = temporary.path().join("target/release");
         let output = output_directory(&profile);
         let outside = temporary.path().join("outside");
-        let outside_file = if component == "runtime" {
-            outside.join("java/Contents/Home/legal/LICENSE")
-        } else {
-            outside.join("Contents/Home/legal/LICENSE")
-        };
-        write_fixture(&outside_file, b"outside file must remain untouched", 0o444);
-        match component {
-            "runtime" => symlink(&outside, profile.join("runtime")).unwrap(),
-            "java" => {
-                fs::create_dir(profile.join("runtime")).unwrap();
-                symlink(&outside, profile.join("runtime/java")).unwrap();
-            }
-            _ => {
-                let java = profile.join("runtime/java");
-                fs::create_dir_all(&java).unwrap();
-                symlink(&outside_file, java.join("linked-license")).unwrap();
-            }
+        let sentinel = outside.join("validator.jar");
+        write_fixture(&sentinel, b"outside", 0o444);
+        let symlink_path = profile.join(link);
+        fs::create_dir_all(symlink_path.parent().unwrap()).unwrap();
+        symlink(&outside, &symlink_path).unwrap();
+        let generated = profile.join("runtime/java/marker");
+        if link.starts_with("runtime/app") {
+            write_fixture(&generated, b"untouched", 0o444);
         }
-
-        assert!(
-            build_support::prepare_java_resource_copy(&output).is_err(),
-            "symlink component must be rejected: {component}"
-        );
-        assert_eq!(mode(&outside_file), 0o444);
-        assert_eq!(
-            fs::read(&outside_file).unwrap(),
-            b"outside file must remain untouched"
-        );
-    }
-}
-
-#[test]
-fn legacy_bundle_root_metadata_is_removed_without_pruning_other_files() {
-    let temporary = TemporaryDirectory::new();
-    let profile = temporary
-        .path()
-        .join("custom-target/aarch64-apple-darwin/release");
-    let output = output_directory(&profile);
-    let java = profile.join("runtime/java");
-    let legacy = java.join("PITCHARY-JAVA.json");
-    let current = java.join("Contents/Resources/PITCHARY-JAVA.json");
-    let unrelated = java.join("unrelated.json");
-    write_fixture(&legacy, b"obsolete generated metadata", 0o444);
-    write_fixture(&current, b"current generated metadata", 0o444);
-    write_fixture(&unrelated, b"unrelated root file", 0o640);
-
-    build_support::prepare_java_resource_copy(&output).unwrap();
-    assert!(!legacy.exists());
-    assert_eq!(fs::read(&current).unwrap(), b"current generated metadata");
-    assert_eq!(fs::read(&unrelated).unwrap(), b"unrelated root file");
-    assert_eq!(mode(&unrelated), 0o640);
-
-    build_support::prepare_java_resource_copy(&output).unwrap();
-    assert!(!legacy.exists());
-    assert_eq!(fs::read(&current).unwrap(), b"current generated metadata");
-    assert_eq!(fs::read(&unrelated).unwrap(), b"unrelated root file");
-}
-
-#[test]
-fn legacy_metadata_symlinks_and_directories_are_rejected_without_removing_them() {
-    for kind in ["symlink", "directory"] {
-        let temporary = TemporaryDirectory::new();
-        let profile = temporary.path().join("target/debug");
-        let output = output_directory(&profile);
-        let java = profile.join("runtime/java");
-        fs::create_dir_all(&java).unwrap();
-        let legacy = java.join("PITCHARY-JAVA.json");
-        let outside = temporary.path().join("outside.json");
-        write_fixture(&outside, b"outside metadata must stay unchanged", 0o444);
-        if kind == "symlink" {
-            symlink(&outside, &legacy).unwrap();
-        } else {
-            fs::create_dir(&legacy).unwrap();
-            write_fixture(&legacy.join("preserved.txt"), b"directory contents", 0o444);
-        }
-
-        let error = build_support::prepare_java_resource_copy(&output).unwrap_err();
+        let error = build_support::remove_legacy_validator_resources(&output).unwrap_err();
         assert_eq!(error.kind(), std::io::ErrorKind::InvalidInput);
-        assert!(error.to_string().contains(&legacy.display().to_string()));
-        assert!(fs::symlink_metadata(&legacy).is_ok());
-        assert_eq!(
-            fs::read(&outside).unwrap(),
-            b"outside metadata must stay unchanged"
-        );
-        assert_eq!(mode(&outside), 0o444);
-        if kind == "directory" {
-            assert_eq!(
-                fs::read(legacy.join("preserved.txt")).unwrap(),
-                b"directory contents"
-            );
-            assert_eq!(mode(&legacy.join("preserved.txt")), 0o444);
+        assert!(error
+            .to_string()
+            .contains(&symlink_path.display().to_string()));
+        assert!(symlink_path.is_symlink());
+        assert_eq!(fs::read(sentinel).unwrap(), b"outside");
+        if link.starts_with("runtime/app") {
+            assert_eq!(fs::read(generated).unwrap(), b"untouched");
         }
     }
-}
-
-#[test]
-fn descendant_symlink_prevents_legacy_marker_removal() {
-    let temporary = TemporaryDirectory::new();
-    let profile = temporary.path().join("target/release");
-    let output = output_directory(&profile);
-    let java = profile.join("runtime/java");
-    let legacy = java.join("PITCHARY-JAVA.json");
-    write_fixture(&legacy, b"legacy marker remains on unsafe tree", 0o644);
-    let outside = temporary.path().join("outside.txt");
-    write_fixture(&outside, b"outside content", 0o444);
-    symlink(&outside, java.join("linked-resource")).unwrap();
-
-    assert!(build_support::prepare_java_resource_copy(&output).is_err());
-    assert_eq!(
-        fs::read(&legacy).unwrap(),
-        b"legacy marker remains on unsafe tree"
-    );
-    assert_eq!(fs::read(&outside).unwrap(), b"outside content");
-    assert_eq!(mode(&outside), 0o444);
 }

@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
+import { test } from "node:test";
+import { validateInvoiceXML } from "../../src/business/invoice-validation.js";
+import { readPitcharyReport } from "../fixtures/invoice-report.js";
 import { compare } from "./runner.js";
 
 const root = path.resolve(
@@ -37,3 +40,17 @@ for (const [folder, profile, ubl, cii] of [
   assert.deepEqual(counts, { UBL: ubl, CII: cii }, folder);
 }
 for (const [syntax, inputs] of Object.entries(cases)) compare(syntax, inputs);
+
+test("standalone XML validation identifies CII without relaxing issuance", async () => {
+  const xml = cases.CII[0].xml;
+  const result = await validateInvoiceXML(xml, { allowOtherScenarios: true });
+  assert.equal(result.profile.syntax, "CII D16B");
+  assert.equal(result.profile.scenario, cases.CII[0].scenario);
+  const report = readPitcharyReport(result, xml);
+  assert.equal(report.rules.schema, "cii-d16b");
+  assert.deepEqual(report.rules.stylesheet, ["EN16931-CII", "XRechnung-CII"]);
+  await assert.rejects(validateInvoiceXML(xml), {
+    status: 422,
+    code: "invoice_xml_invalid",
+  });
+});

@@ -307,7 +307,10 @@ export async function publishAndCleanup(
 }
 export function needsDesktopPreparation(options, exists = existsSync) {
   return (
-    !options.skipBuild || !exists(path.join(root, "src-tauri/runtime/bin/node"))
+    !options.skipBuild ||
+    ["node", "einvoice-validate"].some(
+      (name) => !exists(path.join(root, "src-tauri/runtime/bin", name)),
+    )
   );
 }
 async function publish(options) {
@@ -372,6 +375,7 @@ async function publish(options) {
     }
   }
   run("npm", ["run", "format:check"]);
+  run("npm", ["run", "invoice:setup"]);
   run("npm", ["test"]);
   if (needsDesktopPreparation(options)) run("npm", ["run", "desktop:prepare"]);
   run("cargo", ["test", "--locked", "--manifest-path", "src-tauri/Cargo.toml"]);

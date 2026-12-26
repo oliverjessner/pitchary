@@ -4,9 +4,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-import { XMLParser } from "fast-xml-parser";
-import { prepareBundle } from "./bundle.js";
-import { readReport, kositResult } from "./reports.js";
+import { readPitcharyReport } from "../fixtures/invoice-report.js";
 import { createInvoiceXML } from "../../src/business/invoice-xml.js";
 import { invoiceSnapshot } from "../fixtures/invoice-snapshot.js";
 import { compare } from "./runner.js";
@@ -76,7 +74,7 @@ compare(
 );
 
 // Exercise the actual export path on an accepted invoice with a downgraded error.
-test("Rust SVRL exposes the finding but cannot replace the exported KoSIT report", (t) => {
+test("Pitchary exports the effective severity and the invoice digest", (t) => {
   const directory = mkdtempSync(path.join(tmpdir(), "pitchary-report-"));
   t.after(() => rmSync(directory, { recursive: true, force: true }));
   const xml = cases.find(([name]) => name === "unit")[1];
@@ -98,34 +96,15 @@ test("Rust SVRL exposes the finding but cannot replace the exported KoSIT report
       options,
     ),
   );
-  const report = readReport(readFileSync(output, "utf8"), xml);
-  const result = kositResult(report);
-  assert.equal(result.accepted, true);
   assert.equal(summary.valid, true);
-  const [finding] = result.findings;
-  assert.equal(finding.level, "warning");
-  assert.deepEqual(
-    summary.warnings.map((text) => text.replace(/\s+/gu, " ")),
-    [finding.id + ": " + finding.text],
+  const report = readPitcharyReport(
+    { ...summary, report_xml: readFileSync(output, "utf8") },
+    xml,
   );
-
-  prepareBundle(directory, "UBL");
-  const svrl = execFileSync(
-    "einvoice-validate",
-    ["--bundle", directory, "--format", "svrl", input],
-    options,
-  );
-  // One SVRL document per stylesheet, without a VARL assessment or document hash.
-  const parser = new XMLParser({
-    removeNSPrefix: true,
-    ignoreAttributes: false,
-    parseTagValue: false,
-  });
-  const outputs = parser.parse(svrl)["schematron-output"];
-  assert.equal(outputs.length, 2);
-  const failed = outputs[0]["failed-assert"];
-  assert.equal(failed["@_id"], finding.id);
-  assert.equal(failed["@_flag"], "fatal");
-  assert.equal(failed["@_location"], finding.location);
-  assert.throws(() => readReport(svrl, xml), /Expected a KoSIT VARL report/);
+  const finding = report.findings.finding;
+  assert.equal(finding["@_code"], "BR-CL-23");
+  assert.equal(finding["@_severity"], "warning");
+  assert.equal(finding["@_stylesheet"], "EN16931-UBL");
+  assert.match(finding["@_location"], /\S/);
+  assert.deepEqual(summary.warnings, ["BR-CL-23: " + finding["#text"]]);
 });

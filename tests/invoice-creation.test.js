@@ -708,3 +708,43 @@ test(
     assert.deepEqual(creation.get(issued.id).seller, issued.seller);
   },
 );
+
+test("issued KoSIT reports survive reopening and repeat finalization byte for byte", async (t) => {
+  const legacy = {
+    valid: true,
+    profile: {
+      version: "3.0.2",
+      syntax: "UBL 2.1",
+      configuration: "2026-08-31",
+      validator: "1.6.3",
+    },
+    checked_at: at,
+    warnings: [],
+    report_xml:
+      '<?xml version="1.0"?>\r\n<report varlVersion="1.0.0">\n  <engine><name>KoSIT Validator 1.6.3</name></engine>\n  <assessment><accept/></assessment>\n</report>\n',
+  };
+  const { db, finance, creation, draft, customer, sample } = await fixture(t, {
+    validateXML: async () => legacy,
+  });
+  creation.saveProfile(customer.id, {
+    buyer_reference: sample.buyer_reference,
+  });
+  const { id } = draft({ e_invoice: true });
+  await creation.finalize(id);
+  const bytes = creation.xml(id).data;
+  const stored = () =>
+    db
+      .prepare("SELECT validation_json FROM invoice_documents WHERE id=?")
+      .get(id).validation_json;
+  assert.equal(stored(), JSON.stringify(legacy));
+  const reopened = createInvoiceCreation(db, {
+    finance,
+    clock: () => at,
+    validateXML: async () =>
+      assert.fail("Issued XML must never be revalidated"),
+  });
+  assert.deepEqual(reopened.get(id).validation, legacy);
+  assert.deepEqual((await reopened.finalize(id)).validation, legacy);
+  assert.deepEqual(reopened.xml(id).data, bytes);
+  assert.equal(stored(), JSON.stringify(legacy));
+});

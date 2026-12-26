@@ -1,139 +1,72 @@
-use std::{ffi::OsStr, fs, io, path::Path};
+use std::{
+    ffi::OsStr,
+    fs, io,
+    path::{Path, PathBuf},
+};
 
-fn path_error(path: &Path, operation: &str, error: io::Error) -> io::Error {
+fn unsafe_path(path: &Path) -> io::Error {
     io::Error::new(
-        error.kind(),
-        format!("{operation} '{}': {error}", path.display()),
+        io::ErrorKind::InvalidInput,
+        format!("Unsafe generated resource path '{}'", path.display()),
     )
 }
 
-fn reject_symlink(path: &Path, metadata: &fs::Metadata) -> io::Result<()> {
-    if metadata.file_type().is_symlink() {
-        return Err(io::Error::new(
-            io::ErrorKind::InvalidInput,
-            format!(
-                "Refusing generated Java resource symlink '{}'",
-                path.display()
-            ),
-        ));
-    }
-    Ok(())
-}
-
-fn make_files_owner_writable(directory: &Path) -> io::Result<()> {
-    for entry in fs::read_dir(directory)
-        .map_err(|error| path_error(directory, "Unable to read directory", error))?
-    {
-        let entry = entry
-            .map_err(|error| path_error(directory, "Unable to read directory entry", error))?;
-        let path = entry.path();
-        let metadata = fs::symlink_metadata(&path)
-            .map_err(|error| path_error(&path, "Unable to inspect generated resource", error))?;
-        reject_symlink(&path, &metadata)?;
-        if metadata.is_dir() {
-            make_files_owner_writable(&path)?;
-        } else if metadata.is_file() {
-            #[cfg(unix)]
-            {
-                use std::os::unix::fs::PermissionsExt;
-
-                let mode = metadata.permissions().mode();
-                if mode & 0o200 == 0 {
-                    fs::set_permissions(&path, fs::Permissions::from_mode(mode | 0o200)).map_err(
-                        |error| {
-                            path_error(
-                                &path,
-                                "Unable to make generated resource owner-writable",
-                                error,
-                            )
-                        },
-                    )?;
-                }
-            }
+// Check every component before inspecting or removing a generated subtree.
+fn generated_directory(profile: &Path, relative: &str) -> io::Result<Option<PathBuf>> {
+    let mut path = profile.to_owned();
+    for component in Path::new(relative) {
+        path.push(component);
+        match fs::symlink_metadata(&path) {
+            Ok(metadata) if metadata.is_dir() => {}
+            Ok(_) => return Err(unsafe_path(&path)),
+            Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
+            Err(error) => return Err(error),
         }
     }
-    Ok(())
+    Ok(Some(path))
 }
 
-/// Prepare only the existing Java resource copy beside Cargo's profile output.
-/// Tauri copies the source runtime with its original modes; a later copy must
-/// be able to overwrite those generated files without changing the archive.
-pub fn prepare_java_resource_copy(out_dir: &Path) -> io::Result<()> {
+fn inspect_resources(directory: &Path) -> io::Result<bool> {
+    let mut legacy = false;
+    for entry in fs::read_dir(directory)? {
+        let entry = entry?;
+        let kind = entry.file_type()?;
+        if kind.is_dir() {
+            legacy |= inspect_resources(&entry.path())?;
+        } else if kind.is_file() {
+            legacy |= entry.path().extension() == Some(OsStr::new("jar"))
+                || entry.file_name() == "VALIDATOR-LICENSE";
+        } else {
+            return Err(unsafe_path(&entry.path()));
+        }
+    }
+    Ok(legacy)
+}
+
+/// Tauri copies new resources into the Cargo profile without pruning old files.
+/// Remove only the obsolete JRE and the old validator tree that included a JAR.
+/// Leave the current Rust rule files alone on builds that omit resource copying.
+pub fn remove_legacy_validator_resources(out_dir: &Path) -> io::Result<()> {
+    // Match tauri-build's stable and nightly OUT_DIR layouts.
     let profile = out_dir
         .ancestors()
         .find(|path| path.file_name() == Some(OsStr::new("build")))
         .and_then(Path::parent)
-        .ok_or_else(|| {
-            io::Error::new(
-                io::ErrorKind::InvalidInput,
-                format!(
-                    "Unable to derive Cargo profile directory from '{}'",
-                    out_dir.display()
-                ),
-            )
-        })?;
+        .ok_or_else(|| unsafe_path(out_dir))?;
 
-    let mut directory = profile.to_path_buf();
-    for component in ["runtime", "java"] {
-        directory.push(component);
-        let metadata = match fs::symlink_metadata(&directory) {
-            Ok(metadata) => metadata,
-            Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(()),
-            Err(error) => {
-                return Err(path_error(
-                    &directory,
-                    "Unable to inspect generated resource directory",
-                    error,
-                ))
+    let mut obsolete = Vec::new();
+    for relative in ["runtime/java", "runtime/app/vendor/xrechnung"] {
+        if let Some(path) = generated_directory(profile, relative)? {
+            if inspect_resources(&path)? || relative == "runtime/java" {
+                obsolete.push(path);
             }
-        };
-        reject_symlink(&directory, &metadata)?;
-        if !metadata.is_dir() {
-            return Err(io::Error::new(
-                io::ErrorKind::InvalidInput,
-                format!(
-                    "Generated Java resource path '{}' is not a directory",
-                    directory.display()
-                ),
-            ));
         }
     }
-
-    let legacy_marker = directory.join("PITCHARY-JAVA.json");
-    let has_legacy_marker = match fs::symlink_metadata(&legacy_marker) {
-        Ok(metadata) => {
-            reject_symlink(&legacy_marker, &metadata)?;
-            if !metadata.is_file() {
-                return Err(io::Error::new(
-                    io::ErrorKind::InvalidInput,
-                    format!(
-                        "Legacy generated Java metadata '{}' is not a regular file",
-                        legacy_marker.display()
-                    ),
-                ));
-            }
-            true
-        }
-        Err(error) if error.kind() == io::ErrorKind::NotFound => false,
-        Err(error) => {
-            return Err(path_error(
-                &legacy_marker,
-                "Unable to inspect legacy generated Java metadata",
-                error,
-            ))
-        }
-    };
-
-    make_files_owner_writable(&directory)?;
-    if has_legacy_marker {
-        // Tauri overwrites resources but does not prune removed source files.
-        // Only this formerly generated bundle-root marker is obsolete; the
-        // replacement under Contents/Resources and all other files stay put.
-        fs::remove_file(&legacy_marker).map_err(|error| {
-            path_error(
-                &legacy_marker,
-                "Unable to remove legacy generated Java metadata",
-                error,
+    for path in obsolete {
+        fs::remove_dir_all(&path).map_err(|error| {
+            io::Error::new(
+                error.kind(),
+                format!("Cannot remove '{}': {error}", path.display()),
             )
         })?;
     }

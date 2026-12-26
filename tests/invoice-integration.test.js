@@ -7,7 +7,7 @@ import path from "node:path";
 import { backup } from "node:sqlite";
 import { buildApp } from "../src/server/app.js";
 import { openDatabase } from "../src/database/database.js";
-import { readReport } from "./xrechnung/reports.js";
+import { readPitcharyReport } from "./fixtures/invoice-report.js";
 import { invoiceSnapshot } from "./fixtures/invoice-snapshot.js";
 import { demoCustomerLogo } from "../scripts/demo-assets.js";
 
@@ -404,12 +404,10 @@ test(
     const stored = app.invoiceCreation.get(draft.id).validation;
     assert.deepEqual(stored, document.validation);
     assert.ok(Number.isFinite(Date.parse(stored.checked_at)));
-    const report = readReport(stored.report_xml, xml.rawPayload);
-    assert.ok(Object.hasOwn(report.assessment, "accept"));
-    assert.equal(
-      report.scenarioMatched.documentData.id,
-      document.invoice_number,
-    );
+    const report = readPitcharyReport(stored, xml.rawPayload);
+    assert.equal(report.rules.scenario, "EN16931 XRechnung (UBL Invoice)");
+    assert.equal(report.rules.schema, "ubl-2.1");
+    assert.deepEqual(report.rules.stylesheet, ["EN16931-UBL", "XRechnung-UBL"]);
     for (const category of ["revenue", "payable"]) {
       const duplicate = await app.inject({
         method: "POST",

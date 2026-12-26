@@ -7,13 +7,17 @@ if (!filename)
     "Usage: npm run invoice:validate -- INVOICE.xml [REPORT.xml]",
   );
 try {
-  const result = await validateInvoiceXML(await readFile(filename));
+  const result = await validateInvoiceXML(await readFile(filename), {
+    allowOtherScenarios: true,
+  });
   if (report)
     await writeFile(report, result.report_xml, { flag: "wx", mode: 0o600 });
   console.log(
     JSON.stringify(
       {
         valid: result.valid,
+        report_format: result.report_format,
+        report_version: result.report_version,
         profile: result.profile,
         checked_at: result.checked_at,
         warnings: result.warnings,

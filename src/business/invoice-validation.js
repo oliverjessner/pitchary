@@ -1,77 +1,55 @@
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
-import { mkdtemp, readFile, writeFile, rm, access } from "node:fs/promises";
-import { constants } from "node:fs";
+import { mkdtemp, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
-import { XMLParser } from "fast-xml-parser";
-import { createHash } from "node:crypto";
 import { AppError } from "./validation.js";
-import { xrechnungProfile } from "./invoice-xml.js";
+import { prepareBundle } from "./invoice-rules.js";
+import {
+  invoiceReport,
+  messages,
+  readValidatorOutput,
+  standardScenario,
+} from "./invoice-report.js";
 
 const execute = promisify(execFile);
-const repository = fileURLToPath(
-  new URL("../../vendor/xrechnung/", import.meta.url),
+const root = path.resolve(import.meta.dirname, "../..");
+const desktop =
+  path.basename(root) === "app" &&
+  path.basename(path.dirname(root)) === "runtime";
+const executable = path.join(
+  desktop ? path.dirname(root) : path.join(root, "artifacts/invoice-validator"),
+  "bin",
+  process.platform === "win32" ? "einvoice-validate.exe" : "einvoice-validate",
 );
-const bundledJava = fileURLToPath(
-  new URL("../../../java/Contents/Home/bin/java", import.meta.url),
-);
-const parser = new XMLParser({
-  removeNSPrefix: true,
-  ignoreAttributes: false,
-  parseTagValue: false,
-  processEntities: false,
-});
-let verifiedResources;
 
-async function verifyResources() {
-  const manifest = JSON.parse(
-    await readFile(path.join(repository, "PITCHARY-MANIFEST.json"), "utf8"),
-  );
-  for (const [name, expected] of Object.entries(manifest.files)) {
-    const actual = createHash("sha256")
-      .update(await readFile(path.join(repository, name)))
-      .digest("hex");
-    if (actual !== expected)
-      throw new Error("KoSIT resource checksum mismatch.");
-  }
-}
-
-async function javaExecutable() {
-  if (process.env.PITCHARY_JAVA) return process.env.PITCHARY_JAVA;
+async function check(directory, bytes, syntax) {
+  const input = path.join(directory, "invoice.xml");
+  const bundle = await prepareBundle(directory, syntax);
+  await writeFile(input, bytes, { mode: 0o600, flag: "wx" });
+  let result;
   try {
-    await access(bundledJava, constants.X_OK);
-    return bundledJava;
-  } catch {
-    return "java";
+    result = await execute(
+      executable,
+      ["--bundle", directory, "--format", "json", input],
+      { timeout: 90000, maxBuffer: 5 * 1024 * 1024, windowsHide: true },
+    );
+  } catch (error) {
+    // Exit 1 carries a complete rejection report. All other failures are operational.
+    if (error.code !== 1 || error.killed) throw error;
+    result = error;
   }
+  return readValidatorOutput(result.stdout, result.code ?? 0, input, bundle);
 }
 
-function messages(node, output = []) {
-  if (!node || typeof node !== "object") return output;
-  if (node.message) {
-    for (const entry of [node.message].flat())
-      if (entry?.["#text"] && entry["@_level"])
-        output.push(`${entry["@_code"] || "XML"}: ${entry["#text"]}`);
-  }
-  if (node["failed-assert"]) {
-    for (const failure of [node["failed-assert"]].flat()) {
-      const text = failure.text;
-      const content = typeof text === "object" ? text["#text"] : text;
-      if (content) output.push(`${failure["@_id"] || "XML"}: ${content}`);
-    }
-  }
-  for (const value of Object.values(node))
-    if (typeof value === "object") messages(value, output);
-  return output;
-}
-
-export async function validateInvoiceXML(data) {
-  const bytes = Buffer.from(data);
+export async function inspectInvoiceXML(data, syntax = "UBL") {
+  const bytes = Buffer.isBuffer(data) ? data : Buffer.from(data);
   if (
     bytes.length > 8 * 1024 * 1024 ||
-    /<!DOCTYPE|<!ENTITY/i.test(bytes.toString("utf8"))
+    !bytes.length ||
+    /<!DOCTYPE|<!ENTITY|^\s*%PDF-/i.test(
+      bytes.toString("utf8").replaceAll("\0", ""),
+    )
   )
     throw new AppError(
       422,
@@ -79,71 +57,46 @@ export async function validateInvoiceXML(data) {
       "E-Rechnung: Ungültiges XML-Dokument.",
     );
   try {
-    await (verifiedResources ??= verifyResources());
+    const directory = await mkdtemp(path.join(tmpdir(), "pitchary-xrechnung-"));
+    try {
+      return await check(directory, bytes, syntax);
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
   } catch {
     throw new AppError(
       503,
       "invoice_validator_unavailable",
-      "Die lokale E-Rechnungsprüfung ist nicht verfügbar. Java und KoSIT-Ressourcen prüfen.",
+      "Die lokale E-Rechnungsprüfung ist nicht verfügbar. Prüfprogramm und XRechnungsregeln prüfen.",
     );
   }
-  const directory = await mkdtemp(path.join(tmpdir(), "pitchary-xrechnung-"));
-  try {
-    await writeFile(path.join(directory, "invoice.xml"), bytes, {
-      mode: 0o600,
-    });
-    try {
-      await execute(
-        await javaExecutable(),
-        [
-          "-Xmx512m",
-          "-Djava.awt.headless=true",
-          "-jar",
-          path.join(repository, "validator-1.6.3-standalone.jar"),
-          "-s",
-          path.join(repository, "scenarios.xml"),
-          "-r",
-          repository,
-          "-o",
-          directory,
-          path.join(directory, "invoice.xml"),
-        ],
-        { timeout: 90000, maxBuffer: 5 * 1024 * 1024, windowsHide: true },
-      );
-    } catch (error) {
-      // KoSIT may exit nonzero for a rejected invoice; its report remains authoritative.
-      try {
-        await access(path.join(directory, "invoice-report.xml"));
-      } catch {
-        throw new AppError(
-          503,
-          "invoice_validator_unavailable",
-          "Die lokale E-Rechnungsprüfung ist nicht verfügbar. Java und KoSIT-Ressourcen prüfen.",
-        );
-      }
-    }
-    const reportXML = await readFile(
-      path.join(directory, "invoice-report.xml"),
-      "utf8",
-    );
-    const report = parser.parse(reportXML).report;
-    if (!report?.assessment || !Object.hasOwn(report.assessment, "accept")) {
-      const details = [...new Set(messages(report))].slice(0, 12);
-      throw new AppError(
-        422,
-        "invoice_xml_invalid",
-        `E-Rechnung nicht konform: ${details.join("; ") || "Schema oder Geschäftsregeln nicht erfüllt."}`,
-        { e_invoice: details },
-      );
-    }
-    return {
-      valid: true,
-      profile: xrechnungProfile,
-      checked_at: new Date().toISOString(),
-      warnings: [...new Set(messages(report))],
-      report_xml: reportXML,
-    };
-  } finally {
-    await rm(directory, { recursive: true, force: true });
+}
+
+export async function validateInvoiceXML(
+  data,
+  { allowOtherScenarios = false } = {},
+) {
+  const bytes = Buffer.from(data);
+  let syntax = "UBL";
+  let doc = await inspectInvoiceXML(bytes, syntax);
+  // Only the standalone XML checker accepts other profiles. Never retry
+  // a rejected UBL scenario under the CII rules.
+  if (allowOtherScenarios && doc.no_scenario?.matching.length === 0) {
+    syntax = "CII";
+    doc = await inspectInvoiceXML(bytes, syntax);
   }
+  if (
+    doc.status !== "valid" ||
+    (!allowOtherScenarios && doc.scenario !== standardScenario)
+  ) {
+    const details = messages(doc).slice(0, 12);
+    throw new AppError(
+      422,
+      "invoice_xml_invalid",
+      "E-Rechnung nicht konform: " +
+        (details.join("; ") || "Schema oder Geschäftsregeln nicht erfüllt."),
+      { e_invoice: details },
+    );
+  }
+  return invoiceReport(bytes, doc, syntax);
 }

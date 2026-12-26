@@ -1,6 +1,6 @@
 # Pitchary release guide
 
-Run commands from the repository root. Packaging targets Apple Silicon macOS. Use the pinned [Node.js](../.node-version) and [Rust](../rust-toolchain.toml) versions, Xcode Command Line Tools, Homebrew, Poppler and Tesseract. For local [invoice validation](INVOICE_EXPORTS.md), provide Java 11 or later on `PATH` or set `PITCHARY_JAVA`. Publishing also requires Git and an authenticated GitHub CLI with write access.
+Run commands from the repository root. Packaging targets Apple Silicon macOS. Use the pinned [Node.js](../.node-version) and [Rust](../rust-toolchain.toml) versions, rustup, Xcode Command Line Tools, Homebrew, Poppler and Tesseract. Publishing also requires Git and an authenticated GitHub CLI with write access.
 
 ## Version and changelog
 
@@ -26,9 +26,10 @@ npm run test:publish
 
 This [preview](../scripts/release-tools.mjs) checks versions and the newest changelog entry, then prints the repository, tag, DMG name and cask. It skips building, uploading and cleanup.
 
-For the full local rehearsal, include browser tests through `npm run check`. The publisher itself checks formatting, runs Node and Rust tests, prepares the desktop runtime and reruns the Rust tests against it.
+For the full local rehearsal, set up the [invoice validator](INVOICE_EXPORTS.md) before running `npm run check`, which includes browser tests. Desktop builds and publishing run validator setup automatically with a separate Rust 1.99.1 toolchain. The publisher checks formatting, runs Node and Rust tests, prepares the desktop runtime and reruns the Rust tests against it.
 
 ```sh
+npm run invoice:setup
 npm run test:ui:install
 npm run check
 npm run build:check
@@ -40,7 +41,7 @@ git status --short
 
 ## Build and DMG
 
-Use `npm run desktop:build` for packaging alone. [Desktop preparation](../scripts/prepare-desktop.js) bundles Node.js, production dependencies, PDF tools, German and English OCR data and a Java runtime for invoice validation.
+Use `npm run desktop:build` for packaging alone. [Desktop preparation](../scripts/prepare-desktop.js) bundles Node.js, production dependencies, PDF tools, German and English OCR data and the Rust invoice validator. [Validator packaging](../scripts/bundle-invoice-validator.js) checks the executable's architecture and version, verifies the UBL and CII rules and includes their [license notices](../vendor/xrechnung/PITCHARY-SOURCES.md). Java 21 is only needed for the separate [KoSIT comparison tests](INVOICE_CREATION.md#comparing-xrechnung-validators).
 
 The [build](../scripts/build-desktop.js) derives the minimum macOS version from bundled binaries with a 13.5 floor, checks compatibility and applies an ad hoc signature to `src-tauri/target/release/bundle/macos/Pitchary.app`. The [image builder](../scripts/disk-image.js) verifies the DMG before replacing the destination.
 

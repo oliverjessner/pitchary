@@ -29,7 +29,7 @@ The script removes only these generated paths in this checkout:
 | `artifacts/browser-report`         | Generated Playwright HTML reports                                            |
 | `artifacts/test-results`           | Generated Playwright traces and failure outputs                              |
 | `artifacts/invoice-package-check`  | Disposable invoice packaging runtime and check result                        |
-| `artifacts/invoice-validator`      | Disposable validator runtime, downloaded tools and generated check documents |
+| `artifacts/invoice-validator`      | Project-local Rust invoice validator and generated check files               |
 | `tests/tmp`                        | Temporary test files                                                         |
 | `coverage`                         | Generated coverage reports                                                   |
 
@@ -37,7 +37,9 @@ The release matching the current version in `package.json` is kept for review an
 
 The cleanup dry-run performs the same read-only GitHub checks and shows both the removal plan and retained releases without changing files. A GitHub availability failure preserves the affected and remaining releases; disposable caches can still be removed. The cleanup never deletes GitHub releases or assets.
 
-A later publish prepares a missing desktop runtime again for its native tests, even with `--skip-build`; it still verifies the retained current DMG against its source hash and checksum. A regular desktop build recreates the runtime and build caches, so the next build can take longer and download runtime files again.
+After cleanup, run `npm run invoice:setup` before local tests or [XML validation](INVOICE_EXPORTS.md). Desktop builds and publishing restore the Rust validator automatically. The next build may take longer while it recreates the runtime and downloads dependencies.
+
+A later publish prepares a missing desktop runtime again for its native tests, even with `--skip-build`. It still verifies the retained current DMG against its source hash and checksum.
 
 Databases, encryption keys, `.env` files, backups, migration and transfer evidence, manually saved logs, screenshots outside the two disposable invoice check directories, installed app data, tracked icons, vendored source code and the checkout's `node_modules` are preserved. Cleanup does not scan or remove global Cargo, npm, Homebrew or system caches. The two invoice check directories are entirely disposable; keep personal documents and database backups elsewhere.
 

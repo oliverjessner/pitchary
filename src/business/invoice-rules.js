@@ -1,20 +1,16 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
+import { writeFile } from "node:fs/promises";
 import path from "node:path";
 import { XMLParser } from "fast-xml-parser";
-import { xrechnungProfile } from "../../src/business/invoice-xml.js";
+import { xrechnungProfile } from "./invoice-xml.js";
 
-export const vendor = path.resolve(
-  import.meta.dirname,
-  "../../vendor/xrechnung",
-);
-const manifest = JSON.parse(
-  readFileSync(path.join(vendor, "PITCHARY-MANIFEST.json")),
-);
+const vendor = path.resolve(import.meta.dirname, "../../vendor/xrechnung");
+const bundles = new Map();
 const levels = { error: "fatal", warning: "warning", information: "other" };
 
-function verified(file) {
+function verified(file, manifest) {
   const bytes = readFileSync(path.join(vendor, file));
   assert.equal(
     createHash("sha256").update(bytes).digest("hex"),
@@ -26,16 +22,21 @@ function verified(file) {
 
 // Build the Rust CLI's format-2 bundle from the same scenarios KoSIT executes.
 // The CLI requires a separate bundle for each XML schema.
-export function prepareBundle(directory, syntax) {
+function loadBundle(syntax) {
+  const manifest = JSON.parse(
+    readFileSync(path.join(vendor, "PITCHARY-MANIFEST.json")),
+  );
+  const files = new Map();
   assert.equal(manifest.configuration, xrechnungProfile.configuration);
-  assert.equal(manifest.validator, xrechnungProfile.validator);
+
   const parser = new XMLParser({
     ignoreAttributes: false,
     removeNSPrefix: true,
     parseTagValue: false,
   });
-  const config = parser.parse(verified("scenarios.xml")).scenarios;
+  const config = parser.parse(verified("scenarios.xml", manifest)).scenarios;
   const schema = { UBL: "ubl-2.1", CII: "cii-d16b" }[syntax];
+  assert.ok(schema);
   const name = "xrechnung-" + syntax.toLowerCase();
   const lines = ["format = 2"];
   function fields(values) {
@@ -54,6 +55,8 @@ export function prepareBundle(directory, syntax) {
     ),
   );
   const stylesheets = new Map();
+  const checksums = {};
+  const rules = new Map();
   for (const scenario of scenarios) {
     for (const { resource } of [scenario.validateWithSchematron].flat()) {
       const file = resource.location;
@@ -64,7 +67,8 @@ export function prepareBundle(directory, syntax) {
         id.split("-")[0]
       ];
       assert.ok(version);
-      writeFileSync(path.join(directory, filename), verified(file));
+      files.set(filename, verified(file, manifest));
+      checksums[id] = manifest.files[file];
       stylesheets.set(file, id);
       lines.push("", "[[stylesheet]]");
       fields({
@@ -78,6 +82,10 @@ export function prepareBundle(directory, syntax) {
   }
   assert.equal(stylesheets.size, 2);
   for (const scenario of scenarios) {
+    const active = [scenario.validateWithSchematron]
+      .flat()
+      .map(({ resource }) => stylesheets.get(resource.location));
+    rules.set(scenario.name, active);
     lines.push("", "[[scenario]]");
     fields({
       name: scenario.name,
@@ -85,10 +93,7 @@ export function prepareBundle(directory, syntax) {
         .map((n) => n["@_prefix"] + "=" + n["#text"])
         .join(" "),
       match: scenario.match,
-      stylesheets: [scenario.validateWithSchematron]
-        .flat()
-        .map(({ resource }) => stylesheets.get(resource.location))
-        .join(" "),
+      stylesheets: active.join(" "),
     });
     const overrides = Object.groupBy(
       [scenario.createReport.customLevel ?? []].flat(),
@@ -99,6 +104,17 @@ export function prepareBundle(directory, syntax) {
       fields({ [levels[level]]: entries.map((e) => e["#text"]).join(" ") });
     }
   }
-  writeFileSync(path.join(directory, "bundle.toml"), lines.join("\n") + "\n");
-  return { name, schema };
+  files.set("bundle.toml", lines.join("\n") + "\n");
+  return { name, schema, files, rules, checksums };
+}
+
+export async function prepareBundle(directory, syntax) {
+  if (!bundles.has(syntax)) bundles.set(syntax, loadBundle(syntax));
+  const { name, schema, files, rules, checksums } = bundles.get(syntax);
+  for (const [filename, content] of files)
+    await writeFile(path.join(directory, filename), content, {
+      mode: 0o600,
+      flag: "wx",
+    });
+  return { name, schema, rules, checksums };
 }

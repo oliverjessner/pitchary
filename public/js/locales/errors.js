@@ -38,8 +38,8 @@ export default {
   "Diese Kundennummer ist bereits vergeben.":
     "This customer number is already assigned.",
   "E-Rechnung: Ungültiges XML-Dokument.": "E-invoice: Invalid XML document.",
-  "Die lokale E-Rechnungsprüfung ist nicht verfügbar. Java und KoSIT-Ressourcen prüfen.":
-    "Local e-invoice validation is unavailable. Check Java and the KoSIT resources.",
+  "Die lokale E-Rechnungsprüfung ist nicht verfügbar. Prüfprogramm und XRechnungsregeln prüfen.":
+    "Local e-invoice validation is unavailable. Check the validator and XRechnung rules.",
   "E-Rechnung: Ungültige Länderkennung.": "E-invoice: Invalid country code.",
   "E-Rechnung: Ungültiges Adress-Scheme.": "E-invoice: Invalid address scheme.",
   "E-Rechnung: Eigene UID/USt-IdNr. oder Steuerkennung fehlt.":
