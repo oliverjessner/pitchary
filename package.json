@@ -51,7 +51,7 @@
         "test:rust": "node scripts/native-check.mjs test",
         "test:ui": "playwright test",
         "test:ui:install": "playwright install --with-deps chromium webkit",
-        "test:publish": "node --test tests/publish*.test.js tests/cleanup.test.js tests/commands.test.js",
+        "test:publish": "node --test --test-timeout=45000 tests/publish*.test.js tests/cleanup.test.js tests/commands.test.js",
         "screenshots": "node scripts/screenshots.js",
         "screenshots:list": "node scripts/screenshots.js --list",
         "screenshots:install": "playwright install chromium",
