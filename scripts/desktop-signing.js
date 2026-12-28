@@ -28,6 +28,8 @@ export function createDesktopSigningPlan(
   const app = path.resolve(appPath);
   if (!metadata(app)?.isDirectory())
     throw new Error(`App bundle must be a real directory: ${app}`);
+  const runtime = path.join(app, "Contents/Resources/runtime");
+  const rules = path.join(runtime, "app/vendor/xrechnung");
   const bundles = [];
   function visit(directory) {
     const contents = path.join(directory, "Contents");
@@ -60,8 +62,16 @@ export function createDesktopSigningPlan(
         bundles.push({ root: directory, executable: filename });
       }
     }
-    for (const entry of readdirSync(directory, { withFileTypes: true }))
+    for (const entry of readdirSync(directory, { withFileTypes: true })) {
+      if (
+        (directory === runtime && entry.name === "java") ||
+        (directory === rules && entry.name.endsWith(".jar"))
+      )
+        throw new Error(
+          `Legacy validator resource in app: ${path.join(directory, entry.name)}`,
+        );
       if (entry.isDirectory()) visit(path.join(directory, entry.name));
+    }
   }
   visit(app);
   if (!bundles.some((bundle) => bundle.root === app))
@@ -89,6 +99,14 @@ export function createDesktopSigningPlan(
 
 export function signDesktopApp(appPath, { runCommand = run, ...options } = {}) {
   const plan = createDesktopSigningPlan(appPath, options);
+  const validator = path.join(
+    plan.app,
+    "Contents/Resources/runtime/bin/einvoice-validate",
+  );
+  if (!plan.leaves.includes(validator) || !(metadata(validator)?.mode & 0o111))
+    throw new Error(
+      `Expected an executable native invoice validator: ${validator}`,
+    );
   for (const filename of plan.targets)
     runCommand("codesign", ["--force", "--sign", "-", filename], {
       stdio: "pipe",

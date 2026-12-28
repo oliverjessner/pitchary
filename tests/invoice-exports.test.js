@@ -10,11 +10,12 @@ import {
 } from "../src/business/invoice-xml.js";
 import { validateInvoiceXML } from "../src/business/invoice-validation.js";
 import { renderInvoicePDF } from "../src/business/invoice-pdf.js";
+import { readPitcharyReport } from "./fixtures/invoice-report.js";
 import { invoiceSnapshot } from "./fixtures/invoice-snapshot.js";
 
 for (const category of ["S", "AE", "E"]) {
   test(
-    `official KoSIT validates ${category} invoices against UBL, EN16931 and XRechnung`,
+    `Rust validates ${category} invoices against UBL, EN16931 and XRechnung`,
     { timeout: 90000 },
     async () => {
       const snapshot = invoiceSnapshot(category);
@@ -31,7 +32,7 @@ for (const category of ["S", "AE", "E"]) {
           `<cbc:PayableAmount currencyID="EUR">${(snapshot.totals.total_amount_minor / 100).toFixed(2)}</cbc:PayableAmount>`,
         ),
       );
-      assert.match(result.report_xml, /assessment/);
+      readPitcharyReport(result, xml);
     },
   );
 }
@@ -68,7 +69,7 @@ test("XRechnung fields are explicit and XML escapes all authored content", () =>
   assert.throws(() => createInvoiceXML(snapshot), /UID\/USt-IdNr/);
 });
 
-test("validator rejects external entities before starting Java", async () => {
+test("validator rejects external entities before starting the CLI", async () => {
   await assert.rejects(
     validateInvoiceXML(
       Buffer.from(
@@ -220,4 +221,27 @@ test("PDF text follows the frozen document language instead of the UI locale", a
     "The legacy multiline address remains below the owner and above tax data.",
   );
   assert.equal(xrechnungProfile.syntax, "UBL 2.1");
+});
+
+test("validator rejects oversized, empty, PDF and UTF-16 DTD inputs before launch", async () => {
+  for (const input of [
+    Buffer.alloc(8 * 1024 * 1024 + 1),
+    Buffer.alloc(0),
+    "%PDF-1.7",
+    Buffer.from("<!DOCTYPE x><x/>", "utf16le"),
+  ]) {
+    await assert.rejects(validateInvoiceXML(input), {
+      status: 422,
+      code: "invoice_xml_invalid",
+    });
+  }
+});
+
+test("malformed XML and unknown scenarios cannot be issued", async () => {
+  for (const input of ["<Invoice>", "<invoice/>"]) {
+    await assert.rejects(validateInvoiceXML(input), {
+      status: 422,
+      code: "invoice_xml_invalid",
+    });
+  }
 });
