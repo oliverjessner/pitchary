@@ -1,10 +1,13 @@
 import { invalid } from "./validation.js";
 
+export const invoiceValidatorVersion = "0.4.0";
+
 export const xrechnungProfile = Object.freeze({
   version: "3.0.2",
   syntax: "UBL 2.1",
   configuration: "2026-08-31",
-  validator: "1.6.3",
+  validator: "einvoice-validator",
+  validator_version: invoiceValidatorVersion,
   customization_id:
     "urn:cen.eu:en16931:2017#compliant#urn:xeinkauf.de:kosit:xrechnung_3.0",
   process_id: "urn:fdc:peppol.eu:2017:poacc:billing:01:1.0",
