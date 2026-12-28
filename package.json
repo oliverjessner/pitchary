@@ -45,13 +45,13 @@
         "check:fast": "npm run check:static && npm run test:unit",
         "check": "npm run check:static && npm test && npm run test:ui",
         "test": "npm run test:unit && npm run test:rust",
-        "test:unit": "node --test \"tests/**/*.test.js\"",
+        "test:unit": "node --test --test-timeout=30000 \"tests/**/*.test.js\"",
         "test:xrechnung": "node --test tests/xrechnung/compare.js",
         "test:xrechnung:official": "node --test tests/xrechnung/official.js",
         "test:rust": "node scripts/native-check.mjs test",
         "test:ui": "playwright test",
         "test:ui:install": "playwright install --with-deps chromium webkit",
-        "test:publish": "node --test tests/publish*.test.js tests/cleanup.test.js tests/commands.test.js",
+        "test:publish": "node --test --test-timeout=45000 tests/publish*.test.js tests/cleanup.test.js tests/commands.test.js",
         "screenshots": "node scripts/screenshots.js",
         "screenshots:list": "node scripts/screenshots.js --list",
         "screenshots:install": "playwright install chromium",
@@ -83,7 +83,7 @@
         "@oliverj/tinyico": "0.1.0",
         "fast-xml-parser": "5.12.1",
         "fastify": "5.12.8",
-        "fetchary": "3.2.0",
+        "fetchary": "3.2.1",
         "i18next": "27.2.13",
         "linkary": "0.2.0",
         "oli-designsystem": "1.1.0",
@@ -93,13 +93,13 @@
     "devDependencies": {
         "@axe-core/playwright": "4.14.1",
         "@eslint/js": "10.0.1",
-        "@playwright/test": "1.65.2",
+        "@playwright/test": "1.66.1",
         "@tauri-apps/cli": "2.13.0",
         "eslint": "10.16.0",
         "globals": "17.15.0",
         "htmlparser2": "10.1.0",
         "marked": "18.4.2",
-        "prettier": "3.10.2"
+        "prettier": "3.10.3"
     },
     "engines": {
         "node": ">=26 <27"
