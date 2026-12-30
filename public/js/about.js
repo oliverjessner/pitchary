@@ -11,7 +11,7 @@ export function appIdentity({ appName = "Pitchary", version }) {
   return {
     appName: window.pitcharyDesktop?.appName ?? appName,
     version: window.pitcharyDesktop?.version ?? version,
-    logo: "/favicon.svg",
+    logo: "/assets/logo.svg",
   };
 }
 

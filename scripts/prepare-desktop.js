@@ -122,7 +122,6 @@ for (const [name, digest] of Object.entries({
   );
   copyFileSync(cached, path.join(tessdata, name));
 }
-run(process.execPath, [path.join(root, "scripts/sync-icons.mjs")]);
 assertMacOSCompatibility(runtime, capture("sw_vers", ["-productVersion"]));
 console.log(
   `Desktop runtime ready: Node ${nodeVersion}, production modules, local assets, Rust invoice validation, PDF tools and English/German OCR.`,

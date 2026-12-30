@@ -979,7 +979,7 @@ test("finance settings preserve company data and mask keys without a migration c
     await expect(identity.getByRole("heading")).toHaveText("Pitchary");
     await expect(identity.locator("img")).toHaveAttribute(
       "src",
-      "/favicon.svg",
+      "/assets/logo.svg",
     );
     await expect(identity.locator("p")).toHaveText(version);
     await expect(page.locator('[name="company_address"]')).toHaveCount(0);
