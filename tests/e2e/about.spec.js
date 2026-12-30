@@ -68,13 +68,13 @@ for (const scheme of ["light", "dark"]) {
       );
       await expect(page.locator('link[rel="icon"]')).toHaveAttribute(
         "href",
-        "/favicon.svg",
+        "/assets/logo.svg",
       );
       for (const logo of [
         page.locator(".oj-sidebar-brand > img"),
         modal(page).locator("img"),
       ]) {
-        await expect(logo).toHaveAttribute("src", "/favicon.svg");
+        await expect(logo).toHaveAttribute("src", "/assets/logo.svg");
         await logo.evaluate((image) => image.decode());
       }
       const close = modal(page).getByRole("button", {

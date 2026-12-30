@@ -34,10 +34,32 @@ test("repeated desktop preparation leaves generated icons untouched", async (t) 
   const dir = await mkdtemp(join(tmpdir(), "pitchary-icons-"));
   t.after(() => rm(dir, { recursive: true, force: true }));
   await syncIcons(dir);
-  const paths = ["32x32.png", "128x128.png", "128x128@2x.png", "icon.icns"].map(
-    (name) => join(dir, name),
-  );
+  const paths = [
+    "32x32.png",
+    "128x128.png",
+    "128x128@2x.png",
+    "icon.icns",
+    "icon.png",
+    "icon.ico",
+  ].map((name) => join(dir, name));
   const originals = await Promise.all(paths.map((path) => readFile(path)));
+  const source = new URL("../public/assets/logo.svg", import.meta.url);
+  const { data: pixels, info } = await sharp(await readFile(source))
+    .ensureAlpha()
+    .extractChannel("alpha")
+    .raw()
+    .toBuffer({ resolveWithObject: true });
+  for (let y = 0; y < info.height; y++) {
+    const yEdge = Math.min(y, info.height - y - 1);
+    const margin = yEdge < 224 ? 224 : 1;
+    assert.equal(
+      pixels
+        .subarray(y * info.width + margin, (y + 1) * info.width - margin)
+        .every((alpha) => alpha === 255),
+      true,
+      "Unexpected transparency at row " + y,
+    );
+  }
   // Measure the tile across both center lines, allowing for antialiased edges.
   for (const [index, size] of [32, 128, 256].entries()) {
     const { data: alpha, info } = await sharp(originals[index])
